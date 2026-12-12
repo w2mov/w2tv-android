@@ -20,13 +20,15 @@ import android.widget.Toast
 
 class PlayerActivity : Activity() {
     companion object {
-        const val EXTRA_VIDEO_ID = "video_id" // ausente = live do canal
+        const val EXTRA_VIDEO_ID = "video_id" // ausente (e sem playlist) = live do canal
+        const val EXTRA_PLAYLIST_ID = "playlist_id" // toca a playlist inteira (programa)
         private const val READY_TIMEOUT_MS = 20_000L
     }
 
     private lateinit var webView: WebView
     private val handler = Handler(Looper.getMainLooper())
     private var videoId: String? = null
+    private var playlistId: String? = null
     private var fallbackDone = false
     private val readyTimeout = Runnable { fallbackToYouTube() }
 
@@ -60,19 +62,27 @@ class PlayerActivity : Activity() {
         setContentView(webView)
 
         videoId = intent.getStringExtra(EXTRA_VIDEO_ID)
+        playlistId = intent.getStringExtra(EXTRA_PLAYLIST_ID)
+        if (isPlaylist()) {
+            Toast.makeText(
+                this, "Cima: próximo vídeo • Baixo: anterior • Esquerda/Direita: 10 s", Toast.LENGTH_LONG
+            ).show()
+        }
         // Origem própria do app (https://br.com.w2tv.app): o YouTube exige que o
         // player incorporado saiba quem está incorporando.
         val origin = "https://" + packageName
-        webView.loadDataWithBaseURL(origin, buildHtml(videoId, origin), "text/html", "UTF-8", null)
+        webView.loadDataWithBaseURL(origin, buildHtml(videoId, playlistId, origin), "text/html", "UTF-8", null)
         handler.postDelayed(readyTimeout, READY_TIMEOUT_MS)
     }
 
-    private fun buildHtml(videoId: String?, origin: String): String {
+    private fun isPlaylist(): Boolean = !playlistId.isNullOrEmpty()
+
+    private fun buildHtml(videoId: String?, playlistId: String?, origin: String): String {
         val params = "autoplay=1&playsinline=1&rel=0&enablejsapi=1&fs=0&modestbranding=1&iv_load_policy=3&origin=$origin"
-        val src = if (videoId.isNullOrEmpty()) {
-            "https://www.youtube.com/embed/live_stream?channel=${Config.CHANNEL_ID}&$params"
-        } else {
-            "https://www.youtube.com/embed/$videoId?$params"
+        val src = when {
+            !playlistId.isNullOrEmpty() -> "https://www.youtube.com/embed/videoseries?list=$playlistId&$params"
+            videoId.isNullOrEmpty() -> "https://www.youtube.com/embed/live_stream?channel=${Config.CHANNEL_ID}&$params"
+            else -> "https://www.youtube.com/embed/$videoId?$params"
         }
         return """
             <!DOCTYPE html><html><head>
@@ -96,6 +106,9 @@ class PlayerActivity : Activity() {
                 try { if (player.getPlayerState() === 1) { player.pauseVideo(); } else { player.playVideo(); } }
                 catch(e) {}
               }
+              function seek(d){ try { player.seekTo(player.getCurrentTime() + d, true); } catch(e) {} }
+              function nextV(){ try { player.nextVideo(); } catch(e) {} }
+              function prevV(){ try { player.previousVideo(); } catch(e) {} }
             </script>
             </body></html>
         """.trimIndent()
@@ -111,10 +124,11 @@ class PlayerActivity : Activity() {
         handler.removeCallbacks(readyTimeout)
 
         val id = videoId
-        val links = if (id.isNullOrEmpty()) {
-            listOf("https://www.youtube.com/channel/${Config.CHANNEL_ID}/live")
-        } else {
-            listOf("vnd.youtube:$id", "https://www.youtube.com/watch?v=$id")
+        val pl = playlistId
+        val links = when {
+            !pl.isNullOrEmpty() -> listOf("https://www.youtube.com/playlist?list=$pl")
+            id.isNullOrEmpty() -> listOf("https://www.youtube.com/channel/${Config.CHANNEL_ID}/live")
+            else -> listOf("vnd.youtube:$id", "https://www.youtube.com/watch?v=$id")
         }
         var opened = false
         for (link in links) {
@@ -144,18 +158,42 @@ class PlayerActivity : Activity() {
         if (hasFocus) hideSystemUi()
     }
 
-    // OK / Play-Pause do controle alterna pausar e reproduzir.
+    // Controle remoto: OK/Play-Pause pausa e retoma; esquerda/direita voltam e avançam 10 s;
+    // em playlists, cima = próximo vídeo e baixo = anterior.
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        val down = event.action == KeyEvent.ACTION_DOWN
         when (event.keyCode) {
             KeyEvent.KEYCODE_DPAD_CENTER,
             KeyEvent.KEYCODE_ENTER,
             KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE,
             KeyEvent.KEYCODE_MEDIA_PLAY,
             KeyEvent.KEYCODE_MEDIA_PAUSE -> {
-                if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
-                    webView.evaluateJavascript("toggle()", null)
-                }
+                if (down && event.repeatCount == 0) webView.evaluateJavascript("toggle()", null)
                 return true
+            }
+            KeyEvent.KEYCODE_DPAD_LEFT,
+            KeyEvent.KEYCODE_MEDIA_REWIND -> {
+                if (down) webView.evaluateJavascript("seek(-10)", null)
+                return true
+            }
+            KeyEvent.KEYCODE_DPAD_RIGHT,
+            KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> {
+                if (down) webView.evaluateJavascript("seek(10)", null)
+                return true
+            }
+            KeyEvent.KEYCODE_DPAD_UP,
+            KeyEvent.KEYCODE_MEDIA_NEXT -> {
+                if (isPlaylist() || event.keyCode == KeyEvent.KEYCODE_MEDIA_NEXT) {
+                    if (down && event.repeatCount == 0) webView.evaluateJavascript("nextV()", null)
+                    return true
+                }
+            }
+            KeyEvent.KEYCODE_DPAD_DOWN,
+            KeyEvent.KEYCODE_MEDIA_PREVIOUS -> {
+                if (isPlaylist() || event.keyCode == KeyEvent.KEYCODE_MEDIA_PREVIOUS) {
+                    if (down && event.repeatCount == 0) webView.evaluateJavascript("prevV()", null)
+                    return true
+                }
             }
         }
         return super.dispatchKeyEvent(event)
