@@ -1,6 +1,9 @@
-# W2TV (beta 0.7)
+# W2TV (beta 0.9)
 
 App Android TV / Google TV do canal **W2Cast** (https://www.youtube.com/@W2cast).
+
+## Animação de abertura
+Ao abrir o app toca uma animação de ~4 s desenhada em código (`IntroView.kt`): bolinhas amarelas, logo que "salta", gotas, onda amarela e um círculo que abre revelando o logo. Qualquer tecla do controle pula. Para desligar: `INTRO_ENABLED = false` em `Config.kt`.
 
 ## Tela inicial (layout do mockup)
 - **Barra superior:** logo, Início, Buscar, Configurações (**Buscar** funciona; Configurações ainda mostra "Em breve") e relógio.
@@ -8,6 +11,9 @@ App Android TV / Google TV do canal **W2Cast** (https://www.youtube.com/@W2cast)
 - **Ao Vivo:** card da transmissão, com selo vermelho "AO VIVO" quando há live.
 - **Programas:** W2CAST, Panorama 360, W2 Investigação e Entrevistas. Cada card toca a playlist do programa.
 - **Últimos Vídeos:** miniaturas dos vídeos recentes do canal (feed RSS público, sem chave de API). O título aparece no card focado.
+
+## Tela do programa
+Ao clicar no banner de um programa (W2CAST, Panorama 360, W2 Investigação, Entrevistas) abre a tela do programa: capa grande (miniatura do vídeo mais recente), título, informações, descrição, botão **Assistir** (toca a playlist inteira) e, abaixo, a lista de vídeos. Os textos ficam em `Config.DESCRIPTIONS`.
 
 ## Busca
 Em **Buscar**: digite (OK no campo abre o teclado) ou toque em **Falar** (reconhecimento de voz em pt-BR, se a TV tiver). A busca é pelo título, ignora acentos e maiúsculas, e vale para os vídeos que o app consegue ver: últimos do canal e das 4 playlists (o feed público do YouTube entrega até 15 por lista).

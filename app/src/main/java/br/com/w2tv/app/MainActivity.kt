@@ -417,7 +417,7 @@ class MainActivity : Activity() {
     }
 
     private fun buildProgramCard(name: String, playlistId: String): View {
-        val card = makeCard(u(12), { openPlaylist(playlistId) })
+        val card = makeCard(u(12), { openProgram(name, playlistId) })
         val art = programArt(name)
         if (art != 0) {
             val img = ImageView(this).apply {
@@ -573,9 +573,10 @@ class MainActivity : Activity() {
         startActivity(intent)
     }
 
-    private fun openPlaylist(playlistId: String) {
-        val intent = Intent(this, PlayerActivity::class.java)
-        intent.putExtra(PlayerActivity.EXTRA_PLAYLIST_ID, playlistId)
+    private fun openProgram(name: String, playlistId: String) {
+        val intent = Intent(this, ProgramActivity::class.java)
+        intent.putExtra(ProgramActivity.EXTRA_NAME, name)
+        intent.putExtra(ProgramActivity.EXTRA_PLAYLIST_ID, playlistId)
         startActivity(intent)
     }
 

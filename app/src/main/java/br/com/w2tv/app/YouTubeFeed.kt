@@ -99,6 +99,37 @@ object Thumbs {
     private val pool = Executors.newFixedThreadPool(3)
     private val main = Handler(Looper.getMainLooper())
 
+    private fun fetch(url: String): Bitmap? {
+        return try {
+            val conn = URL(url).openConnection() as HttpURLConnection
+            conn.connectTimeout = 8000
+            conn.readTimeout = 8000
+            try {
+                if (conn.responseCode != 200) null else conn.inputStream.use { BitmapFactory.decodeStream(it) }
+            } finally {
+                conn.disconnect()
+            }
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    /** Imagem por endereço, com endereço alternativo se o primeiro não existir (ex.: capa HD). */
+    fun loadUrl(url: String, fallbackUrl: String?, onLoaded: (Bitmap) -> Unit) {
+        val cached = cache.get(url)
+        if (cached != null) {
+            onLoaded(cached)
+            return
+        }
+        pool.execute {
+            val bmp = fetch(url) ?: (if (fallbackUrl != null) fetch(fallbackUrl) else null)
+            if (bmp != null) {
+                cache.put(url, bmp)
+                main.post { onLoaded(bmp) }
+            }
+        }
+    }
+
     fun load(videoId: String, onLoaded: (Bitmap) -> Unit) {
         val cached = cache.get(videoId)
         if (cached != null) {

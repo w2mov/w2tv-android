@@ -6,6 +6,14 @@ object Catalog {
     var videos: List<Video> = emptyList()
         private set
 
+    private val byPlaylist = java.util.concurrent.ConcurrentHashMap<String, List<Video>>()
+
+    fun playlist(id: String): List<Video>? = byPlaylist[id]
+
+    fun cachePlaylist(id: String, list: List<Video>) {
+        byPlaylist[id] = list
+    }
+
     /** Bloqueante: chame em thread. Falhas em um feed não derrubam os outros. */
     fun load(): List<Video> {
         val map = LinkedHashMap<String, Video>()
@@ -17,7 +25,9 @@ object Catalog {
         for ((_, id) in Config.PLAYLISTS) {
             if (id.isBlank()) continue
             try {
-                for (v in YouTubeFeed.fetchPlaylistVideos(id)) {
+                val list = YouTubeFeed.fetchPlaylistVideos(id)
+                byPlaylist[id] = list
+                for (v in list) {
                     if (!map.containsKey(v.id)) map[v.id] = v
                 }
             } catch (e: Exception) {

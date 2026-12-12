@@ -10,7 +10,7 @@
         android:theme="@style/AppTheme"
         android:usesCleartextTraffic="false">
         <activity
-            android:name=".MainActivity"
+            android:name=".SplashActivity"
             android:screenOrientation="landscape"
             android:exported="true">
             <intent-filter>
@@ -19,6 +19,14 @@
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
             </intent-filter>
         </activity>
+        <activity
+            android:name=".MainActivity"
+            android:screenOrientation="landscape"
+            android:exported="false" />
+        <activity
+            android:name=".ProgramActivity"
+            android:screenOrientation="landscape"
+            android:exported="false" />
         <activity
             android:name=".SearchActivity"
             android:screenOrientation="landscape"

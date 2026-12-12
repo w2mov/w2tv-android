@@ -4,6 +4,9 @@ object Config {
     const val CHANNEL_ID = "UCInt-DBgnmwsgPp3A5VtGWA"
     // Se estiver ao vivo quando o app abrir, já entra direto na transmissão.
     const val AUTO_OPEN_LIVE = true
+    // Animação de abertura (logo + bolinhas + onda amarela). Qualquer tecla pula.
+    const val INTRO_ENABLED = true
+
     // Intervalo para checar se a live começou, com o app aberto.
     const val LIVE_CHECK_MS = 60_000L
 
@@ -15,5 +18,13 @@ object Config {
         "Panorama 360" to "PLRr0bTsi6Tcs",
         "W2 Investigação" to "PLfarF31yqk9E",
         "Entrevistas" to "PLX_YZKICimhatqa4HZ05o1CkqtsZ3i74g"
+    )
+
+    // Texto da tela de cada programa (edite à vontade). Chave = nome acima.
+    val DESCRIPTIONS: Map<String, String> = mapOf(
+        "W2CAST" to "O podcast da W2 Mov. Bate-papo sobre política, cultura e empreendedorismo.",
+        "Panorama 360" to "Programa semanal de análise política e notícias, ao vivo no YouTube.",
+        "W2 Investigação" to "Os vídeos do programa W2 Investigação, direto do canal W2Cast.",
+        "Entrevistas" to "As entrevistas exclusivas do canal W2Cast."
     )
 }
