@@ -1,9 +1,9 @@
-# W2TV (beta 0.9)
+# W2TV (beta 0.11)
 
 App Android TV / Google TV do canal **W2Cast** (https://www.youtube.com/@W2cast).
 
 ## Animação de abertura
-Ao abrir o app toca uma animação de ~4 s desenhada em código (`IntroView.kt`): bolinhas amarelas, logo que "salta", gotas, onda amarela e um círculo que abre revelando o logo. Qualquer tecla do controle pula. Para desligar: `INTRO_ENABLED = false` em `Config.kt`.
+Ao abrir o app toca uma animação de ~4 s desenhada em código (`IntroView.kt`): bolinhas amarelas, logo que "salta", gotas, onda amarela e um círculo que abre revelando o logo. Qualquer tecla do controle pula. Tem um efeito sonoro original (`res/raw/intro_sound.ogg`) sincronizado com a animação: subida, impacto grave quando a tela fica amarela e brilho no logo. Para desligar: `INTRO_ENABLED = false` (tudo) ou `INTRO_SOUND = false` (só o som) em `Config.kt`. Para usar outro som, troque o arquivo mantendo o nome.
 
 ## Tela inicial (layout do mockup)
 - **Barra superior:** logo, Início, Buscar, Configurações (**Buscar** funciona; Configurações ainda mostra "Em breve") e relógio.

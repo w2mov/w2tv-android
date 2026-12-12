@@ -6,6 +6,8 @@ object Config {
     const val AUTO_OPEN_LIVE = true
     // Animação de abertura (logo + bolinhas + onda amarela). Qualquer tecla pula.
     const val INTRO_ENABLED = true
+    // Som da abertura (impacto grave + brilho, sincronizado com a animação).
+    const val INTRO_SOUND = true
 
     // Intervalo para checar se a live começou, com o app aberto.
     const val LIVE_CHECK_MS = 60_000L

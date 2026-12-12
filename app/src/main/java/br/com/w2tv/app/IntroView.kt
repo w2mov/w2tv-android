@@ -10,6 +10,7 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
+import android.media.MediaPlayer
 import android.view.View
 import android.view.animation.LinearInterpolator
 
@@ -33,6 +34,7 @@ class IntroView(context: Context, private val onFinished: () -> Unit) : View(con
     private val logo: Bitmap = BitmapFactory.decodeResource(resources, R.drawable.intro_logo)
 
     private var t = 0f
+    private var player: MediaPlayer? = null
     private var finished = false
 
     private val animator = ValueAnimator.ofFloat(0f, DURATION).apply {
@@ -50,7 +52,28 @@ class IntroView(context: Context, private val onFinished: () -> Unit) : View(con
     }
 
     fun start() {
+        if (Config.INTRO_SOUND) {
+            try {
+                player = MediaPlayer.create(context, R.raw.intro_sound)?.apply { start() }
+            } catch (e: Exception) {
+                player = null // sem som, a animação segue normalmente
+            }
+        }
         animator.start()
+    }
+
+    private fun stopSound() {
+        try {
+            player?.stop()
+        } catch (e: Exception) {
+        }
+        player?.release()
+        player = null
+    }
+
+    override fun onDetachedFromWindow() {
+        stopSound()
+        super.onDetachedFromWindow()
     }
 
     /** Pula para o fim (tecla pressionada). */
@@ -61,6 +84,7 @@ class IntroView(context: Context, private val onFinished: () -> Unit) : View(con
     private fun finish() {
         if (finished) return
         finished = true
+        stopSound()
         animator.cancel()
         onFinished()
     }
