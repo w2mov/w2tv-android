@@ -1,13 +1,16 @@
-# W2TV (beta 0.6)
+# W2TV (beta 0.7)
 
 App Android TV / Google TV do canal **W2Cast** (https://www.youtube.com/@W2cast).
 
 ## Tela inicial (layout do mockup)
-- **Barra superior:** logo, Início, Buscar, Configurações (Buscar e Configurações ainda mostram "Em breve") e relógio.
+- **Barra superior:** logo, Início, Buscar, Configurações (**Buscar** funciona; Configurações ainda mostra "Em breve") e relógio.
 - **Capa** com o botão **ASSISTIR AO VIVO**. Se o canal estiver ao vivo ao abrir, entra direto na transmissão (`Config.AUTO_OPEN_LIVE`).
 - **Ao Vivo:** card da transmissão, com selo vermelho "AO VIVO" quando há live.
 - **Programas:** W2CAST, Panorama 360, W2 Investigação e Entrevistas. Cada card toca a playlist do programa.
 - **Últimos Vídeos:** miniaturas dos vídeos recentes do canal (feed RSS público, sem chave de API). O título aparece no card focado.
+
+## Busca
+Em **Buscar**: digite (OK no campo abre o teclado) ou toque em **Falar** (reconhecimento de voz em pt-BR, se a TV tiver). A busca é pelo título, ignora acentos e maiúsculas, e vale para os vídeos que o app consegue ver: últimos do canal e das 4 playlists (o feed público do YouTube entrega até 15 por lista).
 
 ## Controle remoto
 - Setas navegam; OK abre o card ou pausa/retoma o vídeo.

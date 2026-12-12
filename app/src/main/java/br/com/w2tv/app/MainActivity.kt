@@ -122,7 +122,9 @@ class MainActivity : Activity() {
             scaleType = ImageView.ScaleType.FIT_START
         }
         val home = navItem(R.drawable.ic_home, "Início", true) { liveButton.requestFocus() }
-        val search = navItem(R.drawable.ic_search, "Buscar", false) { soon() }
+        val search = navItem(R.drawable.ic_search, "Buscar", false) {
+            startActivity(Intent(this, SearchActivity::class.java))
+        }
         val settings = navItem(R.drawable.ic_settings, "Configurações", false) { soon() }
         val clock = TextClock(this).apply {
             format24Hour = "HH:mm"
@@ -559,6 +561,8 @@ class MainActivity : Activity() {
                     renderVideos(result)
                 }
             }
+            // deixa o catálogo completo (canal + playlists) pronto para a busca
+            Catalog.load()
         }.start()
     }
 

@@ -20,6 +20,11 @@
             </intent-filter>
         </activity>
         <activity
+            android:name=".SearchActivity"
+            android:screenOrientation="landscape"
+            android:windowSoftInputMode="adjustResize"
+            android:exported="false" />
+        <activity
             android:name=".PlayerActivity"
             android:screenOrientation="landscape"
             android:configChanges="orientation|screenSize|keyboardHidden|keyboard|uiMode"
