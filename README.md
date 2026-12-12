@@ -1,11 +1,11 @@
-# W2TV (beta 0.2)
+# W2TV (beta 0.4)
 
 App Android TV / Google TV do canal **W2Cast** (https://www.youtube.com/@W2cast).
 
 ## O que faz
 - Ao abrir, checa se o canal está ao vivo. Se estiver, entra direto na transmissão (`Config.AUTO_OPEN_LIVE`).
 - Botão **ASSISTIR AO VIVO**: abre a live do canal no player oficial do YouTube (embed).
-- Lista os últimos vídeos do canal (feed RSS público, sem chave de API) com miniaturas.
+- Tela inicial no estilo streaming: capa do W2TV no topo e, embaixo, uma fileira horizontal com os últimos vídeos do canal (feed RSS público, sem chave de API) com miniaturas.
 - Controle remoto: setas navegam, OK / Play-Pause pausa e retoma.
 
 ## Compilação (GitHub)
@@ -18,5 +18,5 @@ Tudo em `app/src/main/java/br/com/w2tv/app/Config.kt`.
 
 ## Limitações conhecidas
 - A detecção de live lê o HTML do YouTube; se mudarem a página, a detecção pode falhar (o botão manual continua funcionando).
-- Vídeos com incorporação desativada não tocam no player embutido.
+- Se o YouTube bloquear a reprodução embutida (erro 152, incorporação desativada), o app abre o vídeo automaticamente no app oficial do YouTube.
 - APK debug (assinatura de debug). Para a Play Store é preciso APK/AAB assinado.

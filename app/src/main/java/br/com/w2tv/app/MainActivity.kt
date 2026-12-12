@@ -13,28 +13,31 @@ import android.text.TextUtils
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
-import android.widget.BaseAdapter
 import android.widget.Button
+import android.widget.FrameLayout
+import android.widget.HorizontalScrollView
 import android.widget.ImageView
 import android.widget.LinearLayout
-import android.widget.ListView
 import android.widget.TextView
+
+private const val MATCH = ViewGroup.LayoutParams.MATCH_PARENT
+private const val WRAP = ViewGroup.LayoutParams.WRAP_CONTENT
 
 class MainActivity : Activity() {
     private val handler = Handler(Looper.getMainLooper())
     private val videos = ArrayList<Video>()
     private val yellow = Color.rgb(255, 212, 0)
+    private val bg = Color.rgb(8, 11, 18)
+    private val muted = Color.rgb(160, 168, 184)
 
     private lateinit var liveButton: Button
     private lateinit var statusText: TextView
     private lateinit var listStatus: TextView
-    private lateinit var adapter: VideoAdapter
+    private lateinit var cardsRow: LinearLayout
 
     private var autoOpened = false
     private var loadingVideos = false
     private var running = false
-
-    private class Row(val root: LinearLayout, val thumb: ImageView, val title: TextView, val date: TextView)
 
     private val liveCheck = object : Runnable {
         override fun run() {
@@ -53,31 +56,27 @@ class MainActivity : Activity() {
         loadVideos()
     }
 
+    // ---------- layout: capa em cima, vídeos recentes embaixo
     private fun buildUi(): View {
         val root = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            setBackgroundColor(Color.rgb(8, 11, 18))
-            setPadding(dp(40), dp(28), dp(40), dp(28))
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(bg)
         }
 
-        // ---- coluna esquerda
-        val logo = TextView(this).apply {
-            text = "W2TV"
-            textSize = 56f
-            setTextColor(yellow)
-            gravity = Gravity.CENTER
-            typeface = android.graphics.Typeface.create("sans-serif-black", android.graphics.Typeface.BOLD)
+        // ---- capa
+        val heroImage = ImageView(this).apply {
+            setImageResource(R.drawable.hero_banner)
+            scaleType = ImageView.ScaleType.CENTER_CROP
         }
-        val subtitle = TextView(this).apply {
-            text = "INFORMAÇÃO • ENTRETENIMENTO • AO VIVO"
-            textSize = 13f
-            setTextColor(Color.WHITE)
-            gravity = Gravity.CENTER
-            setPadding(0, dp(6), 0, dp(28))
+        val fade = View(this).apply {
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(Color.argb(0, 8, 11, 18), bg)
+            )
         }
         liveButton = Button(this).apply {
             text = "ASSISTIR AO VIVO"
-            textSize = 20f
+            textSize = 18f
             isFocusable = true
             isFocusableInTouchMode = true
             background = buttonBg()
@@ -91,58 +90,61 @@ class MainActivity : Activity() {
         }
         statusText = TextView(this).apply {
             text = "Verificando live..."
-            textSize = 15f
-            setTextColor(Color.rgb(160, 168, 184))
-            gravity = Gravity.CENTER
-            setPadding(0, dp(16), 0, 0)
+            textSize = 16f
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+            setTextColor(muted)
+            setShadowLayer(6f, 0f, 2f, Color.BLACK)
         }
-        val left = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            addView(logo)
-            addView(subtitle)
-            addView(liveButton, LinearLayout.LayoutParams(dp(280), dp(60)))
-            addView(statusText)
+        val heroActions = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            addView(liveButton, LinearLayout.LayoutParams(dp(250), dp(52)))
+            val lp = LinearLayout.LayoutParams(WRAP, WRAP)
+            lp.leftMargin = dp(20)
+            addView(statusText, lp)
+        }
+        val hero = FrameLayout(this).apply {
+            minimumHeight = dp(150)
+            addView(heroImage, FrameLayout.LayoutParams(MATCH, MATCH))
+            addView(fade, FrameLayout.LayoutParams(MATCH, dp(150), Gravity.BOTTOM))
+            val lp = FrameLayout.LayoutParams(WRAP, WRAP, Gravity.BOTTOM or Gravity.START)
+            lp.leftMargin = dp(40)
+            lp.bottomMargin = dp(14)
+            addView(heroActions, lp)
         }
 
-        // ---- coluna direita
+        // ---- vídeos recentes
         val header = TextView(this).apply {
             text = "ÚLTIMOS VÍDEOS"
             textSize = 16f
             setTextColor(yellow)
             typeface = android.graphics.Typeface.DEFAULT_BOLD
-            setPadding(dp(10), 0, 0, dp(8))
+            setPadding(dp(40), dp(4), 0, dp(2))
         }
         listStatus = TextView(this).apply {
             text = "Carregando vídeos..."
-            textSize = 15f
-            setTextColor(Color.rgb(160, 168, 184))
-            setPadding(dp(10), 0, 0, dp(8))
+            textSize = 14f
+            setTextColor(muted)
+            setPadding(dp(40), 0, 0, dp(4))
         }
-        adapter = VideoAdapter()
-        val listView = ListView(this).apply {
-            this.adapter = this@MainActivity.adapter
-            divider = null
-            isVerticalScrollBarEnabled = false
-            isFocusable = true
-            selector = GradientDrawable().apply {
-                shape = GradientDrawable.RECTANGLE
-                cornerRadius = dp(10).toFloat()
-                setColor(Color.argb(40, 255, 212, 0))
-                setStroke(dp(3), yellow)
-            }
-            setDrawSelectorOnTop(true)
-            setOnItemClickListener { _, _, position, _ -> openPlayer(videos[position].id) }
+        cardsRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(dp(34), dp(10), dp(34), dp(10))
+            clipChildren = false
+            clipToPadding = false
         }
-        val right = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            addView(header)
-            addView(listStatus)
-            addView(listView, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        val scroll = HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            clipChildren = false
+            clipToPadding = false
+            addView(cardsRow, FrameLayout.LayoutParams(WRAP, WRAP))
         }
 
-        root.addView(left, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f))
-        root.addView(right, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1.5f))
+        root.addView(hero, LinearLayout.LayoutParams(MATCH, 0, 1f))
+        root.addView(header)
+        root.addView(listStatus)
+        root.addView(scroll, LinearLayout.LayoutParams(MATCH, WRAP))
+        root.setPadding(0, 0, 0, dp(12))
         return root
     }
 
@@ -157,6 +159,65 @@ class MainActivity : Activity() {
             addState(intArrayOf(android.R.attr.state_focused), box(yellow, Color.WHITE))
             addState(intArrayOf(android.R.attr.state_pressed), box(yellow, Color.WHITE))
             addState(intArrayOf(), box(Color.rgb(20, 26, 38), yellow))
+        }
+    }
+
+    private fun cardBg(): StateListDrawable {
+        fun box(fill: Int, stroke: Int): GradientDrawable = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = dp(10).toFloat()
+            setColor(fill)
+            setStroke(dp(3), stroke)
+        }
+        return StateListDrawable().apply {
+            addState(intArrayOf(android.R.attr.state_focused), box(Color.argb(40, 255, 212, 0), yellow))
+            addState(intArrayOf(), box(Color.TRANSPARENT, Color.TRANSPARENT))
+        }
+    }
+
+    private fun buildCard(v: Video): View {
+        val thumb = ImageView(this).apply {
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            setBackgroundColor(Color.rgb(25, 30, 42))
+        }
+        val title = TextView(this).apply {
+            text = v.title
+            textSize = 13f
+            setTextColor(Color.WHITE)
+            maxLines = 2
+            ellipsize = TextUtils.TruncateAt.END
+            setPadding(0, dp(6), 0, 0)
+        }
+        val date = TextView(this).apply {
+            text = formatDate(v.published)
+            textSize = 11f
+            setTextColor(muted)
+        }
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            isFocusable = true
+            isClickable = true
+            background = cardBg()
+            setPadding(dp(6), dp(6), dp(6), dp(6))
+            addView(thumb, LinearLayout.LayoutParams(dp(200), dp(112)))
+            addView(title, LinearLayout.LayoutParams(dp(200), WRAP))
+            addView(date, LinearLayout.LayoutParams(dp(200), WRAP))
+            setOnClickListener { openPlayer(v.id) }
+            setOnFocusChangeListener { view, hasFocus ->
+                val s = if (hasFocus) 1.06f else 1f
+                view.animate().scaleX(s).scaleY(s).setDuration(120).start()
+            }
+        }
+        Thumbs.load(v.id) { bmp -> thumb.setImageBitmap(bmp) }
+        return card
+    }
+
+    private fun renderVideos() {
+        cardsRow.removeAllViews()
+        for (v in videos) {
+            val lp = LinearLayout.LayoutParams(WRAP, WRAP)
+            lp.rightMargin = dp(14)
+            cardsRow.addView(buildCard(v), lp)
         }
     }
 
@@ -211,10 +272,10 @@ class MainActivity : Activity() {
             }
         } else if (live == false) {
             statusText.text = "Sem live no momento"
-            statusText.setTextColor(Color.rgb(160, 168, 184))
+            statusText.setTextColor(muted)
         } else {
             statusText.text = "Não foi possível verificar a live"
-            statusText.setTextColor(Color.rgb(160, 168, 184))
+            statusText.setTextColor(muted)
         }
     }
 
@@ -232,13 +293,18 @@ class MainActivity : Activity() {
                 loadingVideos = false
                 if (isFinishing) return@runOnUiThread
                 if (result == null) {
+                    listStatus.visibility = View.VISIBLE
                     listStatus.text = "Sem conexão. Verifique a internet da TV."
                 } else {
                     videos.clear()
                     videos.addAll(result)
-                    adapter.notifyDataSetChanged()
-                    listStatus.visibility = if (videos.isEmpty()) View.VISIBLE else View.GONE
-                    if (videos.isEmpty()) listStatus.text = "Nenhum vídeo encontrado."
+                    renderVideos()
+                    if (videos.isEmpty()) {
+                        listStatus.visibility = View.VISIBLE
+                        listStatus.text = "Nenhum vídeo encontrado."
+                    } else {
+                        listStatus.visibility = View.GONE
+                    }
                 }
             }
         }.start()
@@ -254,59 +320,5 @@ class MainActivity : Activity() {
         if (iso.length < 10) return ""
         val p = iso.substring(0, 10).split("-")
         return if (p.size == 3) "${p[2]}/${p[1]}/${p[0]}" else ""
-    }
-
-    private fun buildRow(): Row {
-        val thumb = ImageView(this).apply {
-            scaleType = ImageView.ScaleType.CENTER_CROP
-            setBackgroundColor(Color.rgb(25, 30, 42))
-        }
-        val title = TextView(this).apply {
-            textSize = 17f
-            setTextColor(Color.WHITE)
-            maxLines = 2
-            ellipsize = TextUtils.TruncateAt.END
-        }
-        val date = TextView(this).apply {
-            textSize = 13f
-            setTextColor(Color.rgb(160, 168, 184))
-        }
-        val texts = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_VERTICAL
-            addView(title)
-            addView(date)
-        }
-        val rowRoot = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(10), dp(8), dp(10), dp(8))
-            addView(thumb, LinearLayout.LayoutParams(dp(160), dp(90)))
-            val lp = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-            lp.leftMargin = dp(16)
-            addView(texts, lp)
-        }
-        val row = Row(rowRoot, thumb, title, date)
-        rowRoot.tag = row
-        return row
-    }
-
-    private inner class VideoAdapter : BaseAdapter() {
-        override fun getCount(): Int = videos.size
-        override fun getItem(position: Int): Any = videos[position]
-        override fun getItemId(position: Int): Long = position.toLong()
-
-        override fun getView(position: Int, convertView: View?, parent: ViewGroup?): View {
-            val row = (convertView?.tag as? Row) ?: buildRow()
-            val v = videos[position]
-            row.title.text = v.title
-            row.date.text = formatDate(v.published)
-            row.thumb.tag = v.id
-            row.thumb.setImageDrawable(null)
-            Thumbs.load(v.id) { bmp ->
-                if (row.thumb.tag == v.id) row.thumb.setImageBitmap(bmp)
-            }
-            return row.root
-        }
     }
 }

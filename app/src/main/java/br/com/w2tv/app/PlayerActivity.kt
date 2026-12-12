@@ -2,21 +2,46 @@ package br.com.w2tv.app
 
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.content.ActivityNotFoundException
+import android.content.Intent
 import android.graphics.Color
+import android.net.Uri
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.view.KeyEvent
 import android.view.View
 import android.view.WindowManager
+import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.Toast
 
 class PlayerActivity : Activity() {
     companion object {
         const val EXTRA_VIDEO_ID = "video_id" // ausente = live do canal
+        private const val READY_TIMEOUT_MS = 20_000L
     }
 
     private lateinit var webView: WebView
+    private val handler = Handler(Looper.getMainLooper())
+    private var videoId: String? = null
+    private var fallbackDone = false
+    private val readyTimeout = Runnable { fallbackToYouTube() }
+
+    /** Ponte JS -> Kotlin: avisa quando o player carregou ou deu erro. */
+    inner class Bridge {
+        @JavascriptInterface
+        fun onReady() {
+            runOnUiThread { handler.removeCallbacks(readyTimeout) }
+        }
+
+        @JavascriptInterface
+        fun onError(code: Int) {
+            runOnUiThread { fallbackToYouTube() }
+        }
+    }
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -31,16 +56,19 @@ class PlayerActivity : Activity() {
         webView.settings.mediaPlaybackRequiresUserGesture = false
         webView.webChromeClient = WebChromeClient()
         webView.webViewClient = WebViewClient()
+        webView.addJavascriptInterface(Bridge(), "W2TV")
         setContentView(webView)
 
-        val videoId = intent.getStringExtra(EXTRA_VIDEO_ID)
-        webView.loadDataWithBaseURL(
-            "https://www.youtube.com", buildHtml(videoId), "text/html", "UTF-8", null
-        )
+        videoId = intent.getStringExtra(EXTRA_VIDEO_ID)
+        // Origem própria do app (https://br.com.w2tv.app): o YouTube exige que o
+        // player incorporado saiba quem está incorporando.
+        val origin = "https://" + packageName
+        webView.loadDataWithBaseURL(origin, buildHtml(videoId, origin), "text/html", "UTF-8", null)
+        handler.postDelayed(readyTimeout, READY_TIMEOUT_MS)
     }
 
-    private fun buildHtml(videoId: String?): String {
-        val params = "autoplay=1&playsinline=1&rel=0&enablejsapi=1&fs=0&modestbranding=1&iv_load_policy=3"
+    private fun buildHtml(videoId: String?, origin: String): String {
+        val params = "autoplay=1&playsinline=1&rel=0&enablejsapi=1&fs=0&modestbranding=1&iv_load_policy=3&origin=$origin"
         val src = if (videoId.isNullOrEmpty()) {
             "https://www.youtube.com/embed/live_stream?channel=${Config.CHANNEL_ID}&$params"
         } else {
@@ -53,11 +81,17 @@ class PlayerActivity : Activity() {
               html,body{margin:0;height:100%;background:#000;overflow:hidden}
               iframe{position:absolute;top:0;left:0;width:100%;height:100%;border:0}
             </style></head><body>
-            <iframe id="yt" src="$src" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>
+            <iframe id="yt" src="$src" referrerpolicy="strict-origin"
+              allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>
             <script src="https://www.youtube.com/iframe_api"></script>
             <script>
               var player;
-              function onYouTubeIframeAPIReady(){ player = new YT.Player('yt'); }
+              function onYouTubeIframeAPIReady(){
+                player = new YT.Player('yt', { events: {
+                  onReady: function(){ W2TV.onReady(); },
+                  onError: function(e){ W2TV.onError(e.data); }
+                }});
+              }
               function toggle(){
                 try { if (player.getPlayerState() === 1) { player.pauseVideo(); } else { player.playVideo(); } }
                 catch(e) {}
@@ -65,6 +99,36 @@ class PlayerActivity : Activity() {
             </script>
             </body></html>
         """.trimIndent()
+    }
+
+    /**
+     * Se o YouTube bloquear a reprodução embutida (vídeo com incorporação
+     * desativada, erro 152/153, etc.), abre no app oficial do YouTube da TV.
+     */
+    private fun fallbackToYouTube() {
+        if (fallbackDone || isFinishing) return
+        fallbackDone = true
+        handler.removeCallbacks(readyTimeout)
+
+        val id = videoId
+        val links = if (id.isNullOrEmpty()) {
+            listOf("https://www.youtube.com/channel/${Config.CHANNEL_ID}/live")
+        } else {
+            listOf("vnd.youtube:$id", "https://www.youtube.com/watch?v=$id")
+        }
+        var opened = false
+        for (link in links) {
+            try {
+                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link)))
+                opened = true
+                break
+            } catch (e: ActivityNotFoundException) {
+                // tenta o próximo link
+            }
+        }
+        val msg = if (opened) "Abrindo no app do YouTube..." else "Instale o app YouTube na TV para assistir."
+        Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
+        finish()
     }
 
     private fun hideSystemUi() {
@@ -108,6 +172,7 @@ class PlayerActivity : Activity() {
     }
 
     override fun onDestroy() {
+        handler.removeCallbacks(readyTimeout)
         webView.loadUrl("about:blank")
         webView.destroy()
         super.onDestroy()
