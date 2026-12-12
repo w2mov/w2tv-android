@@ -1,0 +1,40 @@
+name: Build W2TV APK
+on:
+  workflow_dispatch:
+  push:
+    branches: [ "main" ]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Set up Gradle 8.9
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Build debug APK
+        run: gradle --no-daemon assembleDebug
+      - name: Rename APK
+        run: cp app/build/outputs/apk/debug/app-debug.apk W2TV-beta.apk
+      - name: Upload APK (aba Actions)
+        uses: actions/upload-artifact@v4
+        with:
+          name: W2TV-beta-APK
+          path: W2TV-beta.apk
+      - name: Publish in Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: beta-latest
+          name: W2TV beta (último build)
+          prerelease: true
+          files: W2TV-beta.apk

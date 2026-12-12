@@ -1,0 +1,115 @@
+package br.com.w2tv.app
+
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.os.Handler
+import android.os.Looper
+import android.util.LruCache
+import android.util.Xml
+import org.xmlpull.v1.XmlPullParser
+import java.net.HttpURLConnection
+import java.net.URL
+import java.util.concurrent.Executors
+
+data class Video(val id: String, val title: String, val published: String)
+
+object YouTubeFeed {
+    private const val UA =
+        "Mozilla/5.0 (Linux; Android 11; TV) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36"
+
+    private fun open(url: String): HttpURLConnection {
+        val conn = URL(url).openConnection() as HttpURLConnection
+        conn.connectTimeout = 8000
+        conn.readTimeout = 8000
+        conn.instanceFollowRedirects = true
+        conn.setRequestProperty("User-Agent", UA)
+        conn.setRequestProperty("Accept-Language", "pt-BR,pt;q=0.9")
+        return conn
+    }
+
+    /** Últimos vídeos do canal pelo feed RSS público (sem chave de API). */
+    fun fetchVideos(): List<Video> {
+        val conn = open("https://www.youtube.com/feeds/videos.xml?channel_id=${Config.CHANNEL_ID}")
+        return try {
+            conn.inputStream.use { stream ->
+                val parser = Xml.newPullParser()
+                parser.setFeature(XmlPullParser.FEATURE_PROCESS_NAMESPACES, false)
+                parser.setInput(stream, "UTF-8")
+                val out = ArrayList<Video>()
+                var inEntry = false
+                var id = ""
+                var title = ""
+                var published = ""
+                var ev = parser.eventType
+                while (ev != XmlPullParser.END_DOCUMENT) {
+                    if (ev == XmlPullParser.START_TAG) {
+                        val name = parser.name
+                        if (name == "entry") {
+                            inEntry = true
+                            id = ""
+                            title = ""
+                            published = ""
+                        } else if (inEntry && name == "yt:videoId") {
+                            id = parser.nextText()
+                        } else if (inEntry && name == "title") {
+                            title = parser.nextText()
+                        } else if (inEntry && name == "published") {
+                            published = parser.nextText()
+                        }
+                    } else if (ev == XmlPullParser.END_TAG && parser.name == "entry") {
+                        if (id.isNotEmpty()) out.add(Video(id, title, published))
+                        inEntry = false
+                    }
+                    ev = parser.next()
+                }
+                out
+            }
+        } finally {
+            conn.disconnect()
+        }
+    }
+
+    /**
+     * Detecta live no ar lendo a página /live do canal.
+     * Método sem API key; o YouTube pode mudar o HTML, então o botão
+     * "ASSISTIR AO VIVO" continua funcionando mesmo se a detecção falhar.
+     */
+    fun isLiveNow(): Boolean {
+        val conn = open("https://www.youtube.com/channel/${Config.CHANNEL_ID}/live")
+        return try {
+            val html = conn.inputStream.bufferedReader().use { it.readText() }
+            html.contains("\"isLiveNow\":true")
+        } finally {
+            conn.disconnect()
+        }
+    }
+}
+
+object Thumbs {
+    private val cache = LruCache<String, Bitmap>(40)
+    private val pool = Executors.newFixedThreadPool(3)
+    private val main = Handler(Looper.getMainLooper())
+
+    fun load(videoId: String, onLoaded: (Bitmap) -> Unit) {
+        val cached = cache.get(videoId)
+        if (cached != null) {
+            onLoaded(cached)
+            return
+        }
+        pool.execute {
+            try {
+                val conn = URL("https://i.ytimg.com/vi/$videoId/mqdefault.jpg").openConnection() as HttpURLConnection
+                conn.connectTimeout = 8000
+                conn.readTimeout = 8000
+                val bmp = conn.inputStream.use { BitmapFactory.decodeStream(it) }
+                conn.disconnect()
+                if (bmp != null) {
+                    cache.put(videoId, bmp)
+                    main.post { onLoaded(bmp) }
+                }
+            } catch (e: Exception) {
+                // sem miniatura, segue sem
+            }
+        }
+    }
+}
