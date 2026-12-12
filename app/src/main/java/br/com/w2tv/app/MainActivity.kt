@@ -18,6 +18,7 @@ import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 
 private const val MATCH = ViewGroup.LayoutParams.MATCH_PARENT
@@ -25,7 +26,6 @@ private const val WRAP = ViewGroup.LayoutParams.WRAP_CONTENT
 
 class MainActivity : Activity() {
     private val handler = Handler(Looper.getMainLooper())
-    private val videos = ArrayList<Video>()
     private val yellow = Color.rgb(255, 212, 0)
     private val bg = Color.rgb(8, 11, 18)
     private val muted = Color.rgb(160, 168, 184)
@@ -33,10 +33,12 @@ class MainActivity : Activity() {
     private lateinit var liveButton: Button
     private lateinit var statusText: TextView
     private lateinit var listStatus: TextView
-    private lateinit var cardsRow: LinearLayout
+    private lateinit var sections: LinearLayout
 
+    private var latest: List<Video> = emptyList()
+    private var programs: List<Pair<String, List<Video>>> = emptyList()
     private var autoOpened = false
-    private var loadingVideos = false
+    private var loadingCatalog = false
     private var running = false
 
     private val liveCheck = object : Runnable {
@@ -53,16 +55,11 @@ class MainActivity : Activity() {
         hideSystemUi()
         setContentView(buildUi())
         liveButton.requestFocus()
-        loadVideos()
+        loadCatalog()
     }
 
-    // ---------- layout: capa em cima, vídeos recentes embaixo
+    // ---------- layout: capa em cima; embaixo, Últimos vídeos e uma fileira por programa
     private fun buildUi(): View {
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setBackgroundColor(bg)
-        }
-
         // ---- capa
         val heroImage = ImageView(this).apply {
             setImageResource(R.drawable.hero_banner)
@@ -104,48 +101,39 @@ class MainActivity : Activity() {
             addView(statusText, lp)
         }
         val hero = FrameLayout(this).apply {
-            minimumHeight = dp(150)
             addView(heroImage, FrameLayout.LayoutParams(MATCH, MATCH))
-            addView(fade, FrameLayout.LayoutParams(MATCH, dp(150), Gravity.BOTTOM))
+            addView(fade, FrameLayout.LayoutParams(MATCH, dp(110), Gravity.BOTTOM))
             val lp = FrameLayout.LayoutParams(WRAP, WRAP, Gravity.BOTTOM or Gravity.START)
             lp.leftMargin = dp(40)
             lp.bottomMargin = dp(14)
             addView(heroActions, lp)
         }
 
-        // ---- vídeos recentes
-        val header = TextView(this).apply {
-            text = "ÚLTIMOS VÍDEOS"
-            textSize = 16f
-            setTextColor(yellow)
-            typeface = android.graphics.Typeface.DEFAULT_BOLD
-            setPadding(dp(40), dp(4), 0, dp(2))
-        }
+        // ---- fileiras
         listStatus = TextView(this).apply {
             text = "Carregando vídeos..."
             textSize = 14f
             setTextColor(muted)
-            setPadding(dp(40), 0, 0, dp(4))
+            setPadding(dp(40), dp(10), 0, dp(4))
         }
-        cardsRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            setPadding(dp(34), dp(10), dp(34), dp(10))
-            clipChildren = false
-            clipToPadding = false
-        }
-        val scroll = HorizontalScrollView(this).apply {
-            isHorizontalScrollBarEnabled = false
-            clipChildren = false
-            clipToPadding = false
-            addView(cardsRow, FrameLayout.LayoutParams(WRAP, WRAP))
+        sections = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
         }
 
-        root.addView(hero, LinearLayout.LayoutParams(MATCH, 0, 1f))
-        root.addView(header)
-        root.addView(listStatus)
-        root.addView(scroll, LinearLayout.LayoutParams(MATCH, WRAP))
-        root.setPadding(0, 0, 0, dp(12))
-        return root
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(hero, LinearLayout.LayoutParams(MATCH, dp(240)))
+            addView(listStatus)
+            addView(sections, LinearLayout.LayoutParams(MATCH, WRAP))
+            setPadding(0, 0, 0, dp(24))
+        }
+        return ScrollView(this).apply {
+            setBackgroundColor(bg)
+            isVerticalScrollBarEnabled = false
+            overScrollMode = View.OVER_SCROLL_NEVER
+            isFillViewport = true
+            addView(content)
+        }
     }
 
     private fun buttonBg(): StateListDrawable {
@@ -212,12 +200,41 @@ class MainActivity : Activity() {
         return card
     }
 
-    private fun renderVideos() {
-        cardsRow.removeAllViews()
-        for (v in videos) {
+    private fun addSection(title: String, items: List<Video>) {
+        val header = TextView(this).apply {
+            text = title
+            textSize = 16f
+            setTextColor(yellow)
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+            setPadding(dp(40), dp(14), 0, 0)
+        }
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(dp(34), dp(10), dp(34), dp(10))
+            clipChildren = false
+            clipToPadding = false
+        }
+        for (v in items) {
             val lp = LinearLayout.LayoutParams(WRAP, WRAP)
             lp.rightMargin = dp(14)
-            cardsRow.addView(buildCard(v), lp)
+            row.addView(buildCard(v), lp)
+        }
+        val scroller = HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            overScrollMode = View.OVER_SCROLL_NEVER
+            clipChildren = false
+            clipToPadding = false
+            addView(row, FrameLayout.LayoutParams(WRAP, WRAP))
+        }
+        sections.addView(header)
+        sections.addView(scroller, LinearLayout.LayoutParams(MATCH, WRAP))
+    }
+
+    private fun renderSections() {
+        sections.removeAllViews()
+        if (latest.isNotEmpty()) addSection("ÚLTIMOS VÍDEOS", latest)
+        for ((name, list) in programs) {
+            if (list.isNotEmpty()) addSection(name.uppercase(), list)
         }
     }
 
@@ -227,7 +244,7 @@ class MainActivity : Activity() {
         running = true
         handler.removeCallbacks(liveCheck)
         handler.post(liveCheck)
-        if (videos.isEmpty()) loadVideos()
+        if (latest.isEmpty() && programs.isEmpty()) loadCatalog()
     }
 
     override fun onPause() {
@@ -279,32 +296,36 @@ class MainActivity : Activity() {
         }
     }
 
-    // ---------- vídeos
-    private fun loadVideos() {
-        if (loadingVideos) return
-        loadingVideos = true
+    // ---------- catálogo: últimos vídeos + playlists (uma fileira por programa)
+    private fun loadCatalog() {
+        if (loadingCatalog) return
+        loadingCatalog = true
         Thread {
-            val result: List<Video>? = try {
-                YouTubeFeed.fetchVideos()
+            val latestResult: List<Video>? = try {
+                YouTubeFeed.fetchChannelVideos()
             } catch (e: Exception) {
                 null
             }
+            val progs = ArrayList<Pair<String, List<Video>>>()
+            for ((name, id) in Config.PLAYLISTS) {
+                if (id.isBlank()) continue
+                try {
+                    progs.add(name to YouTubeFeed.fetchPlaylistVideos(id))
+                } catch (e: Exception) {
+                    // playlist indisponível: pula, sem derrubar o resto
+                }
+            }
             runOnUiThread {
-                loadingVideos = false
+                loadingCatalog = false
                 if (isFinishing) return@runOnUiThread
-                if (result == null) {
+                latest = latestResult ?: emptyList()
+                programs = progs
+                renderSections()
+                if (sections.childCount == 0) {
                     listStatus.visibility = View.VISIBLE
-                    listStatus.text = "Sem conexão. Verifique a internet da TV."
+                    listStatus.text = "Sem conexão ou nenhum vídeo encontrado. Verifique a internet da TV."
                 } else {
-                    videos.clear()
-                    videos.addAll(result)
-                    renderVideos()
-                    if (videos.isEmpty()) {
-                        listStatus.visibility = View.VISIBLE
-                        listStatus.text = "Nenhum vídeo encontrado."
-                    } else {
-                        listStatus.visibility = View.GONE
-                    }
+                    listStatus.visibility = View.GONE
                 }
             }
         }.start()

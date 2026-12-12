@@ -9,6 +9,7 @@ import android.util.Xml
 import org.xmlpull.v1.XmlPullParser
 import java.net.HttpURLConnection
 import java.net.URL
+import java.net.URLEncoder
 import java.util.concurrent.Executors
 
 data class Video(val id: String, val title: String, val published: String)
@@ -27,12 +28,20 @@ object YouTubeFeed {
         return conn
     }
 
-    /** Últimos vídeos do canal pelo feed RSS público (sem chave de API). */
-    fun fetchVideos(): List<Video> {
-        val conn = open("https://www.youtube.com/feeds/videos.xml?channel_id=${Config.CHANNEL_ID}")
+    /** Últimos vídeos do canal (feed RSS público, sem chave de API). */
+    fun fetchChannelVideos(): List<Video> =
+        fetchFeed("https://www.youtube.com/feeds/videos.xml?channel_id=${Config.CHANNEL_ID}")
+
+    /** Vídeos de uma playlist (feed RSS público). */
+    fun fetchPlaylistVideos(playlistId: String): List<Video> =
+        fetchFeed("https://www.youtube.com/feeds/videos.xml?playlist_id=${URLEncoder.encode(playlistId, "UTF-8")}")
+
+    private fun fetchFeed(url: String): List<Video> {
+        val conn = open(url)
         return try {
             conn.inputStream.use { stream ->
                 val parser = Xml.newPullParser()
+                // Sem namespaces: as tags chegam como "yt:videoId".
                 parser.setFeature(XmlPullParser.FEATURE_PROCESS_NAMESPACES, false)
                 parser.setInput(stream, "UTF-8")
                 val out = ArrayList<Video>()
@@ -86,7 +95,7 @@ object YouTubeFeed {
 }
 
 object Thumbs {
-    private val cache = LruCache<String, Bitmap>(40)
+    private val cache = LruCache<String, Bitmap>(80)
     private val pool = Executors.newFixedThreadPool(3)
     private val main = Handler(Looper.getMainLooper())
 
