@@ -54,15 +54,16 @@ object LiveAlert {
 
     /** Bloqueante: chamado pelo job em thread de fundo. */
     fun check(context: Context) {
-        val live = try {
-            YouTubeFeed.isLiveNow()
+        val info = try {
+            YouTubeFeed.liveStatus()
         } catch (e: Exception) {
             return // sem rede agora: tenta de novo na próxima
         }
+        val live = info.live
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         if (live) {
             if (!prefs.getBoolean(KEY_NOTIFIED, false)) {
-                notifyLive(context)
+                notifyLive(context, info.liveVideo)
                 prefs.edit().putBoolean(KEY_NOTIFIED, true).apply()
             }
         } else {
@@ -72,7 +73,7 @@ object LiveAlert {
         }
     }
 
-    private fun notifyLive(context: Context) {
+    private fun notifyLive(context: Context, video: Video?) {
         val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         if (Build.VERSION.SDK_INT >= 26) {
             val ch = NotificationChannel(CHANNEL, "Transmissões ao vivo", NotificationManager.IMPORTANCE_HIGH)
@@ -81,13 +82,14 @@ object LiveAlert {
         }
         val open = Intent(context, PlayerActivity::class.java)
         open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+        if (video != null) open.putExtra(PlayerActivity.EXTRA_VIDEO_ID, video.id)
         val pi = PendingIntent.getActivity(
             context, 0, open, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         val b = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(context, CHANNEL) else Notification.Builder(context)
         b.setSmallIcon(R.drawable.ic_live)
         b.setContentTitle("W2TV está ao vivo!")
-        b.setContentText("Toque para assistir agora")
+        b.setContentText(if (video != null && video.title.isNotBlank()) video.title else "Toque para assistir agora")
         b.setContentIntent(pi)
         b.setAutoCancel(true)
         if (Build.VERSION.SDK_INT < 26) {

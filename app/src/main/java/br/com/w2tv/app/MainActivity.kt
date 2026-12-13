@@ -46,6 +46,13 @@ class MainActivity : Activity() {
     private lateinit var liveButton: View
     private lateinit var tagline: TextView
     private lateinit var liveBadge: TextView
+    private lateinit var liveRowCards: LinearLayout
+    private lateinit var liveImg: ImageView
+    private lateinit var liveTitle: TextView
+    private var liveVideoId: String? = null
+    private var shownLiveThumb: String? = null
+    private var upcomingKey = ""
+    private val upcomingViews = ArrayList<View>()
     private lateinit var videosRow: LinearLayout
     private lateinit var topRow: LinearLayout
     private var topLoaded = false
@@ -103,6 +110,7 @@ class MainActivity : Activity() {
         content.addView(buildHero(), lp(MATCH, u(352)))
 
         val (liveRow, liveCards) = makeRow(R.drawable.ic_live, "Ao Vivo", "Acompanhe nossa programação em tempo real")
+        liveRowCards = liveCards
         liveCards.addView(buildLiveCard(), cardLp(u(480), u(120)))
         content.addView(liveRow, lp(MATCH, WRAP))
 
@@ -548,8 +556,22 @@ class MainActivity : Activity() {
             }
             visibility = View.GONE
         }
-        val card = makeCard(u(12), { openPlayer(null) })
+        liveImg = img
+        liveTitle = TextView(this).apply {
+            setTextColor(Color.WHITE)
+            px(22)
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+            setPadding(u(16), u(10), u(16), u(26))
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(Color.argb(210, 0, 0, 0), Color.argb(0, 0, 0, 0))
+            )
+            visibility = View.GONE
+        }
+        val card = makeCard(u(12), { openPlayer(liveVideoId) })
         card.addView(img, FrameLayout.LayoutParams(MATCH, MATCH))
+        card.addView(liveTitle, FrameLayout.LayoutParams(MATCH, WRAP, Gravity.TOP))
         val bl = FrameLayout.LayoutParams(WRAP, WRAP, Gravity.BOTTOM or Gravity.START)
         bl.leftMargin = u(16)
         bl.bottomMargin = u(14)
@@ -751,7 +773,7 @@ class MainActivity : Activity() {
 
     private fun renderVideos(list: List<Video>) {
         videosRow.removeAllViews()
-        for (v in list.take(15)) videosRow.addView(buildVideoCard(v), cardLp(u(291), u(140)))
+        for (v in list.take(Config.RECENT_MAX)) videosRow.addView(buildVideoCard(v), cardLp(u(291), u(140)))
     }
 
     // ---------- ciclo de vida: checagem periódica da live
@@ -784,21 +806,37 @@ class MainActivity : Activity() {
     // ---------- live
     private fun checkLive() {
         Thread {
-            val live: Boolean? = try {
-                YouTubeFeed.isLiveNow()
+            val info: LiveInfo? = try {
+                YouTubeFeed.liveStatus()
             } catch (e: Exception) {
                 null
             }
             runOnUiThread {
                 if (!running || isFinishing) return@runOnUiThread
-                applyLiveState(live)
+                applyLiveState(info)
             }
         }.start()
     }
 
-    private fun applyLiveState(live: Boolean?) {
-        if (live == null) return // sem resposta agora: mantém o estado anterior
+    private fun applyLiveState(info: LiveInfo?) {
+        if (info == null) return // sem resposta agora: mantém o estado anterior
+        val live = info.live
+        showUpcoming(info.upcoming)
         if (live) {
+            val lv = info.liveVideo
+            liveVideoId = lv?.id
+            if (lv != null && lv.title.isNotBlank()) {
+                liveTitle.text = lv.title
+                liveTitle.visibility = View.VISIBLE
+            }
+            liveBadge.text = if (lv != null && lv.viewers > 0) "● AO VIVO • ${formatCount(lv.viewers)} assistindo" else "● AO VIVO"
+            if (lv != null && lv.id != shownLiveThumb) {
+                shownLiveThumb = lv.id
+                Thumbs.loadUrl(
+                    "https://i.ytimg.com/vi/${lv.id}/maxresdefault.jpg",
+                    "https://i.ytimg.com/vi/${lv.id}/hqdefault.jpg"
+                ) { bmp -> liveImg.setImageBitmap(bmp) }
+            }
             tagline.text = "● Ao vivo agora na W2TV"
             tagline.setTextColor(Color.rgb(255, 110, 110))
             liveBadge.visibility = View.VISIBLE
@@ -807,7 +845,7 @@ class MainActivity : Activity() {
                 if (Config.AUTO_OPEN_LIVE && !autoOpened && lastLive == null) {
                     // live já estava no ar quando o app abriu: entra direto
                     autoOpened = true
-                    openPlayer(null)
+                    openPlayer(liveVideoId)
                 } else if (Config.LIVE_ALERT_IN_APP) {
                     // live começou com o app aberto: avisa
                     showLiveAlert()
@@ -817,17 +855,109 @@ class MainActivity : Activity() {
             tagline.text = "Sinal ao vivo da W2TV"
             tagline.setTextColor(Color.WHITE)
             liveBadge.visibility = View.GONE
+            liveVideoId = null
+            liveTitle.visibility = View.GONE
+            if (shownLiveThumb != null) {
+                shownLiveThumb = null
+                liveImg.setImageResource(R.drawable.live_card)
+            }
             hideLiveAlert()
         }
         lastLive = live
     }
 
-    // ---------- últimos vídeos (feed RSS do canal)
+    // ---------- próximas lives ("Em breve"), lidas pela API
+    private fun showUpcoming(list: List<Video>) {
+        val shown = list.take(3)
+        val key = shown.joinToString(",") { it.id + it.startTime }
+        if (key == upcomingKey) return
+        upcomingKey = key
+        for (v in upcomingViews) liveRowCards.removeView(v)
+        upcomingViews.clear()
+        for (v in shown) {
+            val c = buildUpcomingCard(v)
+            liveRowCards.addView(c, cardLp(u(340), u(120)))
+            upcomingViews.add(c)
+        }
+    }
+
+    private fun buildUpcomingCard(v: Video): View {
+        val img = ImageView(this).apply {
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            setBackgroundColor(Color.rgb(25, 30, 42))
+        }
+        val shade = View(this).apply { setBackgroundColor(Color.argb(130, 0, 0, 0)) }
+        val title = TextView(this).apply {
+            text = v.title
+            setTextColor(Color.WHITE)
+            px(21)
+            maxLines = 2
+            ellipsize = TextUtils.TruncateAt.END
+            setPadding(u(14), u(10), u(14), 0)
+        }
+        val badge = TextView(this).apply {
+            text = "EM BREVE"
+            setTextColor(Color.BLACK)
+            typeface = Typeface.DEFAULT_BOLD
+            px(20)
+            setPadding(u(12), u(4), u(12), u(4))
+            background = GradientDrawable().apply {
+                setColor(yellow)
+                cornerRadius = u(8).toFloat()
+            }
+        }
+        val whenTv = TextView(this).apply {
+            text = formatWhen(v.startTime)
+            setTextColor(Color.WHITE)
+            typeface = Typeface.DEFAULT_BOLD
+            px(21)
+        }
+        val bottom = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(u(14), 0, u(14), u(12))
+            addView(badge)
+            val wl = lp(WRAP, WRAP)
+            wl.leftMargin = u(12)
+            addView(whenTv, wl)
+        }
+        val card = makeCard(u(12), { openPlayer(v.id) })
+        card.addView(img, FrameLayout.LayoutParams(MATCH, MATCH))
+        card.addView(shade, FrameLayout.LayoutParams(MATCH, MATCH))
+        card.addView(title, FrameLayout.LayoutParams(MATCH, WRAP, Gravity.TOP))
+        card.addView(bottom, FrameLayout.LayoutParams(MATCH, WRAP, Gravity.BOTTOM))
+        Thumbs.loadUrl("https://i.ytimg.com/vi/${v.id}/hqdefault.jpg", null) { bmp -> img.setImageBitmap(bmp) }
+        return card
+    }
+
+    private fun formatWhen(iso: String): String {
+        val t = YouTubeFeed.parseIso(iso)
+        if (t == 0L) return ""
+        return java.text.SimpleDateFormat("EEE dd/MM 'às' HH:mm", java.util.Locale("pt", "BR")).format(java.util.Date(t))
+    }
+
+    private fun formatCount(n: Long): String = when {
+        n >= 1_000_000 -> String.format(java.util.Locale("pt", "BR"), "%.1f mi", n / 1_000_000.0)
+        n >= 1_000 -> String.format(java.util.Locale("pt", "BR"), "%.1f mil", n / 1_000.0)
+        else -> n.toString()
+    }
+
+    // ---------- últimos vídeos (API oficial; se falhar, feed RSS do canal)
     private fun loadVideos() {
         if (loadingVideos) return
         loadingVideos = true
         Thread {
-            val result: List<Video>? = try {
+            var api: List<Video> = emptyList()
+            if (Config.YT_API_KEY.isNotBlank()) {
+                api = try {
+                    YouTubeFeed.fetchRecentUploadsApi(Config.YT_API_KEY, 50)
+                        .filter { it.status == "none" && (it.durationSec == 0 || it.durationSec > Config.SHORTS_MAX_SEC) }
+                        .sortedByDescending { it.published }
+                } catch (e: Exception) {
+                    emptyList()
+                }
+            }
+            val result: List<Video>? = if (api.isNotEmpty()) api else try {
                 YouTubeFeed.fetchChannelVideos()
             } catch (e: Exception) {
                 null

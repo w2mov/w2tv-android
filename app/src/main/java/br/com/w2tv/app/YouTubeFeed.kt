@@ -17,8 +17,15 @@ data class Video(
     val title: String,
     val published: String,
     val views: Long = 0L,
-    val viewsText: String = ""
+    val viewsText: String = "",
+    val durationSec: Int = 0,
+    val status: String = "", // "live", "upcoming" ou "none" (só com a API)
+    val startTime: String = "", // início agendado da live (ISO), só com a API
+    val viewers: Long = 0L // pessoas assistindo agora, só com a API
 )
+
+/** Estado da transmissão: se está ao vivo (com os dados da live) e as próximas lives agendadas. */
+data class LiveInfo(val live: Boolean, val liveVideo: Video?, val upcoming: List<Video>)
 
 object YouTubeFeed {
     private const val UA =
@@ -208,7 +215,7 @@ object YouTubeFeed {
                     val sn = o.optJSONObject("snippet") ?: continue
                     val live = sn.optString("liveBroadcastContent", "none")
                     if (live == "upcoming") continue
-                    if (live == "none" && durationSeconds(o.optJSONObject("contentDetails")?.optString("duration") ?: "") <= 60) continue
+                    if (live == "none" && durationSeconds(o.optJSONObject("contentDetails")?.optString("duration") ?: "") <= Config.SHORTS_MAX_SEC) continue
                     val views = o.optJSONObject("statistics")?.optString("viewCount")?.toLongOrNull() ?: 0L
                     out.add(Video(o.optString("id"), sn.optString("title"), sn.optString("publishedAt"), views))
                 }
@@ -255,8 +262,98 @@ object YouTubeFeed {
         raw
     }
 
+    fun parseIso(s: String): Long = try {
+        val f = java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", java.util.Locale.US)
+        f.timeZone = java.util.TimeZone.getTimeZone("UTC")
+        f.parse(s.take(19))?.time ?: 0L
+    } catch (e: Exception) {
+        0L
+    }
+
+    /** Detalhes (duração, visualizações, estado da live) de uma lista de vídeos. `key` já codificada. */
+    private fun fetchVideoDetails(key: String, ids: List<String>): List<Video> {
+        val out = ArrayList<Video>()
+        var i = 0
+        while (i < ids.size) {
+            val chunk = ids.subList(i, minOf(i + 50, ids.size)).joinToString(",")
+            val j = getJson(
+                "https://www.googleapis.com/youtube/v3/videos?part=snippet,statistics,contentDetails,liveStreamingDetails&id=$chunk&key=$key"
+            )
+            val items = j.optJSONArray("items")
+            if (items != null) {
+                for (k in 0 until items.length()) {
+                    val o = items.getJSONObject(k)
+                    val sn = o.optJSONObject("snippet") ?: continue
+                    val ls = o.optJSONObject("liveStreamingDetails")
+                    val status = sn.optString("liveBroadcastContent", "none")
+                    val start = ls?.optString("scheduledStartTime") ?: ""
+                    val viewers = ls?.optString("concurrentViewers")?.toLongOrNull() ?: 0L
+                    val views = o.optJSONObject("statistics")?.optString("viewCount")?.toLongOrNull() ?: 0L
+                    val dur = durationSeconds(o.optJSONObject("contentDetails")?.optString("duration") ?: "")
+                    out.add(Video(o.optString("id"), sn.optString("title"), sn.optString("publishedAt"), views, "", dur, status, start, viewers))
+                }
+            }
+            i += 50
+        }
+        return out
+    }
+
+    /** Uploads mais recentes do canal (até 50) com todos os detalhes. Custo: 2 unidades da cota. */
+    fun fetchRecentUploadsApi(apiKey: String, n: Int): List<Video> {
+        val key = URLEncoder.encode(apiKey, "UTF-8")
+        val uploads = "UU" + Config.CHANNEL_ID.removePrefix("UC")
+        val j = getJson(
+            "https://www.googleapis.com/youtube/v3/playlistItems?part=contentDetails&maxResults=${minOf(n, 50)}" +
+                "&playlistId=$uploads&key=$key"
+        )
+        val ids = ArrayList<String>()
+        val items = j.optJSONArray("items")
+        if (items != null) {
+            for (i in 0 until items.length()) {
+                val id = items.getJSONObject(i).optJSONObject("contentDetails")?.optString("videoId") ?: ""
+                if (id.isNotEmpty()) ids.add(id)
+            }
+        }
+        return fetchVideoDetails(key, ids)
+    }
+
+    /**
+     * Estado da transmissão. Pela API (oficial): live no ar, quantas pessoas assistem e as próximas
+     * lives agendadas. Se a API falhar ou estiver sem chave, usa a leitura da página /live.
+     */
+    fun liveStatus(): LiveInfo {
+        var upcoming: List<Video> = emptyList()
+        if (Config.YT_API_KEY.isNotBlank()) {
+            try {
+                val recent = fetchRecentUploadsApi(Config.YT_API_KEY, 25)
+                val now = System.currentTimeMillis()
+                upcoming = recent
+                    .filter { it.status == "upcoming" && parseIso(it.startTime) >= now - 3 * 3_600_000L }
+                    .sortedBy { parseIso(it.startTime) }
+                val liveV = recent.firstOrNull { it.status == "live" }
+                if (liveV != null) return LiveInfo(true, liveV, upcoming)
+            } catch (e: Exception) {
+                // API indisponível: cai na leitura da página
+            }
+        }
+        val live = isLiveNow()
+        val id = if (live) liveVideoIdScrape() else null
+        return LiveInfo(live, id?.let { Video(it, "", "") }, upcoming)
+    }
+
     /** ID do vídeo da live em andamento (ou null se não houver live / não achar). */
     fun liveVideoId(): String? {
+        try {
+            val info = liveStatus()
+            val id = info.liveVideo?.id
+            if (info.live && id != null) return id
+        } catch (e: Exception) {
+            // tenta a leitura direta abaixo
+        }
+        return liveVideoIdScrape()
+    }
+
+    private fun liveVideoIdScrape(): String? {
         val conn = open("https://www.youtube.com/channel/${Config.CHANNEL_ID}/live")
         return try {
             val html = conn.inputStream.bufferedReader().use { it.readText() }

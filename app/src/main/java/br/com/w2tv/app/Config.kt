@@ -25,6 +25,12 @@ object Config {
     /** Quanto tempo (horas) o Top 10 fica guardado antes de consultar de novo. */
     const val TOP_CACHE_HOURS = 6L
 
+    /** Vídeos com até esta duração (segundos) são tratados como Shorts e saem das listas (só com a API). */
+    const val SHORTS_MAX_SEC = 60
+
+    /** Quantos vídeos aparecem em "Últimos Vídeos". */
+    const val RECENT_MAX = 30
+
     // Programas: cada playlist vira uma fileira na tela inicial.
     // ID = valor depois de "list=" no endereço da playlist. Deixe "" para ocultar.
     // Se uma playlist falhar ou estiver vazia, a fileira simplesmente não aparece.
