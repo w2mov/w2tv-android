@@ -259,6 +259,18 @@ class SearchActivity : Activity() {
         i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
         i.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "pt-BR")
         i.putExtra(RecognizerIntent.EXTRA_PROMPT, "Diga o que quer assistir")
+        // A TV costuma ter 2 apps de voz do Google e o Android pergunta qual usar toda vez.
+        // Escolhemos um aqui (o primeiro da lista de preferência que existir na TV) e a pergunta some.
+        try {
+            val found = packageManager.queryIntentActivities(i, 0).map { it.activityInfo.packageName }.distinct()
+            if (found.size > 1) {
+                val prefer = listOf("com.google.android.katniss", "com.google.android.googlequicksearchbox", "com.google.android.tts")
+                val pick = prefer.firstOrNull { it in found } ?: found.first()
+                i.setPackage(pick)
+            }
+        } catch (e: Exception) {
+            // sem a lista, deixa o Android perguntar
+        }
         try {
             startActivityForResult(i, REQ_VOICE)
         } catch (e: ActivityNotFoundException) {
