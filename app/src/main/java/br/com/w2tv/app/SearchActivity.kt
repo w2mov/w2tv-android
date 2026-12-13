@@ -264,7 +264,7 @@ class SearchActivity : Activity() {
         try {
             val found = packageManager.queryIntentActivities(i, 0).map { it.activityInfo.packageName }.distinct()
             if (found.size > 1) {
-                val prefer = listOf("com.google.android.katniss", "com.google.android.googlequicksearchbox", "com.google.android.tts")
+                val prefer = listOf("com.google.android.tts", "com.google.android.katniss", "com.google.android.googlequicksearchbox")
                 val pick = prefer.firstOrNull { it in found } ?: found.first()
                 i.setPackage(pick)
             }
