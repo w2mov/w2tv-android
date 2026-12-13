@@ -1,0 +1,115 @@
+package br.com.w2tv.app
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.job.JobInfo
+import android.app.job.JobParameters
+import android.app.job.JobScheduler
+import android.app.job.JobService
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.os.Build
+
+/** Notificação "W2TV está ao vivo", checada em segundo plano a cada ~15 min. */
+object LiveAlert {
+    private const val JOB_ID = 4201
+    private const val NOTIF_ID = 4202
+    private const val CHANNEL = "w2tv_live"
+    private const val PREFS = "w2tv_live_alert"
+    private const val KEY_NOTIFIED = "notified"
+    private const val KEY_ASKED = "asked_permission"
+
+    /** Agenda a checagem periódica (uma vez; sobrevive a reinício da TV). */
+    fun schedule(context: Context) {
+        if (!Config.LIVE_NOTIFICATIONS) return
+        try {
+            val js = context.getSystemService(Context.JOB_SCHEDULER_SERVICE) as JobScheduler
+            if (js.allPendingJobs.any { it.id == JOB_ID }) return
+            val info = JobInfo.Builder(JOB_ID, ComponentName(context, LiveJobService::class.java))
+                .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
+                .setPeriodic(Config.LIVE_JOB_INTERVAL_MS)
+                .setPersisted(true)
+                .build()
+            js.schedule(info)
+        } catch (e: Exception) {
+            // sem notificação em segundo plano; o alerta dentro do app continua
+        }
+    }
+
+    /** O app mostrou a live ao usuário: evita notificar a mesma transmissão. */
+    fun markNotified(context: Context) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_NOTIFIED, true).apply()
+    }
+
+    /** Só pede a permissão de notificação uma vez. */
+    fun shouldAskPermission(context: Context): Boolean {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        if (prefs.getBoolean(KEY_ASKED, false)) return false
+        prefs.edit().putBoolean(KEY_ASKED, true).apply()
+        return true
+    }
+
+    /** Bloqueante: chamado pelo job em thread de fundo. */
+    fun check(context: Context) {
+        val live = try {
+            YouTubeFeed.isLiveNow()
+        } catch (e: Exception) {
+            return // sem rede agora: tenta de novo na próxima
+        }
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        if (live) {
+            if (!prefs.getBoolean(KEY_NOTIFIED, false)) {
+                notifyLive(context)
+                prefs.edit().putBoolean(KEY_NOTIFIED, true).apply()
+            }
+        } else {
+            prefs.edit().putBoolean(KEY_NOTIFIED, false).apply()
+            val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            nm.cancel(NOTIF_ID)
+        }
+    }
+
+    private fun notifyLive(context: Context) {
+        val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        if (Build.VERSION.SDK_INT >= 26) {
+            val ch = NotificationChannel(CHANNEL, "Transmissões ao vivo", NotificationManager.IMPORTANCE_HIGH)
+            ch.description = "Avisa quando o W2Cast entra ao vivo"
+            nm.createNotificationChannel(ch)
+        }
+        val open = Intent(context, PlayerActivity::class.java)
+        open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+        val pi = PendingIntent.getActivity(
+            context, 0, open, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val b = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(context, CHANNEL) else Notification.Builder(context)
+        b.setSmallIcon(R.drawable.ic_live)
+        b.setContentTitle("W2TV está ao vivo!")
+        b.setContentText("Toque para assistir agora")
+        b.setContentIntent(pi)
+        b.setAutoCancel(true)
+        if (Build.VERSION.SDK_INT < 26) {
+            b.setPriority(Notification.PRIORITY_HIGH)
+            b.setDefaults(Notification.DEFAULT_ALL)
+        }
+        nm.notify(NOTIF_ID, b.build())
+    }
+}
+
+class LiveJobService : JobService() {
+    override fun onStartJob(params: JobParameters): Boolean {
+        Thread {
+            try {
+                LiveAlert.check(applicationContext)
+            } catch (e: Exception) {
+                // ignora; tenta na próxima rodada
+            }
+            jobFinished(params, false)
+        }.start()
+        return true
+    }
+
+    override fun onStopJob(params: JobParameters): Boolean = false
+}

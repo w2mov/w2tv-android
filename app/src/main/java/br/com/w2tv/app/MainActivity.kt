@@ -2,6 +2,9 @@ package br.com.w2tv.app
 
 import android.app.Activity
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.media.MediaPlayer
+import android.os.Build
 import android.graphics.Color
 import android.graphics.Outline
 import android.graphics.Typeface
@@ -46,6 +49,10 @@ class MainActivity : Activity() {
     private lateinit var videosRow: LinearLayout
 
     private var autoOpened = false
+    private var lastLive: Boolean? = null
+    private lateinit var alertBanner: View
+    private lateinit var alertWatch: View
+    private val hideAlert = Runnable { hideLiveAlert() }
     private var loadingVideos = false
     private var videosLoaded = false
     private var running = false
@@ -78,6 +85,8 @@ class MainActivity : Activity() {
         setContentView(buildUi())
         liveButton.requestFocus()
         loadVideos()
+        askNotificationPermission()
+        LiveAlert.schedule(this)
     }
 
     // ---------- layout: barra superior, capa, e 3 fileiras (Ao Vivo, Programas, Últimos Vídeos)
@@ -106,13 +115,145 @@ class MainActivity : Activity() {
         showVideosMessage("Carregando vídeos...")
         content.addView(videosWrap, lp(MATCH, WRAP))
 
-        return ScrollView(this).apply {
+        val scroll = ScrollView(this).apply {
             setBackgroundColor(bg)
             isVerticalScrollBarEnabled = false
             overScrollMode = View.OVER_SCROLL_NEVER
             isFillViewport = true
             addView(content)
         }
+        val banner = buildAlertBanner()
+        return FrameLayout(this).apply {
+            setBackgroundColor(bg)
+            addView(scroll, FrameLayout.LayoutParams(MATCH, MATCH))
+            val bp = FrameLayout.LayoutParams(WRAP, WRAP, Gravity.TOP or Gravity.CENTER_HORIZONTAL)
+            bp.topMargin = u(104)
+            addView(banner, bp)
+        }
+    }
+
+    // ---- aviso "W2TV está ao vivo" (aparece quando a live começa com o app aberto)
+    private fun buildAlertBanner(): View {
+        val dot = TextView(this).apply {
+            text = "●"
+            setTextColor(Color.rgb(255, 70, 70))
+            px(34)
+        }
+        val msg = TextView(this).apply {
+            text = "W2TV ESTÁ AO VIVO!"
+            setTextColor(Color.WHITE)
+            typeface = Typeface.DEFAULT_BOLD
+            px(34)
+        }
+        val watchLabel = TextView(this).apply {
+            text = "ASSISTIR"
+            setTextColor(Color.BLACK)
+            typeface = Typeface.DEFAULT_BOLD
+            px(28)
+        }
+        alertWatch = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            isFocusable = true
+            isClickable = true
+            background = liveButtonBg()
+            setPadding(u(34), 0, u(34), 0)
+            addView(watchLabel)
+            setOnClickListener {
+                hideLiveAlert()
+                openPlayer(null)
+            }
+        }
+        val closeLabel = TextView(this).apply {
+            text = "DEPOIS"
+            setTextColor(Color.WHITE)
+            typeface = Typeface.DEFAULT_BOLD
+            px(26)
+        }
+        val close = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            isFocusable = true
+            isClickable = true
+            background = navBg(false)
+            setPadding(u(30), 0, u(30), 0)
+            addView(closeLabel)
+            setOnClickListener { hideLiveAlert() }
+            setOnFocusChangeListener { _, focused ->
+                closeLabel.setTextColor(if (focused) Color.BLACK else Color.WHITE)
+            }
+        }
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(u(34), u(18), u(26), u(18))
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = u(24).toFloat()
+                setColor(Color.argb(240, 14, 18, 30))
+                setStroke(Math.max(2, u(3)), yellow)
+            }
+            addView(dot)
+            val ml = lp(WRAP, WRAP)
+            ml.leftMargin = u(14)
+            addView(msg, ml)
+            val wl = lp(WRAP, u(64))
+            wl.leftMargin = u(36)
+            addView(alertWatch, wl)
+            val cl = lp(WRAP, u(64))
+            cl.leftMargin = u(14)
+            addView(close, cl)
+            visibility = View.GONE
+        }
+        alertBanner = box
+        return box
+    }
+
+    private fun showLiveAlert() {
+        if (alertBanner.visibility == View.VISIBLE) return
+        alertBanner.alpha = 0f
+        alertBanner.visibility = View.VISIBLE
+        alertBanner.animate().alpha(1f).setDuration(250).start()
+        alertWatch.requestFocus()
+        if (Config.LIVE_ALERT_SOUND) playChime()
+        handler.removeCallbacks(hideAlert)
+        handler.postDelayed(hideAlert, 30_000L)
+    }
+
+    private fun hideLiveAlert() {
+        handler.removeCallbacks(hideAlert)
+        if (alertBanner.visibility != View.VISIBLE) return
+        alertBanner.visibility = View.GONE
+        liveButton.requestFocus()
+    }
+
+    private fun playChime() {
+        try {
+            val mp = MediaPlayer.create(this, R.raw.alert_chime) ?: return
+            mp.setOnCompletionListener { it.release() }
+            mp.start()
+        } catch (e: Exception) {
+            // sem som, o aviso visual continua
+        }
+    }
+
+    private fun askNotificationPermission() {
+        if (!Config.LIVE_NOTIFICATIONS) return
+        if (Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED &&
+            LiveAlert.shouldAskPermission(this)
+        ) {
+            try {
+                requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 77)
+            } catch (e: Exception) {
+            }
+        }
+    }
+
+    // Voltar fecha o aviso, se estiver aberto.
+    @Deprecated("Deprecated in Java")
+    override fun onBackPressed() {
+        if (alertBanner.visibility == View.VISIBLE) hideLiveAlert() else super.onBackPressed()
     }
 
     // ---- barra superior: logo, Início, Buscar, Configurações, relógio
@@ -524,19 +665,29 @@ class MainActivity : Activity() {
     }
 
     private fun applyLiveState(live: Boolean?) {
-        if (live == true) {
+        if (live == null) return // sem resposta agora: mantém o estado anterior
+        if (live) {
             tagline.text = "● Ao vivo agora na W2TV"
             tagline.setTextColor(Color.rgb(255, 110, 110))
             liveBadge.visibility = View.VISIBLE
-            if (Config.AUTO_OPEN_LIVE && !autoOpened) {
-                autoOpened = true
-                openPlayer(null)
+            LiveAlert.markNotified(this) // o usuário já está vendo: sem notificação repetida
+            if (lastLive != true) {
+                if (Config.AUTO_OPEN_LIVE && !autoOpened && lastLive == null) {
+                    // live já estava no ar quando o app abriu: entra direto
+                    autoOpened = true
+                    openPlayer(null)
+                } else if (Config.LIVE_ALERT_IN_APP) {
+                    // live começou com o app aberto: avisa
+                    showLiveAlert()
+                }
             }
         } else {
             tagline.text = "Sinal ao vivo da W2TV"
             tagline.setTextColor(Color.WHITE)
             liveBadge.visibility = View.GONE
+            hideLiveAlert()
         }
+        lastLive = live
     }
 
     // ---------- últimos vídeos (feed RSS do canal)

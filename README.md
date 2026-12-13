@@ -1,4 +1,4 @@
-# W2TV (beta 0.11)
+# W2TV (beta 0.12)
 
 App Android TV / Google TV do canal **W2Cast** (https://www.youtube.com/@W2cast).
 
@@ -11,6 +11,11 @@ Ao abrir o app toca uma animação de ~4 s desenhada em código (`IntroView.kt`)
 - **Ao Vivo:** card da transmissão, com selo vermelho "AO VIVO" quando há live.
 - **Programas:** W2CAST, Panorama 360, W2 Investigação e Entrevistas. Cada card toca a playlist do programa.
 - **Últimos Vídeos:** miniaturas dos vídeos recentes do canal (feed RSS público, sem chave de API). O título aparece no card focado.
+
+## Alerta de live
+- **Com o app aberto:** a cada 60 s o app checa a live. Se ela começar enquanto você está no app, aparece o aviso "W2TV ESTÁ AO VIVO!" com som, botões ASSISTIR e DEPOIS (some sozinho em 30 s). Se a live já estiver no ar quando o app abre, entra direto (`AUTO_OPEN_LIVE`).
+- **Com o app fechado:** uma checagem em segundo plano a cada ~15 min (limite do Android) posta a notificação "W2TV está ao vivo!". Depende da TV permitir notificações e manter tarefas em segundo plano; TV em espera geralmente não checa.
+- Ajustes em `Config.kt`: `LIVE_ALERT_IN_APP`, `LIVE_ALERT_SOUND`, `LIVE_NOTIFICATIONS`, `LIVE_JOB_INTERVAL_MS`. O som é `res/raw/alert_chime.ogg`.
 
 ## Tela do programa
 Ao clicar no banner de um programa (W2CAST, Panorama 360, W2 Investigação, Entrevistas) abre a tela do programa: capa grande (miniatura do vídeo mais recente), título, informações, descrição, botão **Assistir** (toca a playlist inteira) e, abaixo, a lista de vídeos. Os textos ficam em `Config.DESCRIPTIONS`.

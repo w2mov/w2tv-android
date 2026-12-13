@@ -12,6 +12,13 @@ object Config {
     // Intervalo para checar se a live começou, com o app aberto.
     const val LIVE_CHECK_MS = 60_000L
 
+    // Alerta de live: aviso dentro do app (com som) quando a transmissão começa com o app aberto.
+    const val LIVE_ALERT_IN_APP = true
+    const val LIVE_ALERT_SOUND = true
+    // Notificação em segundo plano. O Android só deixa checar a cada 15 min ou mais.
+    const val LIVE_NOTIFICATIONS = true
+    const val LIVE_JOB_INTERVAL_MS = 15 * 60 * 1000L
+
     // Programas: cada playlist vira uma fileira na tela inicial.
     // ID = valor depois de "list=" no endereço da playlist. Deixe "" para ocultar.
     // Se uma playlist falhar ou estiver vazia, a fileira simplesmente não aparece.
