@@ -218,6 +218,37 @@ object YouTubeFeed {
         return out.sortedByDescending { it.views }.take(max)
     }
 
+    /**
+     * Todos os vídeos enviados ao canal (título e data), pela API. Usado na busca.
+     * Custo: 1 unidade da cota por página de 50 vídeos.
+     */
+    fun fetchAllUploadsApi(apiKey: String): List<Video> {
+        val key = URLEncoder.encode(apiKey, "UTF-8")
+        val uploads = "UU" + Config.CHANNEL_ID.removePrefix("UC")
+        val out = ArrayList<Video>()
+        var page: String? = null
+        var guard = 0
+        do {
+            var url = "https://www.googleapis.com/youtube/v3/playlistItems?part=snippet&maxResults=50" +
+                "&playlistId=$uploads&key=$key"
+            if (page != null) url += "&pageToken=" + URLEncoder.encode(page, "UTF-8")
+            val j = getJson(url)
+            val items = j.optJSONArray("items")
+            if (items != null) {
+                for (i in 0 until items.length()) {
+                    val sn = items.getJSONObject(i).optJSONObject("snippet") ?: continue
+                    val id = sn.optJSONObject("resourceId")?.optString("videoId") ?: ""
+                    val title = sn.optString("title")
+                    if (id.isEmpty() || title == "Private video" || title == "Deleted video") continue
+                    out.add(Video(id, title, sn.optString("publishedAt")))
+                }
+            }
+            page = if (j.has("nextPageToken")) j.optString("nextPageToken") else null
+            guard++
+        } while (page != null && guard < 40)
+        return out
+    }
+
     private fun unescape(raw: String): String = try {
         org.json.JSONObject("{\"t\":\"" + raw + "\"}").getString("t")
     } catch (e: Exception) {

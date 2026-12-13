@@ -39,7 +39,7 @@ object Config {
     val DESCRIPTIONS: Map<String, String> = mapOf(
         "W2CAST" to "O podcast da W2 Mov. Bate-papo sobre política, cultura e empreendedorismo.",
         "Panorama 360" to "Programa semanal de análise política e notícias, ao vivo no YouTube.",
-        "W2 Investigação" to "Os vídeos do programa W2 Investigação, direto do canal W2Cast.",
-        "Entrevistas" to "As entrevistas exclusivas do canal W2Cast."
+        "W2 Investigação" to "Os vídeos do programa W2 Investigação, direto do canal W2TV.",
+        "Entrevistas" to "As entrevistas exclusivas do canal W2TV."
     )
 }

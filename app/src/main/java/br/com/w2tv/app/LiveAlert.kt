@@ -76,7 +76,7 @@ object LiveAlert {
         val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         if (Build.VERSION.SDK_INT >= 26) {
             val ch = NotificationChannel(CHANNEL, "Transmissões ao vivo", NotificationManager.IMPORTANCE_HIGH)
-            ch.description = "Avisa quando o W2Cast entra ao vivo"
+            ch.description = "Avisa quando a W2TV entra ao vivo"
             nm.createNotificationChannel(ch)
         }
         val open = Intent(context, PlayerActivity::class.java)

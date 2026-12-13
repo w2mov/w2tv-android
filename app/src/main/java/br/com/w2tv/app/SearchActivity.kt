@@ -208,7 +208,8 @@ class SearchActivity : Activity() {
 
     // ---------- dados
     private fun ensureCatalog() {
-        if (Catalog.videos.isNotEmpty() || loading) return
+        val hasKey = Config.YT_API_KEY.isNotBlank()
+        if ((Catalog.videos.isNotEmpty() && (!hasKey || Catalog.complete)) || loading) return
         loading = true
         Thread {
             try {

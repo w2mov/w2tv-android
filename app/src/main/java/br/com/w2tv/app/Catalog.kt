@@ -6,6 +6,11 @@ object Catalog {
     var videos: List<Video> = emptyList()
         private set
 
+    /** true quando o catálogo veio completo pela API (todos os vídeos do canal). */
+    @Volatile
+    var complete: Boolean = false
+        private set
+
     private val byPlaylist = java.util.concurrent.ConcurrentHashMap<String, List<Video>>()
 
     fun playlist(id: String): List<Video>? = byPlaylist[id]
@@ -22,6 +27,19 @@ object Catalog {
         } catch (e: Exception) {
             // segue com o que der
         }
+        // API oficial: todos os vídeos do canal (a busca acha qualquer vídeo, não só os recentes)
+        var apiOk = false
+        if (Config.YT_API_KEY.isNotBlank()) {
+            try {
+                val all = YouTubeFeed.fetchAllUploadsApi(Config.YT_API_KEY)
+                for (v in all) {
+                    if (!map.containsKey(v.id)) map[v.id] = v
+                }
+                apiOk = all.isNotEmpty()
+            } catch (e: Exception) {
+                // sem API: segue só com os feeds
+            }
+        }
         for ((_, id) in Config.PLAYLISTS) {
             if (id.isBlank()) continue
             try {
@@ -36,6 +54,7 @@ object Catalog {
         }
         val list = map.values.sortedByDescending { it.published }
         if (list.isNotEmpty()) videos = list
+        complete = apiOk
         return list
     }
 }

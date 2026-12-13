@@ -118,7 +118,7 @@ class MainActivity : Activity() {
         showVideosMessage("Carregando vídeos...")
         content.addView(videosWrap, lp(MATCH, WRAP))
 
-        val (topWrap, topCards) = makeRow(R.drawable.ic_play, "Top 10 • Mais Vistos", "Os vídeos mais assistidos do canal W2Cast")
+        val (topWrap, topCards) = makeRow(R.drawable.ic_play, "Top 10 • Mais Vistos", "Os vídeos mais assistidos do canal W2TV")
         topRow = topCards
         showTopMessage("Carregando Top 10...")
         content.addView(topWrap, lp(MATCH, WRAP))
