@@ -28,8 +28,11 @@ object Config {
     /** Vídeos com até esta duração (segundos) são tratados como Shorts e saem das listas (só com a API). */
     const val SHORTS_MAX_SEC = 60
 
-    /** Quantos vídeos aparecem em "Últimos Vídeos". */
-    const val RECENT_MAX = 30
+    /** "Últimos Vídeos": quantos vídeos aparecem de cada vez (a seta ">" carrega mais). */
+    const val RECENT_PAGE = 10
+
+    /** "Últimos Vídeos": quantos uploads o app busca pela API (limite total da seta). */
+    const val RECENT_FETCH = 100
 
     // Programas: cada playlist vira uma fileira na tela inicial.
     // ID = valor depois de "list=" no endereço da playlist. Deixe "" para ocultar.
@@ -43,7 +46,7 @@ object Config {
 
     // Texto da tela de cada programa (edite à vontade). Chave = nome acima.
     val DESCRIPTIONS: Map<String, String> = mapOf(
-        "W2CAST" to "O podcast da W2 Mov. Bate-papo sobre política, cultura e empreendedorismo.",
+        "W2CAST" to "O podcast da W2TV. Bate-papo sobre política, cultura e empreendedorismo.",
         "Panorama 360" to "Programa semanal de análise política e notícias, ao vivo no YouTube.",
         "W2 Investigação" to "Os vídeos do programa W2 Investigação, direto do canal W2TV.",
         "Entrevistas" to "As entrevistas exclusivas do canal W2TV."

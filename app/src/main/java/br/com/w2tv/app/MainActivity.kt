@@ -54,6 +54,9 @@ class MainActivity : Activity() {
     private var upcomingKey = ""
     private val upcomingViews = ArrayList<View>()
     private lateinit var videosRow: LinearLayout
+    private var recentAll: List<Video> = emptyList()
+    private var recentShown = 0
+    private var recentMoreCard: View? = null
     private lateinit var topRow: LinearLayout
     private var topLoaded = false
     private var loadingTop = false
@@ -772,8 +775,59 @@ class MainActivity : Activity() {
     }
 
     private fun renderVideos(list: List<Video>) {
+        recentAll = list
+        recentShown = 0
+        recentMoreCard = null
         videosRow.removeAllViews()
-        for (v in list.take(Config.RECENT_MAX)) videosRow.addView(buildVideoCard(v), cardLp(u(291), u(140)))
+        appendRecent(false)
+    }
+
+    /** Mostra mais 10 vídeos; a seta ">" no fim da fileira chama de novo. */
+    private fun appendRecent(focusNew: Boolean) {
+        recentMoreCard?.let { videosRow.removeView(it) }
+        recentMoreCard = null
+        val from = recentShown
+        val to = minOf(from + Config.RECENT_PAGE, recentAll.size)
+        var first: View? = null
+        for (i in from until to) {
+            val c = buildVideoCard(recentAll[i])
+            videosRow.addView(c, cardLp(u(291), u(140)))
+            if (first == null) first = c
+        }
+        recentShown = to
+        if (recentShown < recentAll.size) {
+            val more = buildMoreCard()
+            recentMoreCard = more
+            videosRow.addView(more, cardLp(u(150), u(140)))
+        }
+        if (focusNew) first?.requestFocus()
+    }
+
+    private fun buildMoreCard(): View {
+        val arrow = TextView(this).apply {
+            text = "›"
+            setTextColor(yellow)
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            px(78)
+            includeFontPadding = false
+        }
+        val label = TextView(this).apply {
+            text = "Ver mais"
+            setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER
+            px(20)
+        }
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            addView(arrow, lp(WRAP, WRAP))
+            addView(label, lp(WRAP, WRAP))
+        }
+        val card = makeCard(u(12), { appendRecent(true) })
+        card.setBackgroundColor(Color.rgb(20, 26, 38))
+        card.addView(box, FrameLayout.LayoutParams(MATCH, MATCH))
+        return card
     }
 
     // ---------- ciclo de vida: checagem periódica da live
@@ -950,7 +1004,7 @@ class MainActivity : Activity() {
             var api: List<Video> = emptyList()
             if (Config.YT_API_KEY.isNotBlank()) {
                 api = try {
-                    YouTubeFeed.fetchRecentUploadsApi(Config.YT_API_KEY, 50)
+                    YouTubeFeed.fetchRecentUploadsApi(Config.YT_API_KEY, Config.RECENT_FETCH)
                         .filter { it.status == "none" && (it.durationSec == 0 || it.durationSec > Config.SHORTS_MAX_SEC) }
                         .sortedByDescending { it.published }
                 } catch (e: Exception) {

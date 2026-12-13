@@ -302,19 +302,25 @@ object YouTubeFeed {
     fun fetchRecentUploadsApi(apiKey: String, n: Int): List<Video> {
         val key = URLEncoder.encode(apiKey, "UTF-8")
         val uploads = "UU" + Config.CHANNEL_ID.removePrefix("UC")
-        val j = getJson(
-            "https://www.googleapis.com/youtube/v3/playlistItems?part=contentDetails&maxResults=${minOf(n, 50)}" +
-                "&playlistId=$uploads&key=$key"
-        )
         val ids = ArrayList<String>()
-        val items = j.optJSONArray("items")
-        if (items != null) {
-            for (i in 0 until items.length()) {
-                val id = items.getJSONObject(i).optJSONObject("contentDetails")?.optString("videoId") ?: ""
-                if (id.isNotEmpty()) ids.add(id)
+        var page: String? = null
+        var guard = 0
+        do {
+            var url = "https://www.googleapis.com/youtube/v3/playlistItems?part=contentDetails&maxResults=50" +
+                "&playlistId=$uploads&key=$key"
+            if (page != null) url += "&pageToken=" + URLEncoder.encode(page, "UTF-8")
+            val j = getJson(url)
+            val items = j.optJSONArray("items")
+            if (items != null) {
+                for (i in 0 until items.length()) {
+                    val id = items.getJSONObject(i).optJSONObject("contentDetails")?.optString("videoId") ?: ""
+                    if (id.isNotEmpty()) ids.add(id)
+                }
             }
-        }
-        return fetchVideoDetails(key, ids)
+            page = if (j.has("nextPageToken")) j.optString("nextPageToken") else null
+            guard++
+        } while (page != null && ids.size < n && guard < 10)
+        return fetchVideoDetails(key, ids.take(n))
     }
 
     /**
