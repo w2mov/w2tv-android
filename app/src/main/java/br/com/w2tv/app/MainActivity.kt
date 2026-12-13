@@ -47,6 +47,9 @@ class MainActivity : Activity() {
     private lateinit var tagline: TextView
     private lateinit var liveBadge: TextView
     private lateinit var videosRow: LinearLayout
+    private lateinit var topRow: LinearLayout
+    private var topLoaded = false
+    private var loadingTop = false
 
     private var autoOpened = false
     private var lastLive: Boolean? = null
@@ -114,6 +117,11 @@ class MainActivity : Activity() {
         videosRow = cards
         showVideosMessage("Carregando vídeos...")
         content.addView(videosWrap, lp(MATCH, WRAP))
+
+        val (topWrap, topCards) = makeRow(R.drawable.ic_play, "Top 10 • Mais Vistos", "Os vídeos mais assistidos do canal W2Cast")
+        topRow = topCards
+        showTopMessage("Carregando Top 10...")
+        content.addView(topWrap, lp(MATCH, WRAP))
 
         val scroll = ScrollView(this).apply {
             setBackgroundColor(bg)
@@ -580,7 +588,7 @@ class MainActivity : Activity() {
         return card
     }
 
-    private fun buildVideoCard(v: Video): View {
+    private fun buildVideoCard(v: Video): FrameLayout {
         val img = ImageView(this).apply {
             scaleType = ImageView.ScaleType.CENTER_CROP
             setBackgroundColor(Color.rgb(25, 30, 42))
@@ -607,6 +615,84 @@ class MainActivity : Activity() {
         return card
     }
 
+    private fun buildTopCard(v: Video, rank: Int): View {
+        val card = buildVideoCard(v)
+        val badge = TextView(this).apply {
+            text = "#$rank"
+            setTextColor(Color.BLACK)
+            typeface = Typeface.DEFAULT_BOLD
+            px(26)
+            setPadding(u(12), u(4), u(12), u(4))
+            background = GradientDrawable().apply {
+                setColor(yellow)
+                cornerRadii = floatArrayOf(0f, 0f, 0f, 0f, u(10).toFloat(), u(10).toFloat(), 0f, 0f)
+            }
+        }
+        card.addView(badge, FrameLayout.LayoutParams(WRAP, WRAP, Gravity.TOP or Gravity.START))
+        if (v.viewsText.isNotBlank()) {
+            val views = TextView(this).apply {
+                text = v.viewsText
+                setTextColor(Color.WHITE)
+                px(18)
+                setPadding(u(10), u(4), u(10), u(4))
+                background = GradientDrawable().apply {
+                    setColor(Color.argb(170, 0, 0, 0))
+                    cornerRadius = u(8).toFloat()
+                }
+            }
+            val lp = FrameLayout.LayoutParams(WRAP, WRAP, Gravity.TOP or Gravity.END)
+            lp.setMargins(0, u(8), u(8), 0)
+            card.addView(views, lp)
+        }
+        return card
+    }
+
+    private fun showTopMessage(msg: String) {
+        topRow.removeAllViews()
+        val t = TextView(this).apply {
+            text = msg
+            setTextColor(muted)
+            px(24)
+            setPadding(0, u(40), 0, u(40))
+        }
+        topRow.addView(t)
+    }
+
+    private fun renderTop(list: List<Video>) {
+        topRow.removeAllViews()
+        for ((i, v) in list.take(10).withIndex()) topRow.addView(buildTopCard(v, i + 1), cardLp(u(291), u(140)))
+    }
+
+    private fun loadTop() {
+        if (loadingTop) return
+        loadingTop = true
+        Thread {
+            var list: List<Video> = try { YouTubeFeed.fetchTopVideos(10) } catch (e: Exception) { emptyList() }
+            if (list.size < 3) {
+                // plano B: os mais vistos entre os vídeos que o app já conhece (canal + programas)
+                val known = try { Catalog.load() } catch (e: Exception) { Catalog.videos }
+                list = known.filter { it.views > 0 }.sortedByDescending { it.views }.take(10)
+                    .map { it.copy(viewsText = formatViews(it.views)) }
+            }
+            runOnUiThread {
+                loadingTop = false
+                if (isFinishing) return@runOnUiThread
+                if (list.isEmpty()) {
+                    showTopMessage("Top 10 indisponível no momento.")
+                } else {
+                    topLoaded = true
+                    renderTop(list)
+                }
+            }
+        }.start()
+    }
+
+    private fun formatViews(n: Long): String = when {
+        n >= 1_000_000 -> String.format(java.util.Locale("pt", "BR"), "%.1f mi de visualizações", n / 1_000_000.0)
+        n >= 1_000 -> "${n / 1_000} mil visualizações"
+        else -> "$n visualizações"
+    }
+
     private fun showVideosMessage(msg: String) {
         videosRow.removeAllViews()
         val t = TextView(this).apply {
@@ -630,6 +716,7 @@ class MainActivity : Activity() {
         handler.removeCallbacks(liveCheck)
         handler.post(liveCheck)
         if (!videosLoaded) loadVideos()
+        if (!topLoaded) loadTop()
     }
 
     override fun onPause() {

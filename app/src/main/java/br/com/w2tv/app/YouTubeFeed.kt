@@ -12,18 +12,27 @@ import java.net.URL
 import java.net.URLEncoder
 import java.util.concurrent.Executors
 
-data class Video(val id: String, val title: String, val published: String)
+data class Video(
+    val id: String,
+    val title: String,
+    val published: String,
+    val views: Long = 0L,
+    val viewsText: String = ""
+)
 
 object YouTubeFeed {
     private const val UA =
         "Mozilla/5.0 (Linux; Android 11; TV) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36"
 
-    private fun open(url: String): HttpURLConnection {
+    private const val UA_DESKTOP =
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36"
+
+    private fun open(url: String, ua: String = UA): HttpURLConnection {
         val conn = URL(url).openConnection() as HttpURLConnection
         conn.connectTimeout = 8000
         conn.readTimeout = 8000
         conn.instanceFollowRedirects = true
-        conn.setRequestProperty("User-Agent", UA)
+        conn.setRequestProperty("User-Agent", ua)
         conn.setRequestProperty("Accept-Language", "pt-BR,pt;q=0.9")
         return conn
     }
@@ -49,6 +58,7 @@ object YouTubeFeed {
                 var id = ""
                 var title = ""
                 var published = ""
+                var views = 0L
                 var ev = parser.eventType
                 while (ev != XmlPullParser.END_DOCUMENT) {
                     if (ev == XmlPullParser.START_TAG) {
@@ -58,15 +68,18 @@ object YouTubeFeed {
                             id = ""
                             title = ""
                             published = ""
+                            views = 0L
                         } else if (inEntry && name == "yt:videoId") {
                             id = parser.nextText()
                         } else if (inEntry && name == "title") {
                             title = parser.nextText()
                         } else if (inEntry && name == "published") {
                             published = parser.nextText()
+                        } else if (inEntry && name == "media:statistics") {
+                            views = parser.getAttributeValue(null, "views")?.toLongOrNull() ?: 0L
                         }
                     } else if (ev == XmlPullParser.END_TAG && parser.name == "entry") {
-                        if (id.isNotEmpty()) out.add(Video(id, title, published))
+                        if (id.isNotEmpty()) out.add(Video(id, title, published, views))
                         inEntry = false
                     }
                     ev = parser.next()
@@ -91,6 +104,52 @@ object YouTubeFeed {
         } finally {
             conn.disconnect()
         }
+    }
+
+    /**
+     * Vídeos mais vistos do canal: lê a aba "Vídeos > Mais populares" da página do canal
+     * (sem API key). Se o YouTube mudar o HTML e nada for encontrado, devolve lista vazia.
+     */
+    fun fetchTopVideos(max: Int = 10): List<Video> {
+        val conn = open("https://www.youtube.com/channel/${Config.CHANNEL_ID}/videos?view=0&sort=p&flow=grid", UA_DESKTOP)
+        conn.setRequestProperty("Cookie", "CONSENT=YES+1; SOCS=CAI")
+        val html = try {
+            conn.inputStream.bufferedReader().use { it.readText() }
+        } finally {
+            conn.disconnect()
+        }
+        val out = LinkedHashMap<String, Video>()
+        // formato clássico: "videoRenderer":{"videoId":"..." ... "title":{"runs":[{"text":"..."}]
+        val classic = Regex("\"videoRenderer\":\\{\"videoId\":\"([A-Za-z0-9_-]{11})\"").findAll(html).toList()
+        for ((i, m) in classic.withIndex()) {
+            val end = if (i + 1 < classic.size) classic[i + 1].range.first else minOf(html.length, m.range.last + 6000)
+            val seg = html.substring(m.range.last, end)
+            val title = Regex("\"title\":\\{\"runs\":\\[\\{\"text\":\"((?:[^\"\\\\]|\\\\.)*)\"").find(seg)?.groupValues?.get(1)
+            val vt = Regex("\"viewCountText\":\\{\"simpleText\":\"((?:[^\"\\\\]|\\\\.)*)\"").find(seg)?.groupValues?.get(1)
+            val id = m.groupValues[1]
+            if (title != null && !out.containsKey(id)) out[id] = Video(id, unescape(title), "", 0L, unescape(vt ?: ""))
+            if (out.size >= max) break
+        }
+        // formato novo: "contentId":"..." ... "title":{"content":"..."}
+        if (out.size < 3) {
+            val modern = Regex("\"contentId\":\"([A-Za-z0-9_-]{11})\"").findAll(html).toList()
+            for ((i, m) in modern.withIndex()) {
+                val end = if (i + 1 < modern.size) modern[i + 1].range.first else minOf(html.length, m.range.last + 6000)
+                val seg = html.substring(m.range.last, end)
+                val title = Regex("\"title\":\\{\"content\":\"((?:[^\"\\\\]|\\\\.)*)\"").find(seg)?.groupValues?.get(1)
+                val vt = Regex("\"content\":\"([^\"]*(?:visualiza|views)[^\"]*)\"").find(seg)?.groupValues?.get(1)
+                val id = m.groupValues[1]
+                if (title != null && !out.containsKey(id)) out[id] = Video(id, unescape(title), "", 0L, unescape(vt ?: ""))
+                if (out.size >= max) break
+            }
+        }
+        return out.values.take(max)
+    }
+
+    private fun unescape(raw: String): String = try {
+        org.json.JSONObject("{\"t\":\"" + raw + "\"}").getString("t")
+    } catch (e: Exception) {
+        raw
     }
 
     /** ID do vídeo da live em andamento (ou null se não houver live / não achar). */

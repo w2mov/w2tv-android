@@ -11,8 +11,8 @@ android {
         applicationId = "br.com.w2tv.app"
         minSdk = 23
         targetSdk = 35
-        versionCode = 14
-        versionName = "0.14-beta"
+        versionCode = 15
+        versionName = "0.15-beta"
     }
 
     compileOptions {
