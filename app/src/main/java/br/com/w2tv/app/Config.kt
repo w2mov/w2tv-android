@@ -19,6 +19,12 @@ object Config {
     const val LIVE_NOTIFICATIONS = true
     const val LIVE_JOB_INTERVAL_MS = 15 * 60 * 1000L
 
+    /** Chave da YouTube Data API (vem do segredo YT_API_KEY no build). Vazia = usa o plano B. */
+    val YT_API_KEY: String get() = BuildConfig.YT_API_KEY
+
+    /** Quanto tempo (horas) o Top 10 fica guardado antes de consultar de novo. */
+    const val TOP_CACHE_HOURS = 6L
+
     // Programas: cada playlist vira uma fileira na tela inicial.
     // ID = valor depois de "list=" no endereço da playlist. Deixe "" para ocultar.
     // Se uma playlist falhar ou estiver vazia, a fileira simplesmente não aparece.

@@ -23,6 +23,8 @@ jobs:
         with:
           gradle-version: '8.9'
       - name: Build debug APK
+        env:
+          YT_API_KEY: ${{ secrets.YT_API_KEY }}
         run: gradle --no-daemon assembleDebug
       - name: Rename APK
         run: cp app/build/outputs/apk/debug/app-debug.apk W2TV-beta.apk

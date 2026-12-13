@@ -146,6 +146,78 @@ object YouTubeFeed {
         return out.values.take(max)
     }
 
+    private fun getJson(url: String): org.json.JSONObject {
+        val conn = open(url)
+        conn.connectTimeout = 12000
+        conn.readTimeout = 12000
+        return try {
+            if (conn.responseCode != 200) throw java.io.IOException("HTTP " + conn.responseCode)
+            org.json.JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
+        } finally {
+            conn.disconnect()
+        }
+    }
+
+    /** Duração ISO-8601 (PT1H2M3S) em segundos. */
+    private fun durationSeconds(iso: String): Int {
+        val m = Regex("PT(?:(\\d+)H)?(?:(\\d+)M)?(?:(\\d+)S)?").matchEntire(iso) ?: return 0
+        val h = m.groupValues[1].toIntOrNull() ?: 0
+        val mi = m.groupValues[2].toIntOrNull() ?: 0
+        val se = m.groupValues[3].toIntOrNull() ?: 0
+        return h * 3600 + mi * 60 + se
+    }
+
+    /**
+     * Top vídeos pela YouTube Data API v3: lê a lista de uploads do canal, busca as
+     * visualizações de cada vídeo e ordena. Ignora Shorts (até 60 s) e lives agendadas.
+     * Custo: poucas unidades da cota diária (1 por página de 50 vídeos).
+     */
+    fun fetchTopVideosApi(apiKey: String, max: Int = 10): List<Video> {
+        val key = URLEncoder.encode(apiKey, "UTF-8")
+        val uploads = "UU" + Config.CHANNEL_ID.removePrefix("UC")
+        val ids = ArrayList<String>()
+        var page: String? = null
+        var guard = 0
+        do {
+            var url = "https://www.googleapis.com/youtube/v3/playlistItems?part=contentDetails&maxResults=50" +
+                "&playlistId=$uploads&key=$key"
+            if (page != null) url += "&pageToken=" + URLEncoder.encode(page, "UTF-8")
+            val j = getJson(url)
+            val items = j.optJSONArray("items")
+            if (items != null) {
+                for (i in 0 until items.length()) {
+                    val id = items.getJSONObject(i).optJSONObject("contentDetails")?.optString("videoId") ?: ""
+                    if (id.isNotEmpty()) ids.add(id)
+                }
+            }
+            page = if (j.has("nextPageToken")) j.optString("nextPageToken") else null
+            guard++
+        } while (page != null && guard < 20)
+
+        val out = ArrayList<Video>()
+        var i = 0
+        while (i < ids.size) {
+            val chunk = ids.subList(i, minOf(i + 50, ids.size)).joinToString(",")
+            val j = getJson(
+                "https://www.googleapis.com/youtube/v3/videos?part=snippet,statistics,contentDetails&id=$chunk&key=$key"
+            )
+            val items = j.optJSONArray("items")
+            if (items != null) {
+                for (k in 0 until items.length()) {
+                    val o = items.getJSONObject(k)
+                    val sn = o.optJSONObject("snippet") ?: continue
+                    val live = sn.optString("liveBroadcastContent", "none")
+                    if (live == "upcoming") continue
+                    if (live == "none" && durationSeconds(o.optJSONObject("contentDetails")?.optString("duration") ?: "") <= 60) continue
+                    val views = o.optJSONObject("statistics")?.optString("viewCount")?.toLongOrNull() ?: 0L
+                    out.add(Video(o.optString("id"), sn.optString("title"), sn.optString("publishedAt"), views))
+                }
+            }
+            i += 50
+        }
+        return out.sortedByDescending { it.views }.take(max)
+    }
+
     private fun unescape(raw: String): String = try {
         org.json.JSONObject("{\"t\":\"" + raw + "\"}").getString("t")
     } catch (e: Exception) {

@@ -667,7 +667,23 @@ class MainActivity : Activity() {
         if (loadingTop) return
         loadingTop = true
         Thread {
-            var list: List<Video> = try { YouTubeFeed.fetchTopVideos(10) } catch (e: Exception) { emptyList() }
+            var list: List<Video> = emptyList()
+            // 1) API oficial (se a chave estiver no app), com cache para poupar a cota
+            if (Config.YT_API_KEY.isNotBlank()) {
+                list = readTopCache()
+                if (list.isEmpty()) {
+                    list = try {
+                        YouTubeFeed.fetchTopVideosApi(Config.YT_API_KEY, 10)
+                            .map { it.copy(viewsText = formatViews(it.views)) }
+                    } catch (e: Exception) {
+                        emptyList()
+                    }
+                    if (list.isNotEmpty()) saveTopCache(list)
+                }
+            }
+            // 2) leitura da página do canal
+            if (list.size < 3) list = try { YouTubeFeed.fetchTopVideos(10) } catch (e: Exception) { emptyList() }
+            // 3) plano B
             if (list.size < 3) {
                 // plano B: os mais vistos entre os vídeos que o app já conhece (canal + programas)
                 val known = try { Catalog.load() } catch (e: Exception) { Catalog.videos }
@@ -685,6 +701,35 @@ class MainActivity : Activity() {
                 }
             }
         }.start()
+    }
+
+    private fun readTopCache(): List<Video> {
+        return try {
+            val sp = getSharedPreferences("w2tv", MODE_PRIVATE)
+            val t = sp.getLong("top_time", 0L)
+            val raw = sp.getString("top_json", null) ?: return emptyList()
+            if (System.currentTimeMillis() - t > Config.TOP_CACHE_HOURS * 3_600_000L) return emptyList()
+            val arr = org.json.JSONArray(raw)
+            (0 until arr.length()).map {
+                val o = arr.getJSONObject(it)
+                Video(o.getString("id"), o.getString("title"), "", o.optLong("views"), o.optString("vt"))
+            }
+        } catch (e: Exception) {
+            emptyList()
+        }
+    }
+
+    private fun saveTopCache(list: List<Video>) {
+        try {
+            val arr = org.json.JSONArray()
+            for (v in list) {
+                arr.put(org.json.JSONObject().put("id", v.id).put("title", v.title).put("views", v.views).put("vt", v.viewsText))
+            }
+            getSharedPreferences("w2tv", MODE_PRIVATE).edit()
+                .putString("top_json", arr.toString()).putLong("top_time", System.currentTimeMillis()).apply()
+        } catch (e: Exception) {
+            // sem cache, sem problema
+        }
     }
 
     private fun formatViews(n: Long): String = when {
