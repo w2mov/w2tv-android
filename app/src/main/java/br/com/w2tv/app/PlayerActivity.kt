@@ -70,9 +70,26 @@ class PlayerActivity : Activity() {
         }
         // Origem própria do app (https://br.com.w2tv.app): o YouTube exige que o
         // player incorporado saiba quem está incorporando.
+        handler.postDelayed(readyTimeout, READY_TIMEOUT_MS)
+        if (videoId.isNullOrEmpty() && !isPlaylist()) {
+            // Live do canal: descobre o ID real da transmissão e toca como vídeo normal
+            // (o endereço genérico live_stream?channel= costuma falhar no player embutido).
+            Thread {
+                val id = try { YouTubeFeed.liveVideoId() } catch (e: Exception) { null }
+                runOnUiThread {
+                    if (isFinishing) return@runOnUiThread
+                    if (!id.isNullOrEmpty()) videoId = id
+                    loadPlayer()
+                }
+            }.start()
+        } else {
+            loadPlayer()
+        }
+    }
+
+    private fun loadPlayer() {
         val origin = "https://" + packageName
         webView.loadDataWithBaseURL(origin, buildHtml(videoId, playlistId, origin), "text/html", "UTF-8", null)
-        handler.postDelayed(readyTimeout, READY_TIMEOUT_MS)
     }
 
     private fun isPlaylist(): Boolean = !playlistId.isNullOrEmpty()

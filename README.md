@@ -1,4 +1,4 @@
-# W2TV (beta 0.12)
+# W2TV (beta 0.13)
 
 App Android TV / Google TV do canal **W2Cast** (https://www.youtube.com/@W2cast).
 

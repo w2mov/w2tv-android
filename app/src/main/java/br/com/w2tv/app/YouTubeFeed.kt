@@ -92,6 +92,21 @@ object YouTubeFeed {
             conn.disconnect()
         }
     }
+
+    /** ID do vídeo da live em andamento (ou null se não houver live / não achar). */
+    fun liveVideoId(): String? {
+        val conn = open("https://www.youtube.com/channel/${Config.CHANNEL_ID}/live")
+        return try {
+            val html = conn.inputStream.bufferedReader().use { it.readText() }
+            if (!html.contains("\"isLiveNow\":true")) return null
+            val m = Regex("rel=\"canonical\" href=\"https://www\\.youtube\\.com/watch\\?v=([A-Za-z0-9_-]{11})")
+                .find(html)
+                ?: Regex("\"videoId\":\"([A-Za-z0-9_-]{11})\"").find(html)
+            m?.groupValues?.get(1)
+        } finally {
+            conn.disconnect()
+        }
+    }
 }
 
 object Thumbs {
