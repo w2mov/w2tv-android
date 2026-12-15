@@ -52,7 +52,7 @@ class IntroView(context: Context, private val onFinished: () -> Unit) : View(con
     }
 
     fun start() {
-        if (Config.INTRO_SOUND) {
+        if (Settings.introSound) {
             try {
                 player = MediaPlayer.create(context, R.raw.intro_sound)?.apply { start() }
             } catch (e: Exception) {

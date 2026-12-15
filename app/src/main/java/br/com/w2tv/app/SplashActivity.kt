@@ -14,7 +14,7 @@ class SplashActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         hideSystemUi()
-        if (!Config.INTRO_ENABLED) {
+        if (!Settings.introEnabled) {
             goMain()
             return
         }

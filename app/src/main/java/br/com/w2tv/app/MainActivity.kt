@@ -73,7 +73,7 @@ class MainActivity : Activity() {
     private val liveCheck = object : Runnable {
         override fun run() {
             checkLive()
-            handler.postDelayed(this, Config.LIVE_CHECK_MS)
+            handler.postDelayed(this, Settings.liveCheckMs)
         }
     }
 
@@ -234,7 +234,7 @@ class MainActivity : Activity() {
         alertBanner.visibility = View.VISIBLE
         alertBanner.animate().alpha(1f).setDuration(250).start()
         alertWatch.requestFocus()
-        if (Config.LIVE_ALERT_SOUND) playChime()
+        if (Settings.alertSound) playChime()
         handler.removeCallbacks(hideAlert)
         handler.postDelayed(hideAlert, 30_000L)
     }
@@ -257,7 +257,7 @@ class MainActivity : Activity() {
     }
 
     private fun askNotificationPermission() {
-        if (!Config.LIVE_NOTIFICATIONS) return
+        if (!Settings.notifications) return
         if (Build.VERSION.SDK_INT >= 33 &&
             checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED &&
             LiveAlert.shouldAskPermission(this)
@@ -285,7 +285,7 @@ class MainActivity : Activity() {
         val search = navItem(R.drawable.ic_search, "Buscar", false) {
             startActivity(Intent(this, SearchActivity::class.java))
         }
-        val settings = navItem(R.drawable.ic_settings, "Configurações", false) { soon() }
+        val settings = navItem(R.drawable.ic_settings, "Configurações", false) { startActivity(Intent(this, SettingsActivity::class.java)) }
         val clock = TextClock(this).apply {
             format24Hour = "HH:mm"
             format12Hour = "HH:mm"
@@ -836,6 +836,14 @@ class MainActivity : Activity() {
         running = true
         handler.removeCallbacks(liveCheck)
         handler.post(liveCheck)
+        if (Settings.refreshRequested) {
+            // "Atualizar tudo agora" na tela Configurações
+            Settings.refreshRequested = false
+            videosLoaded = false
+            topLoaded = false
+            showVideosMessage("Carregando vídeos...")
+            showTopMessage("Carregando Top 10...")
+        }
         if (!videosLoaded) loadVideos()
         if (!topLoaded) loadTop()
     }
@@ -896,11 +904,11 @@ class MainActivity : Activity() {
             liveBadge.visibility = View.VISIBLE
             LiveAlert.markNotified(this) // o usuário já está vendo: sem notificação repetida
             if (lastLive != true) {
-                if (Config.AUTO_OPEN_LIVE && !autoOpened && lastLive == null) {
+                if (Settings.autoOpenLive && !autoOpened && lastLive == null) {
                     // live já estava no ar quando o app abriu: entra direto
                     autoOpened = true
                     openPlayer(liveVideoId)
-                } else if (Config.LIVE_ALERT_IN_APP) {
+                } else if (Settings.alertInApp) {
                     // live começou com o app aberto: avisa
                     showLiveAlert()
                 }

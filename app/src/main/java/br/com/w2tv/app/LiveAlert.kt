@@ -24,7 +24,7 @@ object LiveAlert {
 
     /** Agenda a checagem periódica (uma vez; sobrevive a reinício da TV). */
     fun schedule(context: Context) {
-        if (!Config.LIVE_NOTIFICATIONS) return
+        if (!Settings.notifications) return
         try {
             val js = context.getSystemService(Context.JOB_SCHEDULER_SERVICE) as JobScheduler
             if (js.allPendingJobs.any { it.id == JOB_ID }) return
@@ -36,6 +36,19 @@ object LiveAlert {
             js.schedule(info)
         } catch (e: Exception) {
             // sem notificação em segundo plano; o alerta dentro do app continua
+        }
+    }
+
+    /** Liga ou desliga a checagem em segundo plano conforme a opção da tela Configurações. */
+    fun applySetting(context: Context) {
+        if (Settings.notifications) {
+            schedule(context)
+        } else {
+            try {
+                (context.getSystemService(Context.JOB_SCHEDULER_SERVICE) as JobScheduler).cancel(JOB_ID)
+            } catch (e: Exception) {
+                // nada a cancelar
+            }
         }
     }
 
@@ -54,6 +67,7 @@ object LiveAlert {
 
     /** Bloqueante: chamado pelo job em thread de fundo. */
     fun check(context: Context) {
+        if (!Settings.notifications) return
         val info = try {
             YouTubeFeed.liveStatus()
         } catch (e: Exception) {

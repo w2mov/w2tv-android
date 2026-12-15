@@ -30,6 +30,7 @@ class PlayerActivity : Activity() {
     private var videoId: String? = null
     private var playlistId: String? = null
     private var fallbackDone = false
+    private var ccOn = Settings.captions
     private val readyTimeout = Runnable { fallbackToYouTube() }
 
     /** Ponte JS -> Kotlin: avisa quando o player carregou ou deu erro. */
@@ -42,6 +43,13 @@ class PlayerActivity : Activity() {
         @JavascriptInterface
         fun onError(code: Int) {
             runOnUiThread { fallbackToYouTube() }
+        }
+
+        /** Chamado a cada 5 s pelo player: guarda o ponto do vídeo para "continuar de onde parou". */
+        @JavascriptInterface
+        fun onProgress(id: String, t: Double, dur: Double, live: Int) {
+            if (!Settings.resume || live == 1 || id.isEmpty() || dur <= 0.0) return
+            if (t > dur - 20.0) Settings.clearResume(id) else if (t >= 10.0) Settings.saveResume(id, t.toInt())
         }
     }
 
@@ -87,7 +95,23 @@ class PlayerActivity : Activity() {
         }
     }
 
+    /** Segundos salvos para retomar (só vídeos avulsos, nunca live nem playlist). */
+    private fun resumeFor(videoId: String?, playlistId: String?): Int {
+        if (!Settings.resume || !playlistId.isNullOrEmpty() || videoId.isNullOrEmpty()) return 0
+        return Settings.getResume(videoId)
+    }
+
+    private fun toggleCaptions() {
+        ccOn = !ccOn
+        webView.evaluateJavascript("setCC($ccOn)", null)
+        Toast.makeText(this, if (ccOn) "Legendas ligadas" else "Legendas desligadas", Toast.LENGTH_SHORT).show()
+    }
+
     private fun loadPlayer() {
+        val r = resumeFor(videoId, playlistId)
+        if (r > 0) {
+            Toast.makeText(this, String.format("Continuando de %d:%02d", r / 60, r % 60), Toast.LENGTH_SHORT).show()
+        }
         val origin = "https://" + packageName
         webView.loadDataWithBaseURL(origin, buildHtml(videoId, playlistId, origin), "text/html", "UTF-8", null)
     }
@@ -95,11 +119,13 @@ class PlayerActivity : Activity() {
     private fun isPlaylist(): Boolean = !playlistId.isNullOrEmpty()
 
     private fun buildHtml(videoId: String?, playlistId: String?, origin: String): String {
-        val params = "autoplay=1&playsinline=1&rel=0&enablejsapi=1&fs=0&modestbranding=1&iv_load_policy=3&origin=$origin"
+        val cc = if (Settings.captions) "&cc_load_policy=1&cc_lang_pref=pt&hl=pt" else ""
+        val params = "autoplay=1&playsinline=1&rel=0&enablejsapi=1&fs=0&modestbranding=1&iv_load_policy=3&origin=$origin$cc"
+        val resume = resumeFor(videoId, playlistId)
         val src = when {
             !playlistId.isNullOrEmpty() -> "https://www.youtube.com/embed/videoseries?list=$playlistId&$params"
             videoId.isNullOrEmpty() -> "https://www.youtube.com/embed/live_stream?channel=${Config.CHANNEL_ID}&$params"
-            else -> "https://www.youtube.com/embed/$videoId?$params"
+            else -> "https://www.youtube.com/embed/$videoId?$params" + (if (resume > 0) "&start=$resume" else "")
         }
         return """
             <!DOCTYPE html><html><head>
@@ -126,6 +152,23 @@ class PlayerActivity : Activity() {
               function seek(d){ try { player.seekTo(player.getCurrentTime() + d, true); } catch(e) {} }
               function nextV(){ try { player.nextVideo(); } catch(e) {} }
               function prevV(){ try { player.previousVideo(); } catch(e) {} }
+              function setCC(on){
+                try {
+                  if (on) {
+                    player.loadModule('captions');
+                    try { player.setOption('captions', 'track', {languageCode: 'pt'}); } catch(e) {}
+                  } else { player.unloadModule('captions'); }
+                } catch(e) {}
+              }
+              setInterval(function(){
+                try {
+                  var st = player.getPlayerState();
+                  if (st === 1 || st === 2) {
+                    var d = player.getVideoData();
+                    W2TV.onProgress(d.video_id, player.getCurrentTime(), player.getDuration(), d.isLive ? 1 : 0);
+                  }
+                } catch(e) {}
+              }, 5000);
             </script>
             </body></html>
         """.trimIndent()
@@ -186,6 +229,11 @@ class PlayerActivity : Activity() {
             KeyEvent.KEYCODE_MEDIA_PLAY,
             KeyEvent.KEYCODE_MEDIA_PAUSE -> {
                 if (down && event.repeatCount == 0) webView.evaluateJavascript("toggle()", null)
+                return true
+            }
+            KeyEvent.KEYCODE_CAPTIONS,
+            KeyEvent.KEYCODE_MENU -> {
+                if (down && event.repeatCount == 0) toggleCaptions()
                 return true
             }
             KeyEvent.KEYCODE_DPAD_LEFT,

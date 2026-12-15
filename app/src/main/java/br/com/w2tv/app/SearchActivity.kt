@@ -254,6 +254,19 @@ class SearchActivity : Activity() {
     }
 
     // ---------- voz
+    /** Escolhe o app de voz conforme a opção da tela Configurações (null = o Android pergunta). */
+    private fun pickVoicePackage(found: List<String>): String? {
+        if (found.size <= 1) return null // só um app: o Android nem pergunta
+        val tts = "com.google.android.tts"
+        val google = listOf("com.google.android.katniss", "com.google.android.googlequicksearchbox")
+        val order = when (Settings.voiceApp) {
+            "ask" -> return null
+            "google" -> google + tts
+            else -> listOf(tts) + google
+        }
+        return order.firstOrNull { it in found } ?: found.first()
+    }
+
     private fun startVoice() {
         val i = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
         i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
@@ -263,11 +276,8 @@ class SearchActivity : Activity() {
         // Escolhemos um aqui (o primeiro da lista de preferência que existir na TV) e a pergunta some.
         try {
             val found = packageManager.queryIntentActivities(i, 0).map { it.activityInfo.packageName }.distinct()
-            if (found.size > 1) {
-                val prefer = listOf("com.google.android.tts", "com.google.android.katniss", "com.google.android.googlequicksearchbox")
-                val pick = prefer.firstOrNull { it in found } ?: found.first()
-                i.setPackage(pick)
-            }
+            val pick = pickVoicePackage(found)
+            if (pick != null) i.setPackage(pick)
         } catch (e: Exception) {
             // sem a lista, deixa o Android perguntar
         }

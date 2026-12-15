@@ -256,6 +256,30 @@ object YouTubeFeed {
         return out
     }
 
+    /** Teste da tela Configurações: responde em texto se a chave da API e a internet estão ok. */
+    fun testApi(): String {
+        val k = Config.YT_API_KEY
+        if (k.isBlank()) return "Sem chave no app (usando o plano B)"
+        return try {
+            val uploads = "UU" + Config.CHANNEL_ID.removePrefix("UC")
+            getJson(
+                "https://www.googleapis.com/youtube/v3/playlistItems?part=id&maxResults=1&playlistId=$uploads&key=" +
+                    URLEncoder.encode(k, "UTF-8")
+            )
+            "✓ API funcionando"
+        } catch (e: java.io.IOException) {
+            val m = e.message ?: ""
+            when {
+                m.contains("403") -> "Chave recusada ou cota do dia esgotada (403)"
+                m.contains("400") -> "Chave inválida (400)"
+                m.startsWith("HTTP") -> "Erro do YouTube ($m)"
+                else -> "Sem conexão com a internet"
+            }
+        } catch (e: Exception) {
+            "Erro: " + e.javaClass.simpleName
+        }
+    }
+
     private fun unescape(raw: String): String = try {
         org.json.JSONObject("{\"t\":\"" + raw + "\"}").getString("t")
     } catch (e: Exception) {
@@ -376,6 +400,10 @@ object YouTubeFeed {
 
 object Thumbs {
     private val cache = LruCache<String, Bitmap>(80)
+
+    fun clear() {
+        cache.evictAll()
+    }
     private val pool = Executors.newFixedThreadPool(3)
     private val main = Handler(Looper.getMainLooper())
 

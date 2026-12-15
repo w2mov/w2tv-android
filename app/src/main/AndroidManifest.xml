@@ -11,6 +11,7 @@
     </queries>
 
     <application
+        android:name=".W2App"
         android:allowBackup="true"
         android:icon="@drawable/ic_launcher"
         android:banner="@drawable/tv_banner"
@@ -33,6 +34,10 @@
             android:exported="false" />
         <activity
             android:name=".ProgramActivity"
+            android:screenOrientation="landscape"
+            android:exported="false" />
+        <activity
+            android:name=".SettingsActivity"
             android:screenOrientation="landscape"
             android:exported="false" />
         <activity

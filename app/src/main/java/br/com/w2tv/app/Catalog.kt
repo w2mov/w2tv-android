@@ -13,6 +13,13 @@ object Catalog {
 
     private val byPlaylist = java.util.concurrent.ConcurrentHashMap<String, List<Video>>()
 
+    /** "Atualizar tudo agora": esquece o que foi carregado. */
+    fun reset() {
+        videos = emptyList()
+        complete = false
+        byPlaylist.clear()
+    }
+
     fun playlist(id: String): List<Video>? = byPlaylist[id]
 
     fun cachePlaylist(id: String, list: List<Video>) {
