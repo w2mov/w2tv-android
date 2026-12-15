@@ -7,6 +7,7 @@ import android.graphics.Outline
 import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.LayerDrawable
 import android.graphics.drawable.StateListDrawable
 import android.os.Bundle
 import android.text.TextUtils
@@ -170,13 +171,10 @@ class ProgramActivity : Activity() {
                 i.putExtra(PlayerActivity.EXTRA_PLAYLIST_ID, playlistId)
                 startActivity(i)
             }
-            setOnFocusChangeListener { v, f ->
-                val sc = if (f) 1.03f else 1f
-                v.animate().scaleX(sc).scaleY(sc).setDuration(120).start()
-            }
         }
 
         val texts = LinearLayout(this).apply {
+            clipChildren = false
             orientation = LinearLayout.VERTICAL
             addView(title, lp(MATCH, WRAP))
             val cl = lp(WRAP, WRAP)
@@ -279,9 +277,32 @@ class ProgramActivity : Activity() {
             if (w > 0) setStroke(w, stroke)
         }
         return StateListDrawable().apply {
-            addState(intArrayOf(android.R.attr.state_focused), box(yellow, Math.max(3, u(6))))
+            addState(
+                intArrayOf(android.R.attr.state_focused),
+                ringBg(Color.WHITE, yellow, u(14), Math.max(3, u(4)), Math.max(2, u(3)))
+            )
             addState(intArrayOf(), box(0, 0))
         }
+    }
+
+    /**
+     * Botão em foco: anel por fora, espacinho escuro e o botão por dentro. Tudo desenhado
+     * dentro da área do botão, então o contorno nunca é cortado por quem está em volta.
+     */
+    private fun ringBg(fill: Int, ring: Int, radius: Int, ringW: Int, gap: Int): LayerDrawable {
+        val outer = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = radius.toFloat()
+            setColor(bg)
+            setStroke(ringW, ring)
+        }
+        val inset = ringW + gap
+        val inner = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = Math.max(0, radius - inset).toFloat()
+            setColor(fill)
+        }
+        return LayerDrawable(arrayOf(outer, inner)).apply { setLayerInset(1, inset, inset, inset, inset) }
     }
 
     private fun focusRing(radius: Int): StateListDrawable {

@@ -10,6 +10,7 @@ import android.graphics.Outline
 import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.LayerDrawable
 import android.graphics.drawable.StateListDrawable
 import android.os.Bundle
 import android.os.Handler
@@ -351,7 +352,10 @@ class MainActivity : Activity() {
             if (w > 0) setStroke(w, stroke)
         }
         return StateListDrawable().apply {
-            addState(intArrayOf(android.R.attr.state_focused), box(yellow, yellow, 0))
+            addState(
+                intArrayOf(android.R.attr.state_focused),
+                ringBg(yellow, Color.WHITE, u(30), Math.max(2, u(3)), Math.max(2, u(2)))
+            )
             addState(
                 intArrayOf(),
                 if (selected) box(Color.rgb(20, 24, 36), yellow, Math.max(2, u(3))) else box(Color.TRANSPARENT, 0, 0)
@@ -391,11 +395,7 @@ class MainActivity : Activity() {
             val tl = lp(WRAP, WRAP)
             tl.leftMargin = u(18)
             addView(playLabel, tl)
-            setOnClickListener { openPlayer(null) }
-            setOnFocusChangeListener { v, focused ->
-                val sc = if (focused) 1.04f else 1f
-                v.animate().scaleX(sc).scaleY(sc).setDuration(120).start()
-            }
+            setOnClickListener { openPlayer(liveVideoId) }
         }
         val sep = View(this).apply { setBackgroundColor(Color.argb(160, 255, 255, 255)) }
         tagline = TextView(this).apply {
@@ -405,6 +405,7 @@ class MainActivity : Activity() {
             setShadowLayer(8f, 0f, 2f, Color.BLACK)
         }
         val actions = LinearLayout(this).apply {
+            clipChildren = false
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             addView(liveButton, lp(u(405), u(72)))
@@ -432,9 +433,32 @@ class MainActivity : Activity() {
             if (w > 0) setStroke(w, stroke)
         }
         return StateListDrawable().apply {
-            addState(intArrayOf(android.R.attr.state_focused), box(Color.WHITE, Math.max(3, u(5))))
+            addState(
+                intArrayOf(android.R.attr.state_focused),
+                ringBg(yellow, Color.WHITE, u(36), Math.max(3, u(4)), Math.max(2, u(3)))
+            )
             addState(intArrayOf(), box(0, 0))
         }
+    }
+
+    /**
+     * Botão em foco: anel por fora, espacinho escuro e o botão por dentro. Tudo desenhado
+     * dentro da área do botão, então o contorno nunca é cortado por quem está em volta.
+     */
+    private fun ringBg(fill: Int, ring: Int, radius: Int, ringW: Int, gap: Int): LayerDrawable {
+        val outer = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = radius.toFloat()
+            setColor(bg)
+            setStroke(ringW, ring)
+        }
+        val inset = ringW + gap
+        val inner = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = Math.max(0, radius - inset).toFloat()
+            setColor(fill)
+        }
+        return LayerDrawable(arrayOf(outer, inner)).apply { setLayerInset(1, inset, inset, inset, inset) }
     }
 
     // ---- fileira: rótulo (ícone + título + subtítulo) à esquerda, cards à direita
