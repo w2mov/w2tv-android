@@ -106,6 +106,7 @@ class MainActivity : Activity() {
     // ---------- layout: barra superior, capa, e 3 fileiras (Ao Vivo, Programas, Últimos Vídeos)
     private fun buildUi(): View {
         val content = LinearLayout(this).apply {
+            clipChildren = false
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(bg)
             setPadding(0, 0, 0, u(10))
@@ -295,6 +296,7 @@ class MainActivity : Activity() {
             px(30)
         }
         return LinearLayout(this).apply {
+            clipChildren = false
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setBackgroundColor(Color.rgb(16, 18, 28))
@@ -337,9 +339,11 @@ class MainActivity : Activity() {
             tl.leftMargin = u(12)
             addView(labelView, tl)
             setOnClickListener { onClick() }
-            setOnFocusChangeListener { _, focused ->
+            setOnFocusChangeListener { v, focused ->
                 labelView.setTextColor(if (focused) Color.BLACK else Color.WHITE)
                 iconView.setColorFilter(if (focused) Color.BLACK else idle)
+                val sc = if (focused) 1.08f else 1f
+                v.animate().scaleX(sc).scaleY(sc).setDuration(120).start()
             }
         }
     }
@@ -396,6 +400,10 @@ class MainActivity : Activity() {
             tl.leftMargin = u(18)
             addView(playLabel, tl)
             setOnClickListener { openPlayer(liveVideoId) }
+            setOnFocusChangeListener { v, focused ->
+                val sc = if (focused) 1.06f else 1f
+                v.animate().scaleX(sc).scaleY(sc).setDuration(120).start()
+            }
         }
         val sep = View(this).apply { setBackgroundColor(Color.argb(160, 255, 255, 255)) }
         tagline = TextView(this).apply {
@@ -416,6 +424,7 @@ class MainActivity : Activity() {
             addView(tagline)
         }
         return FrameLayout(this).apply {
+            clipChildren = false
             addView(img, FrameLayout.LayoutParams(MATCH, u(262)))
             addView(fade, FrameLayout.LayoutParams(MATCH, u(170), Gravity.BOTTOM))
             val al = FrameLayout.LayoutParams(WRAP, WRAP, Gravity.TOP or Gravity.START)

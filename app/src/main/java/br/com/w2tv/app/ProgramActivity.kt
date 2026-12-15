@@ -171,6 +171,10 @@ class ProgramActivity : Activity() {
                 i.putExtra(PlayerActivity.EXTRA_PLAYLIST_ID, playlistId)
                 startActivity(i)
             }
+            setOnFocusChangeListener { v, f ->
+                val sc = if (f) 1.04f else 1f
+                v.animate().scaleX(sc).scaleY(sc).setDuration(120).start()
+            }
         }
 
         val texts = LinearLayout(this).apply {
@@ -189,6 +193,7 @@ class ProgramActivity : Activity() {
         }
 
         return FrameLayout(this).apply {
+            clipChildren = false
             addView(cover, FrameLayout.LayoutParams(u(1250), MATCH, Gravity.END))
             addView(sideFade, FrameLayout.LayoutParams(MATCH, MATCH))
             addView(bottomFade, FrameLayout.LayoutParams(MATCH, u(220), Gravity.BOTTOM))
