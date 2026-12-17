@@ -60,6 +60,7 @@ class MainActivity : Activity() {
     private var recentMoreCard: View? = null
     private lateinit var topRow: LinearLayout
     private var topLoaded = false
+    private var topAll: List<Video> = emptyList()
     private var loadingTop = false
 
     private var autoOpened = false
@@ -646,7 +647,7 @@ class MainActivity : Activity() {
         return card
     }
 
-    private fun buildVideoCard(v: Video): FrameLayout {
+    private fun buildVideoCard(v: Video, queue: List<Video>? = null): FrameLayout {
         val img = ImageView(this).apply {
             scaleType = ImageView.ScaleType.CENTER_CROP
             setBackgroundColor(Color.rgb(25, 30, 42))
@@ -664,7 +665,7 @@ class MainActivity : Activity() {
             )
             visibility = View.GONE
         }
-        val card = makeCard(u(12), { openPlayer(v.id) }) { focused ->
+        val card = makeCard(u(12), { openPlayer(v.id, queue) }) { focused ->
             titleView.visibility = if (focused) View.VISIBLE else View.GONE
         }
         card.addView(img, FrameLayout.LayoutParams(MATCH, MATCH))
@@ -674,7 +675,7 @@ class MainActivity : Activity() {
     }
 
     private fun buildTopCard(v: Video, rank: Int): View {
-        val card = buildVideoCard(v)
+        val card = buildVideoCard(v, topAll)
         val badge = TextView(this).apply {
             text = "#$rank"
             setTextColor(Color.BLACK)
@@ -717,6 +718,7 @@ class MainActivity : Activity() {
     }
 
     private fun renderTop(list: List<Video>) {
+        topAll = list.take(10)
         topRow.removeAllViews()
         for ((i, v) in list.take(10).withIndex()) topRow.addView(buildTopCard(v, i + 1), cardLp(u(291), u(140)))
     }
@@ -823,7 +825,7 @@ class MainActivity : Activity() {
         val to = minOf(from + Config.RECENT_PAGE, recentAll.size)
         var first: View? = null
         for (i in from until to) {
-            val c = buildVideoCard(recentAll[i])
+            val c = buildVideoCard(recentAll[i], recentAll)
             videosRow.addView(c, cardLp(u(291), u(140)))
             if (first == null) first = c
         }
@@ -1075,9 +1077,18 @@ class MainActivity : Activity() {
     }
 
     // ---------- navegação
-    private fun openPlayer(videoId: String?) {
+    private fun openPlayer(videoId: String?, queue: List<Video>? = null) {
         val intent = Intent(this, PlayerActivity::class.java)
         if (videoId != null) intent.putExtra(PlayerActivity.EXTRA_VIDEO_ID, videoId)
+        if (videoId != null && queue != null) {
+            // fila: a partir do vídeo clicado, o player passa sozinho para os seguintes
+            val idx = queue.indexOfFirst { it.id == videoId }
+            if (idx >= 0) {
+                val sub = queue.subList(idx, minOf(queue.size, idx + 100))
+                intent.putExtra(PlayerActivity.EXTRA_QUEUE_IDS, sub.map { it.id }.toTypedArray())
+                intent.putExtra(PlayerActivity.EXTRA_QUEUE_TITLES, sub.map { it.title }.toTypedArray())
+            }
+        }
         startActivity(intent)
     }
 

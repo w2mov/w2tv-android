@@ -64,6 +64,26 @@ object Settings {
         get() = bool("resume", true)
         set(v) = putBool("resume", v)
 
+    /** Tamanho do pulo das setas no player (segundos): 10, 20 ou 30. */
+    var seekStep: Int
+        get() = sp?.getInt("seek_step", 10) ?: 10
+        set(v) {
+            sp?.edit()?.putInt("seek_step", v)?.apply()
+        }
+
+    /** Passa sozinho para o próximo vídeo da fila (Últimos Vídeos, Top 10). */
+    var autoNext: Boolean
+        get() = bool("auto_next", true)
+        set(v) = putBool("auto_next", v)
+
+    /** Mostra a dica das teclas do player só nas 3 primeiras vezes. */
+    fun shouldShowPlayerHint(): Boolean {
+        val n = sp?.getInt("player_hint", 0) ?: 3
+        if (n >= 3) return false
+        sp?.edit()?.putInt("player_hint", n + 1)?.apply()
+        return true
+    }
+
     /** "tts" = Reconhecimento e síntese de voz, "google" = app Google, "ask" = o Android pergunta. */
     var voiceApp: String
         get() = sp?.getString("voice_app", "tts") ?: "tts"

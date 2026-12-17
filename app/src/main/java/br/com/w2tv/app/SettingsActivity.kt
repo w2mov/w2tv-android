@@ -194,6 +194,13 @@ class SettingsActivity : Activity() {
         section(content, "Vídeos e player")
         toggle(content, "Legendas ligadas por padrão", "Quando o vídeo tiver legenda. No player, a tecla de legendas do controle liga e desliga na hora",
             { Settings.captions }, { Settings.captions = it })
+        choice(
+            content, "Tamanho do pulo das setas", "Quanto o ← → pula no player (segurar acelera)",
+            listOf("10" to "10 segundos", "20" to "20 segundos", "30" to "30 segundos"),
+            { Settings.seekStep.toString() }, { Settings.seekStep = it.toInt() }
+        )
+        toggle(content, "Próximo vídeo automático", "Ao terminar um vídeo da fila, passa para o seguinte em 5 segundos",
+            { Settings.autoNext }, { Settings.autoNext = it })
         toggle(content, "Continuar de onde parou", "Lembra o ponto de cada vídeo (não vale para lives)",
             { Settings.resume }, { Settings.resume = it })
 
