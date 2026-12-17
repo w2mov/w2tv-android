@@ -123,6 +123,8 @@ class PlayerActivity : Activity() {
         private const val COUNTDOWN_SECONDS = 5
         private val RATES = doubleArrayOf(0.75, 1.0, 1.25, 1.5, 2.0)
         private val SEEK_STEPS = intArrayOf(10, 20, 30)
+        private val QUALITIES = arrayOf("auto", "hd1080", "hd720", "large", "medium")
+        private val QUALITY_NAMES = arrayOf("Automática", "1080p", "720p", "480p", "360p")
     }
 
     private val yellow = Color.rgb(255, 201, 40)
@@ -185,6 +187,7 @@ class PlayerActivity : Activity() {
     private var scrubT = -1.0
     private var menuOpen = false
     private var menuIndex = 0
+    private var actualQuality = ""
     private var countdownLeft = 0
     private var countdownActive = false
     private var centerHandled = false
@@ -217,6 +220,14 @@ class PlayerActivity : Activity() {
         @JavascriptInterface
         fun onReady() {
             runOnUiThread { handler.removeCallbacks(readyTimeout) }
+        }
+
+        @JavascriptInterface
+        fun onQuality(q: String) {
+            runOnUiThread {
+                actualQuality = q
+                if (menuOpen) refreshMenu()
+            }
         }
 
         @JavascriptInterface
@@ -472,7 +483,7 @@ class PlayerActivity : Activity() {
             }
             addView(menuTitle)
         }
-        for (i in 0 until 3) {
+        for (i in 0 until 4) {
             val tv = TextView(this).apply {
                 px(26)
                 setPadding(u(20), u(12), u(20), u(12))
@@ -852,7 +863,25 @@ class PlayerActivity : Activity() {
     private fun menuLabel(i: Int): String = when (i) {
         0 -> "Pulo das setas:  " + Settings.seekStep + " s"
         1 -> "Próximo vídeo automático:  " + (if (Settings.autoNext) "ligado" else "desligado")
+        2 -> {
+            val qi = Math.max(0, QUALITIES.indexOf(Settings.quality))
+            var l = "Qualidade:  " + QUALITY_NAMES[qi]
+            val real = qualityName(actualQuality)
+            if (real.isNotEmpty() && (qi == 0 || real != QUALITY_NAMES[qi])) l += "  (agora: " + real + ")"
+            l
+        }
         else -> "Fechar"
+    }
+
+    private fun qualityName(q: String): String = when (q) {
+        "highres", "hd2880", "hd2160", "hd1440" -> "4K/2K"
+        "hd1080" -> "1080p"
+        "hd720" -> "720p"
+        "large" -> "480p"
+        "medium" -> "360p"
+        "small" -> "240p"
+        "tiny" -> "144p"
+        else -> ""
     }
 
     private fun refreshMenu() {
@@ -891,6 +920,11 @@ class PlayerActivity : Activity() {
                 Settings.seekStep = SEEK_STEPS[(i + 1) % SEEK_STEPS.size]
             }
             1 -> Settings.autoNext = !Settings.autoNext
+            2 -> {
+                val i = Math.max(0, QUALITIES.indexOf(Settings.quality))
+                Settings.quality = QUALITIES[(i + 1) % QUALITIES.size]
+                webView.evaluateJavascript("setQuality('" + Settings.quality + "')", null)
+            }
             else -> {
                 closeMenu()
                 return
@@ -963,6 +997,20 @@ class PlayerActivity : Activity() {
               var player;
               var curRate = 1;
               var ccWanted = ${Settings.captions};
+              var qWanted = '${Settings.quality}';
+              function applyQ(){
+                try {
+                  if (qWanted === 'auto') {
+                    try { player.setPlaybackQualityRange('auto', 'auto'); } catch(e) {}
+                    player.setPlaybackQuality('default');
+                  } else {
+                    try { player.setPlaybackQualityRange(qWanted, qWanted); } catch(e) {}
+                    player.setPlaybackQuality(qWanted);
+                  }
+                } catch(e) {}
+                setTimeout(function(){ try { W2TV.onQuality(player.getPlaybackQuality() || ''); } catch(e) {} }, 2500);
+              }
+              function setQuality(q){ qWanted = q; applyQ(); }
               function applyCC(){
                 try {
                   if (ccWanted) {
@@ -973,8 +1021,9 @@ class PlayerActivity : Activity() {
               }
               function onYouTubeIframeAPIReady(){
                 player = new YT.Player('yt', { events: {
-                  onReady: function(){ W2TV.onReady(); applyCC(); },
-                  onStateChange: function(e){ if (e.data === 1 || e.data === 3) { applyCC(); } },
+                  onReady: function(){ W2TV.onReady(); applyCC(); applyQ(); },
+                  onStateChange: function(e){ if (e.data === 1 || e.data === 3) { applyCC(); }
+                    if (e.data === 1) { applyQ(); } },
                   onError: function(e){ W2TV.onError(e.data); }
                 }});
               }

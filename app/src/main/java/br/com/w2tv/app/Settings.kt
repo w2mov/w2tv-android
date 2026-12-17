@@ -71,6 +71,13 @@ object Settings {
             sp?.edit()?.putInt("seek_step", v)?.apply()
         }
 
+    /** Qualidade do vídeo: auto, hd1080, hd720, large (480p), medium (360p). */
+    var quality: String
+        get() = sp?.getString("quality", "auto") ?: "auto"
+        set(v) {
+            sp?.edit()?.putString("quality", v)?.apply()
+        }
+
     /** Passa sozinho para o próximo vídeo da fila (Últimos Vídeos, Top 10). */
     var autoNext: Boolean
         get() = bool("auto_next", true)
