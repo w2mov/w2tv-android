@@ -45,6 +45,16 @@ private class SeekBarView(ctx: Context, private val yellow: Int) : View(ctx) {
         }
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
 
+    init {
+        isFocusable = true
+        isClickable = true
+    }
+
+    override fun onFocusChanged(gainFocus: Boolean, direction: Int, previouslyFocusedRect: android.graphics.Rect?) {
+        super.onFocusChanged(gainFocus, direction, previouslyFocusedRect)
+        invalidate()
+    }
+
     override fun onDraw(c: Canvas) {
         val w = width.toFloat()
         val h = height.toFloat()
@@ -52,11 +62,19 @@ private class SeekBarView(ctx: Context, private val yellow: Int) : View(ctx) {
         val cy = h / 2f
         p.color = Color.argb(90, 255, 255, 255)
         c.drawRoundRect(0f, cy - bar / 2f, w, cy + bar / 2f, bar / 2f, bar / 2f, p)
-        val r = h * 0.34f
+        val foc = isFocused
+        val r = h * (if (foc) 0.48f else 0.34f)
         val x = (w * frac).coerceIn(r, w - r)
         p.color = yellow
         c.drawRoundRect(0f, cy - bar / 2f, x, cy + bar / 2f, bar / 2f, bar / 2f, p)
-        c.drawCircle(x, cy, r, p)
+        if (foc) {
+            p.color = Color.WHITE
+            c.drawCircle(x, cy, r, p)
+            p.color = yellow
+            c.drawCircle(x, cy, r * 0.72f, p)
+        } else {
+            c.drawCircle(x, cy, r, p)
+        }
     }
 }
 
@@ -164,6 +182,7 @@ class PlayerActivity : Activity() {
 
     private var controlsVisible = false
     private var pendingSeek = 0
+    private var scrubT = -1.0
     private var menuOpen = false
     private var menuIndex = 0
     private var countdownLeft = 0
@@ -244,7 +263,7 @@ class PlayerActivity : Activity() {
         }
 
         if (Settings.shouldShowPlayerHint()) {
-            Toast.makeText(this, "OK: pausa e botões  •  ← →: pular  •  ↑ ↓: mais opções", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "OK: pausa e botões  •  ← →: pular  •  ↓ e depois →: barra de tempo", Toast.LENGTH_LONG).show()
         }
         handler.postDelayed(hideSplashR, 25_000L)
 
@@ -375,6 +394,8 @@ class PlayerActivity : Activity() {
             gravity = Gravity.CENTER_VERTICAL
         }
         seekBar = SeekBarView(this, yellow)
+        seekBar.setOnFocusChangeListener { _, f -> if (!f) cancelScrub() }
+        seekBar.setOnClickListener { commitScrub() }
         liveBtn = btn("● AO VIVO", 22) { goLive() }
         val bottomBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -569,7 +590,8 @@ class PlayerActivity : Activity() {
 
     /** Esconde sozinho depois de uns segundos, mas não enquanto está pausado ou com menu aberto. */
     private fun hideOverlay() {
-        if (curState == 2 || menuOpen || countdownActive) return
+        if ((curState == 2 && scrubT < 0) || menuOpen || countdownActive) return
+        cancelScrub()
         controls.animate().alpha(0f).setDuration(250).withEndAction {
             controls.visibility = View.GONE
             controlsVisible = false
@@ -577,6 +599,7 @@ class PlayerActivity : Activity() {
     }
 
     private fun hideControlsNow() {
+        cancelScrub()
         handler.removeCallbacks(hideOverlayR)
         controls.animate().cancel()
         controls.visibility = View.GONE
@@ -607,7 +630,7 @@ class PlayerActivity : Activity() {
         prevBtn.visibility = if (queueMode) View.VISIBLE else View.GONE
         nextBtn.visibility = if (queueMode) View.VISIBLE else View.GONE
         val maxT = if (curDur > 0) curDur else Double.MAX_VALUE
-        val t = (curT + pendingSeek).coerceIn(0.0, maxT)
+        val t = (if (scrubT >= 0) scrubT else curT + pendingSeek).coerceIn(0.0, maxT)
         if (curLive) {
             seekBar.frac = if (curDur > 0) (t / curDur).toFloat() else 1f
             curTimeTv.text = ""
@@ -755,6 +778,46 @@ class PlayerActivity : Activity() {
         }
         showOverlay()
         handler.postDelayed(hideSeekToastR, 600)
+    }
+
+    /** Move a bolinha da barra (← →). Segurando a seta, anda mais rápido. */
+    private fun scrubMove(dir: Int, repeat: Int) {
+        if (curDur <= 0) return
+        if (repeat > 0 && repeat % 2 != 0) return
+        if (scrubT < 0) scrubT = curT
+        val mult = when {
+            repeat >= 24 -> 12
+            repeat >= 12 -> 6
+            repeat >= 4 -> 3
+            else -> 1
+        }
+        val base = Math.max(Settings.seekStep.toDouble(), curDur / 150.0)
+        scrubT = (scrubT + dir * base * mult).coerceIn(0.0, curDur)
+        seekToast.text = fmt(scrubT) + " / " + fmt(curDur)
+        seekToast.visibility = View.VISIBLE
+        handler.removeCallbacks(hideSeekToastR)
+        scheduleHide()
+        refreshOverlay()
+    }
+
+    /** OK na barra: vai para o ponto escolhido. */
+    private fun commitScrub() {
+        val t = scrubT
+        if (t < 0) return
+        scrubT = -1.0
+        webView.evaluateJavascript("seekTo($t)", null)
+        curT = t
+        pendingSeek = 0
+        handler.postDelayed(hideSeekToastR, 500)
+        refreshOverlay()
+        scheduleHide()
+    }
+
+    private fun cancelScrub() {
+        if (scrubT < 0) return
+        scrubT = -1.0
+        seekToast.visibility = View.GONE
+        if (controlsVisible) refreshOverlay()
     }
 
     private fun goLive() {
@@ -930,6 +993,7 @@ class PlayerActivity : Activity() {
                   player.seekTo(t, true);
                 } catch(e) {}
               }
+              function seekTo(t){ try { player.seekTo(t, true); } catch(e) {} }
               function goLive(){ try { player.seekTo(player.getDuration(), true); player.playVideo(); } catch(e) {} }
               function nextV(){ try { player.nextVideo(); } catch(e) {} }
               function prevV(){ try { player.previousVideo(); } catch(e) {} }
@@ -1024,6 +1088,44 @@ class PlayerActivity : Activity() {
         }
 
         // Com o seletor nos botões da tela: as setas andam entre os botões e o OK aperta o botão.
+        if (controlsHasFocus() && currentFocus === seekBar) {
+            when (code) {
+                KeyEvent.KEYCODE_BACK -> {
+                    if (first) {
+                        if (scrubT >= 0) cancelScrub() else hideControlsNow()
+                    }
+                    return true
+                }
+                KeyEvent.KEYCODE_DPAD_LEFT -> {
+                    if (down) {
+                        if (scrubT <= 0.0 && curT <= 0.5 && first) fwdSeekBtn.requestFocus() else scrubMove(-1, event.repeatCount)
+                    }
+                    return true
+                }
+                KeyEvent.KEYCODE_DPAD_RIGHT -> {
+                    if (down) {
+                        val atEnd = curDur > 0 && (if (scrubT >= 0) scrubT else curT) >= curDur - 0.5
+                        if (atEnd && first && liveBtn.visibility == View.VISIBLE) liveBtn.requestFocus()
+                        else scrubMove(1, event.repeatCount)
+                    }
+                    return true
+                }
+                KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> {
+                    if (first) {
+                        if (scrubT >= 0) commitScrub() else togglePlay(false)
+                    }
+                    return true
+                }
+                KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN -> {
+                    if (down) {
+                        cancelScrub()
+                        scheduleHide()
+                    }
+                    return super.dispatchKeyEvent(event)
+                }
+            }
+        }
+
         if (controlsHasFocus()) {
             when (code) {
                 KeyEvent.KEYCODE_BACK -> {
