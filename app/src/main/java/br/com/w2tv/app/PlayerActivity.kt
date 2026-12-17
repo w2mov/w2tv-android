@@ -11,6 +11,7 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.StateListDrawable
 import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
@@ -59,27 +60,33 @@ private class SeekBarView(ctx: Context, private val yellow: Int) : View(ctx) {
     }
 }
 
-/** Ícone de estado: triângulo (tocando) ou duas barras (pausado). */
+/** Ícone do botão central: triângulo (dar play) ou duas barras (pausar). */
 private class StateIconView(ctx: Context) : View(ctx) {
-    var paused: Boolean = false
+    var showPlay: Boolean = false
         set(v) {
             field = v
             invalidate()
         }
-    private val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
+    var color: Int = Color.WHITE
+        set(v) {
+            field = v
+            invalidate()
+        }
+    private val p = Paint(Paint.ANTI_ALIAS_FLAG)
     private val path = Path()
 
     override fun onDraw(c: Canvas) {
+        p.color = color
         val w = width.toFloat()
         val h = height.toFloat()
-        if (paused) {
-            c.drawRoundRect(w * 0.2f, h * 0.12f, w * 0.43f, h * 0.88f, 4f, 4f, p)
-            c.drawRoundRect(w * 0.57f, h * 0.12f, w * 0.8f, h * 0.88f, 4f, 4f, p)
+        if (!showPlay) {
+            c.drawRoundRect(w * 0.22f, h * 0.16f, w * 0.43f, h * 0.84f, 4f, 4f, p)
+            c.drawRoundRect(w * 0.57f, h * 0.16f, w * 0.78f, h * 0.84f, 4f, 4f, p)
         } else {
             path.reset()
-            path.moveTo(w * 0.22f, h * 0.1f)
-            path.lineTo(w * 0.86f, h * 0.5f)
-            path.lineTo(w * 0.22f, h * 0.9f)
+            path.moveTo(w * 0.26f, h * 0.14f)
+            path.lineTo(w * 0.84f, h * 0.5f)
+            path.lineTo(w * 0.26f, h * 0.86f)
             path.close()
             c.drawPath(path, p)
         }
@@ -93,7 +100,7 @@ class PlayerActivity : Activity() {
         const val EXTRA_QUEUE_IDS = "queue_ids" // fila de vídeos (ex.: Últimos Vídeos, Top 10)
         const val EXTRA_QUEUE_TITLES = "queue_titles"
         private const val READY_TIMEOUT_MS = 20_000L
-        private const val OVERLAY_HIDE_MS = 4_000L
+        private const val OVERLAY_HIDE_MS = 5_000L
         private const val SEEK_APPLY_MS = 450L
         private const val COUNTDOWN_SECONDS = 5
         private val RATES = doubleArrayOf(0.75, 1.0, 1.25, 1.5, 2.0)
@@ -130,20 +137,32 @@ class PlayerActivity : Activity() {
 
     // interface própria
     private lateinit var splash: View
-    private lateinit var overlay: View
+    private lateinit var controls: View
     private lateinit var titleTv: TextView
-    private lateinit var stateIcon: StateIconView
+    private lateinit var subTv: TextView
+    private lateinit var legBtn: TextView
+    private lateinit var velBtn: TextView
+    private lateinit var optBtn: TextView
+    private lateinit var prevBtn: TextView
+    private lateinit var nextBtn: TextView
+    private lateinit var backSeekBtn: TextView
+    private lateinit var fwdSeekBtn: TextView
+    private lateinit var playBtn: FrameLayout
+    private lateinit var playIcon: StateIconView
+    private lateinit var curTimeTv: TextView
+    private lateinit var totalTimeTv: TextView
     private lateinit var seekBar: SeekBarView
-    private lateinit var timeTv: TextView
-    private lateinit var liveChip: TextView
+    private lateinit var liveBtn: TextView
     private lateinit var seekToast: TextView
     private lateinit var menuBox: View
     private val menuItems = ArrayList<TextView>()
     private lateinit var nextBox: View
     private lateinit var nextCountTv: TextView
     private lateinit var nextTitleTv: TextView
+    private var plIndex = -1
+    private var plLen = 0
 
-    private var overlayVisible = false
+    private var controlsVisible = false
     private var pendingSeek = 0
     private var menuOpen = false
     private var menuIndex = 0
@@ -188,8 +207,8 @@ class PlayerActivity : Activity() {
 
         /** Chamado a cada 0,5 s: estado, tempo, duração, se é live, id e título do vídeo atual. */
         @JavascriptInterface
-        fun onTick(state: Int, t: Double, dur: Double, live: Int, id: String, title: String) {
-            runOnUiThread { onTickUi(state, t, dur, live == 1, id, title) }
+        fun onTick(state: Int, t: Double, dur: Double, live: Int, id: String, title: String, plIdx: Int, plCount: Int) {
+            runOnUiThread { onTickUi(state, t, dur, live == 1, id, title, plIdx, plCount) }
         }
     }
 
@@ -207,6 +226,8 @@ class PlayerActivity : Activity() {
         webView.settings.mediaPlaybackRequiresUserGesture = false
         webView.webChromeClient = WebChromeClient()
         webView.webViewClient = WebViewClient()
+        webView.isFocusable = false
+        webView.isFocusableInTouchMode = false
         webView.addJavascriptInterface(Bridge(), "W2TV")
         setContentView(buildUi())
 
@@ -223,9 +244,7 @@ class PlayerActivity : Activity() {
         }
 
         if (Settings.shouldShowPlayerHint()) {
-            var hint = "OK: pausa  •  ← →: pular  •  segure OK: menu"
-            if (isPlaylist() || hasQueue()) hint += "  •  ↑ ↓: próximo/anterior"
-            Toast.makeText(this, hint, Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "OK: pausa e botões  •  ← →: pular  •  ↑ ↓: mais opções", Toast.LENGTH_LONG).show()
         }
         handler.postDelayed(hideSplashR, 25_000L)
 
@@ -248,79 +267,159 @@ class PlayerActivity : Activity() {
         }
     }
 
-    // ---------- interface própria por cima do vídeo
+    // ---------- interface própria por cima do vídeo (estilo app de streaming)
+    private fun btnBg(): StateListDrawable {
+        fun box(fill: Int, stroke: Int, w: Int): GradientDrawable = GradientDrawable().apply {
+            setColor(fill)
+            cornerRadius = u(12).toFloat()
+            if (w > 0) setStroke(w, stroke)
+        }
+        return StateListDrawable().apply {
+            addState(intArrayOf(android.R.attr.state_focused), box(yellow, yellow, 0))
+            addState(intArrayOf(), box(Color.argb(200, 14, 18, 30), Color.argb(110, 255, 255, 255), Math.max(2, u(2))))
+        }
+    }
+
+    private fun btn(label: String, textPx: Int, onClick: () -> Unit): TextView = TextView(this).apply {
+        text = label
+        setTextColor(Color.WHITE)
+        typeface = Typeface.DEFAULT_BOLD
+        px(textPx)
+        gravity = Gravity.CENTER
+        setPadding(u(22), u(12), u(22), u(12))
+        isFocusable = true
+        isClickable = true
+        background = btnBg()
+        setOnClickListener {
+            onClick()
+            scheduleHide()
+        }
+        setOnFocusChangeListener { v, f -> (v as TextView).setTextColor(if (f) Color.BLACK else Color.WHITE) }
+    }
+
     private fun buildUi(): View {
         val root = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }
         root.addView(webView, FrameLayout.LayoutParams(MATCH_P, MATCH_P))
 
-        // barra de controle (embaixo)
+        // ---- topo: Voltar + título | Legenda, Velocidade, Opções
+        val backBtn = btn("‹ Voltar", 26) { finish() }
         titleTv = TextView(this).apply {
             setTextColor(Color.WHITE)
             typeface = Typeface.DEFAULT_BOLD
-            px(34)
+            px(32)
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
         }
-        stateIcon = StateIconView(this)
-        seekBar = SeekBarView(this, yellow)
-        timeTv = TextView(this).apply {
-            setTextColor(Color.WHITE)
-            px(26)
-            gravity = Gravity.END or Gravity.CENTER_VERTICAL
-        }
-        val row = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            addView(stateIcon, LinearLayout.LayoutParams(u(40), u(40)))
-            val bl = LinearLayout.LayoutParams(0, u(40), 1f)
-            bl.leftMargin = u(20)
-            bl.rightMargin = u(20)
-            addView(seekBar, bl)
-            addView(timeTv, LinearLayout.LayoutParams(u(240), WRAP_P))
-        }
-        val hintTv = TextView(this).apply {
-            text = "OK pausa  •  ← → pular  •  segure OK: menu"
+        subTv = TextView(this).apply {
             setTextColor(muted)
-            px(20)
+            px(22)
+            maxLines = 1
         }
-        liveChip = TextView(this).apply {
-            text = "● VOLTAR AO VIVO  (↑)"
-            setTextColor(Color.WHITE)
-            typeface = Typeface.DEFAULT_BOLD
-            px(20)
-            setPadding(u(12), u(4), u(12), u(4))
-            background = GradientDrawable().apply {
-                setColor(Color.rgb(214, 32, 32))
-                cornerRadius = u(8).toFloat()
-            }
-            visibility = View.GONE
+        val titleBlock = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(titleTv)
+            addView(subTv)
         }
-        val bottomRow = LinearLayout(this).apply {
+        legBtn = btn("", 24) { setCaptions(!ccOn) }
+        velBtn = btn("", 24) { cycleRate() }
+        optBtn = btn("Opções", 24) { openMenu() }
+        val topBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            addView(hintTv, LinearLayout.LayoutParams(0, WRAP_P, 1f))
-            addView(liveChip, LinearLayout.LayoutParams(WRAP_P, WRAP_P))
+            setPadding(u(64), u(36), u(64), u(70))
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(Color.argb(215, 0, 0, 0), Color.argb(0, 0, 0, 0))
+            )
+            addView(backBtn, LinearLayout.LayoutParams(WRAP_P, WRAP_P))
+            val tl = LinearLayout.LayoutParams(0, WRAP_P, 1f)
+            tl.leftMargin = u(24)
+            tl.rightMargin = u(24)
+            addView(titleBlock, tl)
+            addView(legBtn, LinearLayout.LayoutParams(WRAP_P, WRAP_P))
+            val vl = LinearLayout.LayoutParams(WRAP_P, WRAP_P)
+            vl.leftMargin = u(12)
+            addView(velBtn, vl)
+            val ol = LinearLayout.LayoutParams(WRAP_P, WRAP_P)
+            ol.leftMargin = u(12)
+            addView(optBtn, ol)
         }
-        val panel = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(u(64), u(60), u(64), u(36))
+
+        // ---- laterais: Anterior | Próximo
+        prevBtn = btn("‹ Anterior", 24) { prevAction() }
+        nextBtn = btn("Próximo ›", 24) { nextAction() }
+
+        // ---- base: -N s, Play, +N s, tempo, barra, tempo total, ao vivo
+        backSeekBtn = btn("", 24) { seekKey(-1, 0) }
+        fwdSeekBtn = btn("", 24) { seekKey(1, 0) }
+        playIcon = StateIconView(this)
+        playBtn = FrameLayout(this).apply {
+            isFocusable = true
+            isClickable = true
+            background = btnBg()
+            addView(playIcon, FrameLayout.LayoutParams(u(40), u(40), Gravity.CENTER))
+            setOnClickListener {
+                togglePlay(false)
+                scheduleHide()
+            }
+            setOnFocusChangeListener { _, f -> playIcon.color = if (f) Color.BLACK else Color.WHITE }
+        }
+        curTimeTv = TextView(this).apply {
+            setTextColor(Color.WHITE)
+            px(24)
+            gravity = Gravity.CENTER_VERTICAL or Gravity.END
+        }
+        totalTimeTv = TextView(this).apply {
+            setTextColor(Color.WHITE)
+            px(24)
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        seekBar = SeekBarView(this, yellow)
+        liveBtn = btn("● AO VIVO", 22) { goLive() }
+        val bottomBar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(u(64), u(70), u(64), u(40))
             background = GradientDrawable(
                 GradientDrawable.Orientation.TOP_BOTTOM,
                 intArrayOf(Color.argb(0, 0, 0, 0), Color.argb(215, 0, 0, 0))
             )
-            addView(titleTv, LinearLayout.LayoutParams(MATCH_P, WRAP_P))
-            val rl = LinearLayout.LayoutParams(MATCH_P, WRAP_P)
-            rl.topMargin = u(14)
-            addView(row, rl)
-            val bl = LinearLayout.LayoutParams(MATCH_P, WRAP_P)
-            bl.topMargin = u(10)
-            addView(bottomRow, bl)
+            addView(backSeekBtn, LinearLayout.LayoutParams(WRAP_P, WRAP_P))
+            val pl = LinearLayout.LayoutParams(u(76), u(76))
+            pl.leftMargin = u(14)
+            addView(playBtn, pl)
+            val fl = LinearLayout.LayoutParams(WRAP_P, WRAP_P)
+            fl.leftMargin = u(14)
+            addView(fwdSeekBtn, fl)
+            val cl = LinearLayout.LayoutParams(u(110), WRAP_P)
+            cl.leftMargin = u(16)
+            addView(curTimeTv, cl)
+            val bl = LinearLayout.LayoutParams(0, u(40), 1f)
+            bl.leftMargin = u(14)
+            bl.rightMargin = u(14)
+            addView(seekBar, bl)
+            addView(totalTimeTv, LinearLayout.LayoutParams(u(120), WRAP_P))
+            val ll = LinearLayout.LayoutParams(WRAP_P, WRAP_P)
+            ll.leftMargin = u(14)
+            addView(liveBtn, ll)
         }
-        overlay = panel
-        overlay.visibility = View.GONE
-        root.addView(overlay, FrameLayout.LayoutParams(MATCH_P, WRAP_P, Gravity.BOTTOM))
 
-        // aviso de pulo (+10 s / -30 s)
+        val c = FrameLayout(this)
+        c.addView(topBar, FrameLayout.LayoutParams(MATCH_P, WRAP_P, Gravity.TOP))
+        val pp = FrameLayout.LayoutParams(WRAP_P, WRAP_P, Gravity.BOTTOM or Gravity.START)
+        pp.leftMargin = u(64)
+        pp.bottomMargin = u(190)
+        c.addView(prevBtn, pp)
+        val np = FrameLayout.LayoutParams(WRAP_P, WRAP_P, Gravity.BOTTOM or Gravity.END)
+        np.rightMargin = u(64)
+        np.bottomMargin = u(190)
+        c.addView(nextBtn, np)
+        c.addView(bottomBar, FrameLayout.LayoutParams(MATCH_P, WRAP_P, Gravity.BOTTOM))
+        controls = c
+        controls.visibility = View.GONE
+        root.addView(controls, FrameLayout.LayoutParams(MATCH_P, MATCH_P))
+
+        // ---- aviso de pulo (+10 s / -30 s)
         seekToast = TextView(this).apply {
             setTextColor(Color.WHITE)
             typeface = Typeface.DEFAULT_BOLD
@@ -335,7 +434,7 @@ class PlayerActivity : Activity() {
         }
         root.addView(seekToast, FrameLayout.LayoutParams(WRAP_P, WRAP_P, Gravity.CENTER))
 
-        // menu (segure OK ou tecla Menu)
+        // ---- menu Opções
         val menuTitle = TextView(this).apply {
             text = "Opções do player"
             setTextColor(yellow)
@@ -347,18 +446,18 @@ class PlayerActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setPadding(u(24), u(22), u(24), u(22))
             background = GradientDrawable().apply {
-                setColor(Color.argb(235, 12, 16, 26))
+                setColor(Color.argb(240, 12, 16, 26))
                 cornerRadius = u(18).toFloat()
             }
             addView(menuTitle)
         }
-        for (i in 0 until 5) {
+        for (i in 0 until 3) {
             val tv = TextView(this).apply {
                 px(26)
                 setPadding(u(20), u(12), u(20), u(12))
             }
             menuItems.add(tv)
-            val lp = LinearLayout.LayoutParams(u(620), WRAP_P)
+            val lp = LinearLayout.LayoutParams(u(680), WRAP_P)
             lp.topMargin = u(6)
             menuCol.addView(tv, lp)
         }
@@ -371,10 +470,9 @@ class PlayerActivity : Activity() {
         menuCol.addView(menuHint)
         menuBox = menuCol
         menuBox.visibility = View.GONE
-        val mp = FrameLayout.LayoutParams(WRAP_P, WRAP_P, Gravity.CENTER)
-        root.addView(menuBox, mp)
+        root.addView(menuBox, FrameLayout.LayoutParams(WRAP_P, WRAP_P, Gravity.CENTER))
 
-        // contagem para o próximo vídeo
+        // ---- contagem para o próximo vídeo
         nextCountTv = TextView(this).apply {
             setTextColor(yellow)
             typeface = Typeface.DEFAULT_BOLD
@@ -395,7 +493,7 @@ class PlayerActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setPadding(u(26), u(20), u(26), u(20))
             background = GradientDrawable().apply {
-                setColor(Color.argb(235, 12, 16, 26))
+                setColor(Color.argb(240, 12, 16, 26))
                 cornerRadius = u(16).toFloat()
                 setStroke(Math.max(2, u(3)), yellow)
             }
@@ -405,12 +503,12 @@ class PlayerActivity : Activity() {
         }
         nextBox = nb
         nextBox.visibility = View.GONE
-        val np = FrameLayout.LayoutParams(u(560), WRAP_P, Gravity.BOTTOM or Gravity.END)
-        np.rightMargin = u(64)
-        np.bottomMargin = u(190)
-        root.addView(nextBox, np)
+        val nbp = FrameLayout.LayoutParams(u(560), WRAP_P, Gravity.BOTTOM or Gravity.END)
+        nbp.rightMargin = u(64)
+        nbp.bottomMargin = u(260)
+        root.addView(nextBox, nbp)
 
-        // tela de carregamento da marca (some quando o vídeo começa)
+        // ---- tela de carregamento da marca (some quando o vídeo começa)
         val logo = ImageView(this).apply {
             setImageResource(R.drawable.w2tv_logo)
             scaleType = ImageView.ScaleType.FIT_CENTER
@@ -433,6 +531,7 @@ class PlayerActivity : Activity() {
         root.addView(splash, FrameLayout.LayoutParams(MATCH_P, MATCH_P))
 
         refreshMenu()
+        refreshOverlay()
         return root
     }
 
@@ -447,51 +546,90 @@ class PlayerActivity : Activity() {
         val h = t / 3600
         val m = (t % 3600) / 60
         val ss = t % 60
-        return if (h > 0) String.format("%d:%02d:%02d", h, m, ss) else String.format("%d:%02d", m, ss)
+        return if (h > 0) String.format("%d:%02d:%02d", h, m, ss) else String.format("%02d:%02d", m, ss)
     }
 
     private fun behindLive(): Boolean = curLive && curDur > 0 && (curDur - curT) > 20
 
-    private fun showOverlay() {
-        overlay.animate().cancel()
-        overlay.alpha = 1f
-        overlay.visibility = View.VISIBLE
-        overlayVisible = true
+    /** Mostra os controles; `focusOn` é o botão que recebe o seletor (null = não mexe no foco). */
+    private fun showControls(focusOn: View?) {
+        controls.animate().cancel()
+        controls.alpha = 1f
+        controls.visibility = View.VISIBLE
+        controlsVisible = true
         refreshOverlay()
+        if (focusOn != null) focusOn.requestFocus()
+        scheduleHide()
+    }
+
+    private fun scheduleHide() {
         handler.removeCallbacks(hideOverlayR)
         handler.postDelayed(hideOverlayR, OVERLAY_HIDE_MS)
     }
 
+    /** Esconde sozinho depois de uns segundos, mas não enquanto está pausado ou com menu aberto. */
     private fun hideOverlay() {
-        // pausado ou com menu aberto: a barra fica na tela
         if (curState == 2 || menuOpen || countdownActive) return
-        overlay.animate().alpha(0f).setDuration(250).withEndAction {
-            overlay.visibility = View.GONE
-            overlayVisible = false
+        controls.animate().alpha(0f).setDuration(250).withEndAction {
+            controls.visibility = View.GONE
+            controlsVisible = false
         }.start()
     }
 
+    private fun hideControlsNow() {
+        handler.removeCallbacks(hideOverlayR)
+        controls.animate().cancel()
+        controls.visibility = View.GONE
+        controlsVisible = false
+    }
+
+    private fun controlsHasFocus(): Boolean {
+        val f = currentFocus
+        return controlsVisible && f != null && f !== webView
+    }
+
+    private fun showOverlay() = showControls(null)
+
     private fun refreshOverlay() {
         titleTv.text = if (curTitle.isNotEmpty()) curTitle else "W2TV"
-        stateIcon.paused = curState == 2
+        subTv.text = when {
+            isPlaylist() && plLen > 0 && plIndex >= 0 -> "Vídeo " + (plIndex + 1) + " de " + plLen
+            hasQueue() -> "Vídeo " + (queueIndex + 1) + " de " + queueIds.size
+            curLive -> "Ao vivo"
+            else -> "W2TV"
+        }
+        legBtn.text = "CC  Legenda: " + (if (ccOn) "ligada" else "desligada")
+        velBtn.text = "Velocidade: " + rateLabel()
+        backSeekBtn.text = "-" + Settings.seekStep + " s"
+        fwdSeekBtn.text = "+" + Settings.seekStep + " s"
+        playIcon.showPlay = curState == 2
+        val queueMode = (isPlaylist() || hasQueue()) && !curLive
+        prevBtn.visibility = if (queueMode) View.VISIBLE else View.GONE
+        nextBtn.visibility = if (queueMode) View.VISIBLE else View.GONE
         val maxT = if (curDur > 0) curDur else Double.MAX_VALUE
         val t = (curT + pendingSeek).coerceIn(0.0, maxT)
         if (curLive) {
             seekBar.frac = if (curDur > 0) (t / curDur).toFloat() else 1f
-            timeTv.text = if (behindLive()) "-" + fmt(curDur - t) else "AO VIVO"
+            curTimeTv.text = ""
+            totalTimeTv.text = if (behindLive()) "-" + fmt(curDur - t) else ""
+            liveBtn.visibility = View.VISIBLE
+            liveBtn.text = if (behindLive()) "● VOLTAR AO VIVO" else "● AO VIVO"
         } else {
             seekBar.frac = if (curDur > 0) (t / curDur).toFloat() else 0f
-            timeTv.text = fmt(t) + " / " + fmt(curDur)
+            curTimeTv.text = fmt(t)
+            totalTimeTv.text = fmt(curDur)
+            liveBtn.visibility = View.GONE
         }
-        liveChip.visibility = if (behindLive()) View.VISIBLE else View.GONE
     }
 
-    private fun onTickUi(state: Int, t: Double, dur: Double, live: Boolean, id: String, title: String) {
+    private fun onTickUi(state: Int, t: Double, dur: Double, live: Boolean, id: String, title: String, plIdx: Int, plCount: Int) {
         if (isFinishing) return
         curState = state
         curT = t
         curDur = dur
         curLive = live
+        plIndex = plIdx
+        plLen = plCount
         if (id.isNotEmpty()) curId = id
         if (title.isNotEmpty()) curTitle = title
         if (state == 1 || state == 2) hideSplash()
@@ -510,11 +648,33 @@ class PlayerActivity : Activity() {
             endedHandled = true
             onEnded()
         }
-        if (overlayVisible) refreshOverlay()
+        if (controlsVisible) refreshOverlay()
     }
 
     // ---------- fila e próximo vídeo automático
     private fun hasQueue(): Boolean = queueIds.isNotEmpty()
+
+    private fun nextAction() {
+        when {
+            isPlaylist() -> {
+                webView.evaluateJavascript("nextV()", null)
+                showOverlay()
+            }
+            hasQueue() && queueIndex + 1 < queueIds.size -> playQueue(queueIndex + 1)
+            else -> showOverlay()
+        }
+    }
+
+    private fun prevAction() {
+        when {
+            isPlaylist() -> {
+                webView.evaluateJavascript("prevV()", null)
+                showOverlay()
+            }
+            hasQueue() && queueIndex > 0 -> playQueue(queueIndex - 1)
+            else -> showOverlay()
+        }
+    }
 
     private fun playQueue(index: Int) {
         if (index < 0 || index >= queueIds.size) {
@@ -557,10 +717,10 @@ class PlayerActivity : Activity() {
     }
 
     // ---------- comandos do player
-    private fun togglePlay() {
+    private fun togglePlay(focusPlay: Boolean) {
         webView.evaluateJavascript("toggle()", null)
         curState = if (curState == 1 || curState == 3) 2 else 1
-        showOverlay()
+        showControls(if (focusPlay) playBtn else null)
     }
 
     private fun setPlaying(play: Boolean) {
@@ -606,11 +766,18 @@ class PlayerActivity : Activity() {
     private fun setCaptions(on: Boolean) {
         ccOn = on
         webView.evaluateJavascript("setCC($ccOn)", null)
+        refreshOverlay()
     }
 
     private fun toggleCaptions() {
         setCaptions(!ccOn)
         Toast.makeText(this, if (ccOn) "Legendas ligadas" else "Legendas desligadas", Toast.LENGTH_SHORT).show()
+    }
+
+    private fun cycleRate() {
+        rateIndex = (rateIndex + 1) % RATES.size
+        webView.evaluateJavascript("setRate(${RATES[rateIndex]})", null)
+        refreshOverlay()
     }
 
     private fun rateLabel(): String {
@@ -620,10 +787,8 @@ class PlayerActivity : Activity() {
 
     // ---------- menu
     private fun menuLabel(i: Int): String = when (i) {
-        0 -> "Legendas:  " + (if (ccOn) "ligadas" else "desligadas")
-        1 -> "Velocidade:  " + rateLabel()
-        2 -> "Pulo das setas:  " + Settings.seekStep + " s"
-        3 -> "Próximo vídeo automático:  " + (if (Settings.autoNext) "ligado" else "desligado")
+        0 -> "Pulo das setas:  " + Settings.seekStep + " s"
+        1 -> "Próximo vídeo automático:  " + (if (Settings.autoNext) "ligado" else "desligado")
         else -> "Fechar"
     }
 
@@ -646,7 +811,8 @@ class PlayerActivity : Activity() {
         menuIndex = 0
         refreshMenu()
         menuBox.visibility = View.VISIBLE
-        showOverlay()
+        handler.removeCallbacks(hideOverlayR)
+        showControls(null)
     }
 
     private fun closeMenu() {
@@ -657,22 +823,18 @@ class PlayerActivity : Activity() {
 
     private fun activateMenu() {
         when (menuIndex) {
-            0 -> setCaptions(!ccOn)
-            1 -> {
-                rateIndex = (rateIndex + 1) % RATES.size
-                webView.evaluateJavascript("setRate(${RATES[rateIndex]})", null)
-            }
-            2 -> {
+            0 -> {
                 val i = SEEK_STEPS.indexOf(Settings.seekStep)
                 Settings.seekStep = SEEK_STEPS[(i + 1) % SEEK_STEPS.size]
             }
-            3 -> Settings.autoNext = !Settings.autoNext
+            1 -> Settings.autoNext = !Settings.autoNext
             else -> {
                 closeMenu()
                 return
             }
         }
         refreshMenu()
+        refreshOverlay()
     }
 
     private fun handleMenuKey(event: KeyEvent): Boolean {
@@ -737,9 +899,19 @@ class PlayerActivity : Activity() {
             <script>
               var player;
               var curRate = 1;
+              var ccWanted = ${Settings.captions};
+              function applyCC(){
+                try {
+                  if (ccWanted) {
+                    player.loadModule('captions');
+                    try { player.setOption('captions', 'track', {languageCode: 'pt'}); } catch(e) {}
+                  } else { player.unloadModule('captions'); }
+                } catch(e) {}
+              }
               function onYouTubeIframeAPIReady(){
                 player = new YT.Player('yt', { events: {
-                  onReady: function(){ W2TV.onReady(); },
+                  onReady: function(){ W2TV.onReady(); applyCC(); },
+                  onStateChange: function(e){ if (e.data === 1 || e.data === 3) { applyCC(); } },
                   onError: function(e){ W2TV.onError(e.data); }
                 }});
               }
@@ -768,19 +940,14 @@ class PlayerActivity : Activity() {
                 } catch(e) {}
               }
               function setRate(r){ try { curRate = r; player.setPlaybackRate(r); } catch(e) {} }
-              function setCC(on){
-                try {
-                  if (on) {
-                    player.loadModule('captions');
-                    try { player.setOption('captions', 'track', {languageCode: 'pt'}); } catch(e) {}
-                  } else { player.unloadModule('captions'); }
-                } catch(e) {}
-              }
+              function setCC(on){ ccWanted = on; applyCC(); }
               setInterval(function(){
                 try {
                   var d = player.getVideoData();
+                  var pi = -1, pn = 0;
+                  try { pi = player.getPlaylistIndex(); pn = (player.getPlaylist() || []).length; } catch(e) {}
                   W2TV.onTick(player.getPlayerState(), player.getCurrentTime(), player.getDuration(),
-                              d.isLive ? 1 : 0, d.video_id || '', d.title || '');
+                              d.isLive ? 1 : 0, d.video_id || '', d.title || '', pi, pn);
                 } catch(e) {}
               }, 500);
             </script>
@@ -856,8 +1023,27 @@ class PlayerActivity : Activity() {
             }
         }
 
+        // Com o seletor nos botões da tela: as setas andam entre os botões e o OK aperta o botão.
+        if (controlsHasFocus()) {
+            when (code) {
+                KeyEvent.KEYCODE_BACK -> {
+                    if (first) hideControlsNow()
+                    return true
+                }
+                KeyEvent.KEYCODE_DPAD_LEFT,
+                KeyEvent.KEYCODE_DPAD_RIGHT,
+                KeyEvent.KEYCODE_DPAD_UP,
+                KeyEvent.KEYCODE_DPAD_DOWN,
+                KeyEvent.KEYCODE_DPAD_CENTER,
+                KeyEvent.KEYCODE_ENTER -> {
+                    if (down) scheduleHide()
+                    return super.dispatchKeyEvent(event)
+                }
+            }
+        }
+
         when (code) {
-            // OK: toque rápido pausa/retoma; segurar abre o menu
+            // OK sem botão selecionado: toque rápido pausa/retoma e mostra os botões; segurar abre o menu
             KeyEvent.KEYCODE_DPAD_CENTER,
             KeyEvent.KEYCODE_ENTER -> {
                 if (down) {
@@ -868,13 +1054,13 @@ class PlayerActivity : Activity() {
                         openMenu()
                     }
                 } else {
-                    if (!centerHandled) togglePlay()
+                    if (!centerHandled) togglePlay(true)
                     centerHandled = false
                 }
                 return true
             }
             KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> {
-                if (first) togglePlay()
+                if (first) togglePlay(false)
                 return true
             }
             KeyEvent.KEYCODE_MEDIA_PLAY -> {
@@ -886,7 +1072,10 @@ class PlayerActivity : Activity() {
                 return true
             }
             KeyEvent.KEYCODE_CAPTIONS -> {
-                if (first) toggleCaptions()
+                if (first) {
+                    setCaptions(!ccOn)
+                    Toast.makeText(this, if (ccOn) "Legendas ligadas" else "Legendas desligadas", Toast.LENGTH_SHORT).show()
+                }
                 return true
             }
             KeyEvent.KEYCODE_MENU,
@@ -904,33 +1093,21 @@ class PlayerActivity : Activity() {
                 if (down) seekKey(1, event.repeatCount)
                 return true
             }
-            KeyEvent.KEYCODE_DPAD_UP,
-            KeyEvent.KEYCODE_MEDIA_NEXT -> {
-                if (first) {
-                    when {
-                        behindLive() -> goLive()
-                        isPlaylist() -> {
-                            webView.evaluateJavascript("nextV()", null)
-                            showOverlay()
-                        }
-                        hasQueue() && queueIndex + 1 < queueIds.size -> playQueue(queueIndex + 1)
-                        else -> showOverlay()
-                    }
-                }
+            // cima mostra os botões do topo (Legenda, Velocidade, Opções); baixo mostra o Play
+            KeyEvent.KEYCODE_DPAD_UP -> {
+                if (first) showControls(legBtn)
                 return true
             }
-            KeyEvent.KEYCODE_DPAD_DOWN,
+            KeyEvent.KEYCODE_DPAD_DOWN -> {
+                if (first) showControls(playBtn)
+                return true
+            }
+            KeyEvent.KEYCODE_MEDIA_NEXT -> {
+                if (first) nextAction()
+                return true
+            }
             KeyEvent.KEYCODE_MEDIA_PREVIOUS -> {
-                if (first) {
-                    when {
-                        isPlaylist() -> {
-                            webView.evaluateJavascript("prevV()", null)
-                            showOverlay()
-                        }
-                        hasQueue() && queueIndex > 0 -> playQueue(queueIndex - 1)
-                        else -> showOverlay()
-                    }
-                }
+                if (first) prevAction()
                 return true
             }
         }
