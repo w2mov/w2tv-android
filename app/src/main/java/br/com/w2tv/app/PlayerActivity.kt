@@ -317,6 +317,7 @@ class PlayerActivity : Activity() {
     private var videoId: String? = null
     private var playlistId: String? = null
     private var fallbackDone = false
+    private var skipCount = 0
     private var ccOn = Settings.captions
     private var rateIndex = 1
     private val readyTimeout = Runnable { fallbackToYouTube() }
@@ -419,8 +420,7 @@ class PlayerActivity : Activity() {
 
         @JavascriptInterface
         fun onError(code: Int) {
-            ErrorLog.log("Player", "YouTube recusou o vídeo (erro " + code + ", id " + videoId + ")")
-            runOnUiThread { fallbackToYouTube() }
+            runOnUiThread { onPlayerError(code) }
         }
 
         /** Chamado a cada 0,5 s: estado, tempo, duração, se é live, id e título do vídeo atual. */
@@ -905,6 +905,7 @@ class PlayerActivity : Activity() {
 
     private fun onTickUi(state: Int, t: Double, dur: Double, live: Boolean, id: String, title: String, plIdx: Int, plCount: Int) {
         if (isFinishing) return
+        if (state == 1) skipCount = 0 // tocou: zera o contador de vídeos pulados
         if (state == 2 && !maskPaused) {
             maskPaused = true
             handler.removeCallbacks(hideMaskR)
@@ -1345,18 +1346,47 @@ class PlayerActivity : Activity() {
      * Se o YouTube bloquear a reprodução embutida (vídeo com incorporação
      * desativada, erro 152/153, etc.), abre no app oficial do YouTube da TV.
      */
+    /** Id do vídeo que está (ou deveria estar) tocando: o do player, senão o pedido na abertura. */
+    private fun knownId(): String = if (curId.isNotEmpty()) curId else (videoId ?: "")
+
+    /**
+     * Erro do YouTube. 101/150 = o dono do vídeo não deixa tocar fora do YouTube;
+     * 100 = vídeo removido/privado. Numa playlist ou fila, pula para o próximo
+     * (até 3 seguidos) em vez de sair do app; senão, abre no app do YouTube.
+     */
+    private fun onPlayerError(code: Int) {
+        val id = knownId()
+        val why = when (code) {
+            100 -> "vídeo removido ou privado"
+            101, 150 -> "o dono não permite tocar fora do YouTube"
+            2 -> "endereço do vídeo inválido"
+            5 -> "erro do player"
+            else -> "erro desconhecido"
+        }
+        ErrorLog.log("Player", "Erro $code ($why) no vídeo " + (if (id.isEmpty()) "da playlist" else id))
+        val canSkip = skipCount < 3 && (
+            (isPlaylist() && plLen > 1) || (hasQueue() && queueIndex + 1 < queueIds.size))
+        if (canSkip) {
+            skipCount++
+            Toast.makeText(this, "Este vídeo não pode tocar aqui. Indo para o próximo...", Toast.LENGTH_SHORT).show()
+            if (isPlaylist()) webView.evaluateJavascript("nextV()", null) else playQueue(queueIndex + 1)
+            return
+        }
+        fallbackToYouTube()
+    }
+
     private fun fallbackToYouTube() {
         if (fallbackDone || isFinishing) return
         fallbackDone = true
-        ErrorLog.log("Player", "Abriu no app do YouTube (id " + videoId + ")")
         handler.removeCallbacks(readyTimeout)
 
-        val id = videoId
+        val id = knownId()
         val pl = playlistId
+        ErrorLog.log("Player", "Abriu no app do YouTube (" + (if (id.isNotEmpty()) "vídeo $id" else if (!pl.isNullOrEmpty()) "playlist $pl" else "live do canal") + ")")
         val links = when {
+            id.isNotEmpty() -> listOf("vnd.youtube:$id", "https://www.youtube.com/watch?v=$id")
             !pl.isNullOrEmpty() -> listOf("https://www.youtube.com/playlist?list=$pl")
-            id.isNullOrEmpty() -> listOf("https://www.youtube.com/channel/${Config.CHANNEL_ID}/live")
-            else -> listOf("vnd.youtube:$id", "https://www.youtube.com/watch?v=$id")
+            else -> listOf("https://www.youtube.com/channel/${Config.CHANNEL_ID}/live")
         }
         var opened = false
         for (link in links) {

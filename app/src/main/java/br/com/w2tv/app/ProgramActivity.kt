@@ -159,9 +159,13 @@ class ProgramActivity : Activity() {
         val sideFade = View(this).apply {
             background = GradientDrawable(
                 GradientDrawable.Orientation.LEFT_RIGHT,
-                intArrayOf(bg, Color.argb(225, 8, 11, 18), Color.argb(130, 8, 11, 18), Color.argb(40, 8, 11, 18), Color.argb(0, 8, 11, 18))
+                intArrayOf(bg, Color.argb(235, 8, 11, 18), Color.argb(170, 8, 11, 18), Color.argb(80, 8, 11, 18), Color.argb(20, 8, 11, 18), Color.argb(0, 8, 11, 18))
             )
         }
+        val topFade = GradientDrawable(
+            GradientDrawable.Orientation.TOP_BOTTOM,
+            intArrayOf(Color.argb(150, 8, 11, 18), Color.argb(0, 8, 11, 18))
+        )
         val bottomFade = View(this).apply {
             background = GradientDrawable(
                 GradientDrawable.Orientation.TOP_BOTTOM,
@@ -234,9 +238,8 @@ class ProgramActivity : Activity() {
             setOnClickListener {
                 val t = watchTarget
                 if (t == null) {
-                    val i = Intent(this@ProgramActivity, PlayerActivity::class.java)
-                    i.putExtra(PlayerActivity.EXTRA_PLAYLIST_ID, playlistId)
-                    startActivity(i)
+                    // lista ainda carregando: espera em vez de abrir a playlist sem vídeo definido
+                    android.widget.Toast.makeText(this@ProgramActivity, "Carregando os vídeos, aguarde...", android.widget.Toast.LENGTH_SHORT).show()
                 } else {
                     lastOpened = t
                     openVideo(t)
@@ -304,16 +307,31 @@ class ProgramActivity : Activity() {
             // capa como na referência: metade direita da tela, altura toda do topo,
             // com um degradê largo e suave na emenda com o texto
             val sw = resources.displayMetrics.widthPixels
-            val imgW = (sw * 0.52f).toInt()
-            val fadeW = (imgW * 0.42f).toInt()
-            addView(cover, FrameLayout.LayoutParams(imgW, MATCH, Gravity.END))
-            addView(sideFade, FrameLayout.LayoutParams(fadeW, MATCH, Gravity.END).also { it.rightMargin = imgW - fadeW })
-            addView(bottomFade, FrameLayout.LayoutParams(MATCH, u(90), Gravity.BOTTOM))
+            val imgW = (sw * 0.56f).toInt()
+            val coverBox = object : FrameLayout(this@ProgramActivity) {
+                // degradês desenhados por cima da imagem, sempre do tamanho do quadro
+                override fun dispatchDraw(canvas: android.graphics.Canvas) {
+                    super.dispatchDraw(canvas)
+                    val w = width
+                    val h = height
+                    val fw = (w * 0.55f).toInt()
+                    sideFade.background.setBounds(0, 0, fw, h)
+                    sideFade.background.draw(canvas)
+                    val bh = u(120)
+                    bottomFade.background.setBounds(0, h - bh, w, h)
+                    bottomFade.background.draw(canvas)
+                    val th = u(80)
+                    topFade.setBounds(0, 0, w, th)
+                    topFade.draw(canvas)
+                }
+            }
+            coverBox.addView(cover, FrameLayout.LayoutParams(MATCH, MATCH))
+            addView(coverBox, FrameLayout.LayoutParams(imgW, MATCH, Gravity.END))
             val bp = FrameLayout.LayoutParams(u(64), u(64), Gravity.TOP or Gravity.START)
             bp.leftMargin = u(34)
             bp.topMargin = u(30)
             addView(backIcon, bp)
-            val tp = FrameLayout.LayoutParams((resources.displayMetrics.widthPixels * 0.6f).toInt(), WRAP, Gravity.BOTTOM or Gravity.START)
+            val tp = FrameLayout.LayoutParams((resources.displayMetrics.widthPixels * 0.58f).toInt(), WRAP, Gravity.BOTTOM or Gravity.START)
             tp.leftMargin = u(48)
             tp.bottomMargin = u(30)
             addView(texts, tp)
