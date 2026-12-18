@@ -998,7 +998,13 @@ class PlayerActivity : Activity() {
               var curRate = 1;
               var ccWanted = ${Settings.captions};
               var qWanted = '${Settings.quality}';
-              function applyQ(){
+              var qApplied = '';
+              function applyQ(force){
+                if (qWanted === 'auto' && !force) return;
+                var vid = '';
+                try { vid = player.getVideoData().video_id || ''; } catch(e) {}
+                if (!force && vid === qApplied) return;
+                qApplied = vid;
                 try {
                   if (qWanted === 'auto') {
                     try { player.setPlaybackQualityRange('auto', 'auto'); } catch(e) {}
@@ -1010,7 +1016,7 @@ class PlayerActivity : Activity() {
                 } catch(e) {}
                 setTimeout(function(){ try { W2TV.onQuality(player.getPlaybackQuality() || ''); } catch(e) {} }, 2500);
               }
-              function setQuality(q){ qWanted = q; applyQ(); }
+              function setQuality(q){ qWanted = q; applyQ(true); }
               function applyCC(){
                 try {
                   if (ccWanted) {
@@ -1021,7 +1027,7 @@ class PlayerActivity : Activity() {
               }
               function onYouTubeIframeAPIReady(){
                 player = new YT.Player('yt', { events: {
-                  onReady: function(){ W2TV.onReady(); applyCC(); applyQ(); },
+                  onReady: function(){ W2TV.onReady(); applyCC(); },
                   onStateChange: function(e){ if (e.data === 1 || e.data === 3) { applyCC(); }
                     if (e.data === 1) { applyQ(); } },
                   onError: function(e){ W2TV.onError(e.data); }
