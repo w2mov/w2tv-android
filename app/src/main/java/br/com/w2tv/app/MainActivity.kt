@@ -67,7 +67,6 @@ class MainActivity : Activity() {
     private lateinit var topRow: LinearLayout
     private var topLoaded = false
     private var topAll: List<Video> = emptyList()
-    private var topMoreCard: View? = null
     private var loadingTop = false
 
     private var autoOpened = false
@@ -820,28 +819,8 @@ class MainActivity : Activity() {
     private fun renderTop(list: List<Video>) {
         topAll = list.take(10)
         topRow.removeAllViews()
-        topMoreCard = null
-        // mostra do #1 ao #9 e um botão "Ver mais" no lugar do #10
-        val visible = if (topAll.size > 9) 9 else topAll.size
-        for (i in 0 until visible) topRow.addView(buildTopCard(topAll[i], i + 1), cardLp(u(291), u(140)))
-        if (topAll.size > visible) {
-            val more = buildMoreCard { revealTopRest() }
-            topMoreCard = more
-            topRow.addView(more, cardLp(u(150), u(140)))
-        }
-    }
-
-    private fun revealTopRest() {
-        val more = topMoreCard ?: return
-        topRow.removeView(more)
-        topMoreCard = null
-        var first: View? = null
-        for (i in 9 until topAll.size) {
-            val c = buildTopCard(topAll[i], i + 1)
-            topRow.addView(c, cardLp(u(291), u(140)))
-            if (first == null) first = c
-        }
-        first?.requestFocus()
+        // mostra os 10 vídeos, sem botão "Ver mais"
+        for (i in topAll.indices) topRow.addView(buildTopCard(topAll[i], i + 1), cardLp(u(291), u(140)))
     }
 
     private fun loadTop() {

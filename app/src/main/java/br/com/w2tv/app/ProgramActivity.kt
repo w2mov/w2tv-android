@@ -38,8 +38,8 @@ class ProgramActivity : Activity() {
         const val EXTRA_PLAYLIST_ID = "playlist_id"
         private const val COLS = 4
         private const val PAGE = 12
-        private const val HERO_H = 360
-        private const val HERO_IMG_W = 640 // 16:9 na altura do topo
+        private const val GRID_H = 332 // altura da área da grade = exatamente UMA fileira de vídeos
+        private const val HERO_IMG_W = 900 // o topo ocupa o resto da tela
         private val apiCache = java.util.concurrent.ConcurrentHashMap<String, List<Video>>()
     }
 
@@ -121,7 +121,7 @@ class ProgramActivity : Activity() {
             setBackgroundColor(bg)
         }
         // topo FIXO (capa, título, botões) e só a grade de vídeos rola embaixo
-        root.addView(buildHero(), lp(MATCH, u(HERO_H)))
+        root.addView(buildHero(), LinearLayout.LayoutParams(MATCH, 0, 1f))
         root.addView(buildTabHeader(), lp(MATCH, WRAP))
         scroll = object : ScrollView(this) {
             // quem rola a tela é a gente (scrollToRow): a linha focada sobe até o topo da grade
@@ -134,7 +134,7 @@ class ProgramActivity : Activity() {
             clipChildren = false
             addView(buildCardsRow())
         }
-        root.addView(scroll, LinearLayout.LayoutParams(MATCH, 0, 1f))
+        root.addView(scroll, LinearLayout.LayoutParams(MATCH, u(GRID_H)))
         return root
     }
 
@@ -191,7 +191,7 @@ class ProgramActivity : Activity() {
             text = name
             setTextColor(Color.WHITE)
             typeface = Typeface.DEFAULT_BOLD
-            px(52)
+            px(56)
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
             setShadowLayer(10f, 0f, 2f, Color.BLACK)
@@ -205,7 +205,7 @@ class ProgramActivity : Activity() {
             text = defaultDesc()
             setTextColor(Color.WHITE)
             px(24)
-            maxLines = 1
+            maxLines = 2
             ellipsize = TextUtils.TruncateAt.END
             setLineSpacing(0f, 1.1f)
             setShadowLayer(8f, 0f, 2f, Color.BLACK)
@@ -290,28 +290,28 @@ class ProgramActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             addView(title, lp(MATCH, WRAP))
             val cl = lp(WRAP, WRAP)
-            cl.topMargin = u(8)
+            cl.topMargin = u(14)
             addView(chips, cl)
             val dl = lp(MATCH, WRAP)
-            dl.topMargin = u(10)
+            dl.topMargin = u(16)
             addView(descTv, dl)
             val bl = lp(WRAP, WRAP)
-            bl.topMargin = u(14)
+            bl.topMargin = u(22)
             addView(buttons, bl)
         }
 
         return FrameLayout(this).apply {
             clipChildren = false
             addView(cover, FrameLayout.LayoutParams(u(HERO_IMG_W), MATCH, Gravity.END)) // 16:9 inteiro, sem cortar
-            addView(sideFade, FrameLayout.LayoutParams(u(280), MATCH, Gravity.END).also { it.rightMargin = u(HERO_IMG_W) - u(280) })
-            addView(bottomFade, FrameLayout.LayoutParams(MATCH, u(40), Gravity.BOTTOM))
+            addView(sideFade, FrameLayout.LayoutParams(u(320), MATCH, Gravity.END).also { it.rightMargin = u(HERO_IMG_W) - u(320) })
+            addView(bottomFade, FrameLayout.LayoutParams(MATCH, u(50), Gravity.BOTTOM))
             val bp = FrameLayout.LayoutParams(u(64), u(64), Gravity.TOP or Gravity.START)
             bp.leftMargin = u(34)
-            bp.topMargin = u(22)
+            bp.topMargin = u(30)
             addView(backIcon, bp)
-            val tp = FrameLayout.LayoutParams(u(960), WRAP, Gravity.BOTTOM or Gravity.START)
+            val tp = FrameLayout.LayoutParams(u(800), WRAP, Gravity.BOTTOM or Gravity.START)
             tp.leftMargin = u(48)
-            tp.bottomMargin = u(24)
+            tp.bottomMargin = u(30)
             addView(texts, tp)
         }
     }
