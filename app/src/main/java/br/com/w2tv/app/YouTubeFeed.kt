@@ -349,6 +349,30 @@ object YouTubeFeed {
         return fetchVideoDetails(key, ids.take(n))
     }
 
+    /** Vídeos de uma playlist pela API (sem o limite de 15 do feed RSS), já com duração e estado. */
+    fun fetchPlaylistApi(apiKey: String, playlistId: String, max: Int): List<Video> {
+        val key = URLEncoder.encode(apiKey, "UTF-8")
+        val ids = ArrayList<String>()
+        var page: String? = null
+        var guard = 0
+        do {
+            var url = "https://www.googleapis.com/youtube/v3/playlistItems?part=contentDetails&maxResults=50" +
+                "&playlistId=" + URLEncoder.encode(playlistId, "UTF-8") + "&key=" + key
+            if (page != null) url += "&pageToken=" + URLEncoder.encode(page, "UTF-8")
+            val j = getJson(url)
+            val items = j.optJSONArray("items")
+            if (items != null) {
+                for (i in 0 until items.length()) {
+                    val id = items.getJSONObject(i).optJSONObject("contentDetails")?.optString("videoId") ?: ""
+                    if (id.isNotEmpty() && !ids.contains(id)) ids.add(id)
+                }
+            }
+            page = if (j.has("nextPageToken")) j.optString("nextPageToken") else null
+            guard++
+        } while (page != null && ids.size < max && guard < 10)
+        return fetchVideoDetails(key, ids.take(max))
+    }
+
     /**
      * Estado da transmissão. Pela API (oficial): live no ar, quantas pessoas assistem e as próximas
      * lives agendadas. Se a API falhar ou estiver sem chave, usa a leitura da página /live.

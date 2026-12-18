@@ -14,7 +14,6 @@ class W2App : Application() {
         Settings.init(this)
         ErrorLog.init(this)
         VideoCache.init(this)
-        Favs.init(this)
         Thumbs.init(this)
         val prev = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { t, e ->

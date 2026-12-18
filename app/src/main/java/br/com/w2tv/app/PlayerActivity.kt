@@ -1,6 +1,7 @@
 package br.com.w2tv.app
 
 import android.annotation.SuppressLint
+import android.animation.ValueAnimator
 import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Context
@@ -9,6 +10,7 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.StateListDrawable
@@ -23,6 +25,7 @@ import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
+import android.view.animation.LinearInterpolator
 import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
 import android.webkit.WebView
@@ -75,6 +78,124 @@ private class SeekBarView(ctx: Context, private val yellow: Int) : View(ctx) {
         } else {
             c.drawCircle(x, cy, r, p)
         }
+    }
+}
+
+/**
+ * Animação de carregamento: um ponto brilhante vira um arco que gira e some; depois surge um anel
+ * cheio que brilha e apaga. Ciclo de ~3,2 s, desenhada em código (nítida em qualquer TV).
+ */
+private class LoadingRingView(ctx: Context) : View(ctx) {
+    private val glowColor = Color.rgb(255, 201, 40)
+    private val coreColor = Color.rgb(255, 240, 170)
+    private val sparkColor = Color.rgb(255, 255, 235)
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeCap = Paint.Cap.ROUND
+    }
+    private val rect = RectF()
+    private var t = 0f
+    private var anim: ValueAnimator? = null
+
+    private fun startAnim() {
+        if (anim != null) return
+        anim = ValueAnimator.ofFloat(0f, PERIOD).apply {
+            duration = (PERIOD * 1000).toLong()
+            repeatCount = ValueAnimator.INFINITE
+            interpolator = LinearInterpolator()
+            addUpdateListener {
+                t = it.animatedValue as Float
+                invalidate()
+            }
+            start()
+        }
+    }
+
+    private fun stopAnim() {
+        anim?.cancel()
+        anim = null
+    }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        if (visibility == View.VISIBLE) startAnim()
+    }
+
+    override fun onDetachedFromWindow() {
+        stopAnim()
+        super.onDetachedFromWindow()
+    }
+
+    override fun onVisibilityChanged(changedView: View, visibility: Int) {
+        super.onVisibilityChanged(changedView, visibility)
+        if (visibility == View.VISIBLE && isAttachedToWindow) startAnim() else stopAnim()
+    }
+
+    /** Traço com brilho: camadas largas e fracas por baixo, traço nítido por cima. */
+    private fun stroke(c: Canvas, start: Float, sweep: Float, sw: Float, a: Float, core: Int, base: Float) {
+        if (a <= 0f) return
+        val sw2 = Math.max(1f, sw)
+        val sweepSafe = Math.max(0.5f, sweep)
+        for (i in 3 downTo 1) {
+            paint.color = glowColor
+            paint.alpha = (a * (34 / i)).toInt().coerceIn(0, 255)
+            paint.strokeWidth = sw2 + base * 0.9f * i
+            c.drawArc(rect, start, sweepSafe, false, paint)
+        }
+        paint.color = core
+        paint.alpha = (a * 255).toInt().coerceIn(0, 255)
+        paint.strokeWidth = sw2
+        c.drawArc(rect, start, sweepSafe, false, paint)
+    }
+
+    override fun onDraw(c: Canvas) {
+        val w = width.toFloat()
+        val h = height.toFloat()
+        val size = Math.min(w, h)
+        val cx = w / 2f
+        val cy = h / 2f
+        val r = size * 0.30f
+        val base = size * 0.09f
+        rect.set(cx - r, cy - r, cx + r, cy + r)
+
+        if (t < 1.5f) {
+            // ponto -> arco que gira -> ponto
+            val p = ((t - 0.15f) / 1.35f).coerceIn(0f, 1f)
+            val bump = Math.sin(Math.PI * p).toFloat()
+            val sweep = 300f * Math.pow(bump.toDouble(), 0.7).toFloat()
+            val sw = base * (0.55f + 0.45f * Math.sqrt(bump.toDouble()).toFloat())
+            val rot = -90f + 400f * p
+            val a = when {
+                t < 0.15f -> t / 0.15f
+                t > 1.4f -> (1.5f - t) / 0.1f
+                else -> 1f
+            }.coerceIn(0f, 1f)
+            stroke(c, rot - sweep / 2f, sweep, sw, a, coreColor, base)
+        } else if (t >= 1.75f && t < 2.8f) {
+            // anel cheio: surge fino, estoura brilhante, segura e apaga
+            val a: Float
+            val sw: Float
+            if (t < 1.85f) {
+                a = 0.5f * (t - 1.75f) / 0.1f
+                sw = base * 0.25f
+            } else {
+                val k = ((t - 1.85f) / 0.12f).coerceIn(0f, 1f)
+                sw = base * (0.5f + 0.65f * k)
+                a = if (t > 2.45f) ((2.8f - t) / 0.35f).coerceIn(0f, 1f) else 1f
+            }
+            stroke(c, 0f, 359.5f, sw, a, coreColor, base)
+            if (t >= 1.85f) {
+                // faísca clara que passeia pelo anel
+                paint.color = sparkColor
+                paint.alpha = (a * 255).toInt().coerceIn(0, 255)
+                paint.strokeWidth = Math.max(1f, sw)
+                c.drawArc(rect, (t - 1.85f) * 300f - 90f, 60f, false, paint)
+            }
+        }
+    }
+
+    companion object {
+        private const val PERIOD = 3.2f
     }
 }
 
@@ -568,19 +689,15 @@ class PlayerActivity : Activity() {
             setImageResource(R.drawable.w2tv_logo)
             scaleType = ImageView.ScaleType.FIT_CENTER
         }
-        val loading = TextView(this).apply {
-            text = "Carregando..."
-            setTextColor(muted)
-            px(26)
-            gravity = Gravity.CENTER
-            setPadding(0, u(24), 0, 0)
-        }
+        val loading = LoadingRingView(this)
         val sp = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
             setBackgroundColor(Color.BLACK)
             addView(logo, LinearLayout.LayoutParams(u(360), u(130)))
-            addView(loading, LinearLayout.LayoutParams(WRAP_P, WRAP_P))
+            val rl = LinearLayout.LayoutParams(u(130), u(130))
+            rl.topMargin = u(20)
+            addView(loading, rl)
         }
         splash = sp
         root.addView(splash, FrameLayout.LayoutParams(MATCH_P, MATCH_P))

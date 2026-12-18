@@ -55,7 +55,6 @@ class MainActivity : Activity() {
     private lateinit var continueWrap: View
     private lateinit var continueRow: LinearLayout
     private var continueClicked = false
-    private lateinit var favsRow: LinearLayout
     private var shownLiveThumb: String? = null
     private var upcomingKey = ""
     private val upcomingViews = ArrayList<View>()
@@ -192,10 +191,6 @@ class MainActivity : Activity() {
         continueRow = contCards
         contWrap.visibility = View.GONE
         content.addView(contWrap, lp(MATCH, WRAP))
-
-        val (favsWrap, favCards) = makeRow(R.drawable.ic_play, "Minha lista", "Vídeos que você salvou. Segure o OK em qualquer vídeo para salvar ou tirar daqui")
-        favsRow = favCards
-        content.addView(favsWrap, lp(MATCH, WRAP))
 
         val (videosWrap, cards) = makeRow(R.drawable.ic_clapper, "Últimos Vídeos", "Assista aos conteúdos mais recentes da W2TV")
         videosRow = cards
@@ -733,14 +728,6 @@ class MainActivity : Activity() {
         }
         card.addView(img, FrameLayout.LayoutParams(MATCH, MATCH))
         card.addView(titleView, FrameLayout.LayoutParams(MATCH, WRAP, Gravity.BOTTOM))
-        // segurar o OK salva ou tira o vídeo da Minha lista
-        card.setOnLongClickListener {
-            val inFavs = favsRow.hasFocus()
-            val added = Favs.toggle(v.id, v.title)
-            Toast.makeText(this, if (added) "Salvo na Minha lista" else "Removido da Minha lista", Toast.LENGTH_SHORT).show()
-            refreshFavs(inFavs)
-            true
-        }
         Thumbs.load(v.id) { bmp -> img.setImageBitmap(bmp) }
         return card
     }
@@ -929,24 +916,6 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun refreshFavs(restoreFocus: Boolean = false) {
-        val list = Favs.list().take(30)
-        favsRow.removeAllViews()
-        if (list.isEmpty()) {
-            val t = TextView(this).apply {
-                text = "Nada salvo ainda. Segure o OK em qualquer vídeo para salvar aqui."
-                setTextColor(muted)
-                px(24)
-                setPadding(0, u(40), 0, u(40))
-            }
-            favsRow.addView(t)
-            return
-        }
-        val vids = list.map { Video(it.id, it.title, "") }
-        for (v in vids) favsRow.addView(buildVideoCard(v, vids), cardLp(u(291), u(140)))
-        if (restoreFocus) favsRow.getChildAt(0)?.requestFocus()
-    }
-
     private fun sameIds(a: List<Video>, b: List<Video>): Boolean {
         if (a.size != b.size) return false
         for (i in a.indices) if (a[i].id != b[i].id) return false
@@ -1055,7 +1024,6 @@ class MainActivity : Activity() {
             showTopMessage("Carregando Top 10...")
         }
         refreshContinue()
-        refreshFavs()
         if (!videosLoaded) loadVideos()
         if (!topLoaded) loadTop()
     }

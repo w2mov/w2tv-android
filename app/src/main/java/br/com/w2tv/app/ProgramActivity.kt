@@ -10,6 +10,8 @@ import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.LayerDrawable
 import android.graphics.drawable.StateListDrawable
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.text.TextUtils
 import android.util.TypedValue
 import android.view.Gravity
@@ -17,7 +19,6 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.ViewOutlineProvider
 import android.widget.FrameLayout
-import android.widget.HorizontalScrollView
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -27,13 +28,16 @@ private const val MATCH = ViewGroup.LayoutParams.MATCH_PARENT
 private const val WRAP = ViewGroup.LayoutParams.WRAP_CONTENT
 
 /**
- * Tela de um programa (aberta ao clicar no banner em "Programas"):
- * capa grande com título, informações e botão Assistir; abaixo, a lista de vídeos.
+ * Tela de um programa (aberta ao clicar no banner em "Programas"): capa com título, informações e
+ * botões; abaixo, a grade de vídeos. Ao passar o seletor por um vídeo, a capa mostra aquele vídeo.
  */
 class ProgramActivity : Activity() {
     companion object {
         const val EXTRA_NAME = "name"
         const val EXTRA_PLAYLIST_ID = "playlist_id"
+        private const val COLS = 4
+        private const val PAGE = 24
+        private val apiCache = java.util.concurrent.ConcurrentHashMap<String, List<Video>>()
     }
 
     private val yellow = Color.rgb(255, 201, 40)
@@ -45,9 +49,25 @@ class ProgramActivity : Activity() {
     private lateinit var playlistId: String
 
     private lateinit var cover: ImageView
+    private lateinit var descTv: TextView
     private lateinit var chips: LinearLayout
     private lateinit var cards: LinearLayout
     private lateinit var watchButton: View
+    private lateinit var watchLabel: TextView
+    private lateinit var sortButton: TextView
+
+    private val handler = Handler(Looper.getMainLooper())
+    private var all: List<Video> = emptyList() // mais recente primeiro
+    private var ordered: List<Video> = emptyList() // na ordem mostrada na grade
+    private var shown = PAGE
+    private var sortDesc = true
+    private var watchTarget: String? = null
+    private var latestId = ""
+    private var curHeroId = ""
+    private var heroVideo: Video? = null
+    private var lastOpened: String? = null
+    private var firstResume = true
+    private val heroR = Runnable { applyHero() }
 
     private fun u(v: Int): Int = Math.round(v * s)
 
@@ -57,15 +77,37 @@ class ProgramActivity : Activity() {
 
     private fun lp(w: Int, h: Int) = LinearLayout.LayoutParams(w, h)
 
+    private fun defaultDesc(): String = Config.DESCRIPTIONS[name] ?: ""
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         s = (resources.displayMetrics.heightPixels / 941f).coerceAtLeast(0.5f)
         name = intent.getStringExtra(EXTRA_NAME) ?: "Programa"
         playlistId = intent.getStringExtra(EXTRA_PLAYLIST_ID) ?: ""
+        sortDesc = getSharedPreferences("w2tv", MODE_PRIVATE).getBoolean("prog_sort_desc", true)
         hideSystemUi()
         setContentView(buildUi())
+        updateSortLabel()
         watchButton.requestFocus()
         loadVideos()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (firstResume) {
+            firstResume = false
+            return
+        }
+        // voltou do player: atualiza "Continuar assistindo" e as barras de progresso
+        if (all.isNotEmpty()) {
+            updateWatchButton()
+            rebuildGrid(lastOpened)
+        }
+    }
+
+    override fun onDestroy() {
+        handler.removeCallbacksAndMessages(null)
+        super.onDestroy()
     }
 
     // ---------- layout
@@ -75,7 +117,7 @@ class ProgramActivity : Activity() {
             setBackgroundColor(bg)
             setPadding(0, 0, 0, u(30))
         }
-        content.addView(buildHero(), lp(MATCH, u(700)))
+        content.addView(buildHero(), lp(MATCH, u(440)))
         content.addView(buildTabHeader(), lp(MATCH, WRAP))
         content.addView(buildCardsRow(), lp(MATCH, WRAP))
 
@@ -94,11 +136,11 @@ class ProgramActivity : Activity() {
             scaleType = ImageView.ScaleType.CENTER_CROP
             setBackgroundColor(Color.rgb(18, 22, 34))
         }
-        // degradê: esquerda escura -> capa
+        // degradê só do lado do texto: esquerda escura -> capa
         val sideFade = View(this).apply {
             background = GradientDrawable(
                 GradientDrawable.Orientation.LEFT_RIGHT,
-                intArrayOf(bg, bg, Color.argb(0, 8, 11, 18))
+                intArrayOf(bg, bg, Color.argb(190, 8, 11, 18), Color.argb(0, 8, 11, 18))
             )
         }
         val bottomFade = View(this).apply {
@@ -120,41 +162,45 @@ class ProgramActivity : Activity() {
             setOnFocusChangeListener { v, f ->
                 val sc = if (f) 1.12f else 1f
                 v.animate().scaleX(sc).scaleY(sc).setDuration(120).start()
+                if (f) heroTo(null)
             }
         }
 
-        // textos
+        // textos (com sombra leve para ler bem sobre a capa)
         val title = TextView(this).apply {
             text = name
             setTextColor(Color.WHITE)
             typeface = Typeface.DEFAULT_BOLD
-            px(64)
+            px(56)
             maxLines = 2
             ellipsize = TextUtils.TruncateAt.END
+            setShadowLayer(10f, 0f, 2f, Color.BLACK)
         }
         chips = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
         addChip("Programa", false)
-        val desc = TextView(this).apply {
-            text = Config.DESCRIPTIONS[name] ?: ""
+        descTv = TextView(this).apply {
+            text = defaultDesc()
             setTextColor(Color.WHITE)
-            px(26)
-            maxLines = 3
+            px(24)
+            maxLines = 2
             ellipsize = TextUtils.TruncateAt.END
             setLineSpacing(0f, 1.1f)
+            setShadowLayer(8f, 0f, 2f, Color.BLACK)
         }
 
+        // botão principal (Assistir o mais recente / Continuar assistindo)
         val playIcon = ImageView(this).apply {
             setImageResource(R.drawable.ic_play)
             setColorFilter(Color.BLACK)
         }
-        val playLabel = TextView(this).apply {
+        watchLabel = TextView(this).apply {
             text = "Assistir"
             setTextColor(Color.BLACK)
             typeface = Typeface.DEFAULT_BOLD
-            px(30)
+            px(28)
         }
         watchButton = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -162,19 +208,61 @@ class ProgramActivity : Activity() {
             isFocusable = true
             isClickable = true
             background = watchBg()
-            addView(playIcon, lp(u(30), u(30)))
+            addView(playIcon, lp(u(28), u(28)))
             val tl = lp(WRAP, WRAP)
             tl.leftMargin = u(14)
-            addView(playLabel, tl)
+            addView(watchLabel, tl)
             setOnClickListener {
-                val i = Intent(this@ProgramActivity, PlayerActivity::class.java)
-                i.putExtra(PlayerActivity.EXTRA_PLAYLIST_ID, playlistId)
-                startActivity(i)
+                val t = watchTarget
+                if (t == null) {
+                    val i = Intent(this@ProgramActivity, PlayerActivity::class.java)
+                    i.putExtra(PlayerActivity.EXTRA_PLAYLIST_ID, playlistId)
+                    startActivity(i)
+                } else {
+                    lastOpened = t
+                    openVideo(t)
+                }
             }
             setOnFocusChangeListener { v, f ->
                 val sc = if (f) 1.04f else 1f
                 v.animate().scaleX(sc).scaleY(sc).setDuration(120).start()
+                if (f) heroTo(null)
             }
+        }
+
+        // botão de ordem (mais recentes / mais antigos)
+        sortButton = TextView(this).apply {
+            setTextColor(Color.WHITE)
+            typeface = Typeface.DEFAULT_BOLD
+            px(24)
+            gravity = Gravity.CENTER
+            setPadding(u(26), 0, u(26), 0)
+            isFocusable = true
+            isClickable = true
+            background = darkBtnBg()
+            setOnClickListener {
+                sortDesc = !sortDesc
+                getSharedPreferences("w2tv", MODE_PRIVATE).edit().putBoolean("prog_sort_desc", sortDesc).apply()
+                updateSortLabel()
+                shown = PAGE
+                rebuildGrid(null)
+            }
+            setOnFocusChangeListener { v, f ->
+                (v as TextView).setTextColor(if (f) Color.BLACK else Color.WHITE)
+                val sc = if (f) 1.04f else 1f
+                v.animate().scaleX(sc).scaleY(sc).setDuration(120).start()
+                if (f) heroTo(null)
+            }
+        }
+
+        val buttons = LinearLayout(this).apply {
+            clipChildren = false
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            addView(watchButton, lp(u(430), u(66)))
+            val sl = lp(WRAP, u(66))
+            sl.leftMargin = u(18)
+            addView(sortButton, sl)
         }
 
         val texts = LinearLayout(this).apply {
@@ -182,28 +270,28 @@ class ProgramActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             addView(title, lp(MATCH, WRAP))
             val cl = lp(WRAP, WRAP)
-            cl.topMargin = u(22)
+            cl.topMargin = u(14)
             addView(chips, cl)
             val dl = lp(MATCH, WRAP)
-            dl.topMargin = u(26)
-            addView(desc, dl)
-            val bl = lp(MATCH, u(78))
-            bl.topMargin = u(30)
-            addView(watchButton, bl)
+            dl.topMargin = u(16)
+            addView(descTv, dl)
+            val bl = lp(WRAP, WRAP)
+            bl.topMargin = u(22)
+            addView(buttons, bl)
         }
 
         return FrameLayout(this).apply {
             clipChildren = false
             addView(cover, FrameLayout.LayoutParams(u(1250), MATCH, Gravity.END))
             addView(sideFade, FrameLayout.LayoutParams(MATCH, MATCH))
-            addView(bottomFade, FrameLayout.LayoutParams(MATCH, u(220), Gravity.BOTTOM))
+            addView(bottomFade, FrameLayout.LayoutParams(MATCH, u(110), Gravity.BOTTOM))
             val bp = FrameLayout.LayoutParams(u(64), u(64), Gravity.TOP or Gravity.START)
             bp.leftMargin = u(34)
             bp.topMargin = u(30)
             addView(backIcon, bp)
-            val tp = FrameLayout.LayoutParams(u(900), WRAP, Gravity.BOTTOM or Gravity.START)
+            val tp = FrameLayout.LayoutParams(u(960), WRAP, Gravity.BOTTOM or Gravity.START)
             tp.leftMargin = u(48)
-            tp.bottomMargin = u(60)
+            tp.bottomMargin = u(34)
             addView(texts, tp)
         }
     }
@@ -247,19 +335,13 @@ class ProgramActivity : Activity() {
 
     private fun buildCardsRow(): View {
         cards = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            setPadding(u(52), u(14), u(52), u(14))
+            orientation = LinearLayout.VERTICAL
+            setPadding(u(52), u(14), u(52), u(30))
             clipChildren = false
             clipToPadding = false
         }
         showMessage("Carregando vídeos...")
-        return HorizontalScrollView(this).apply {
-            isHorizontalScrollBarEnabled = false
-            overScrollMode = View.OVER_SCROLL_NEVER
-            clipChildren = false
-            clipToPadding = false
-            addView(cards, FrameLayout.LayoutParams(WRAP, WRAP))
-        }
+        return cards
     }
 
     private fun showMessage(msg: String) {
@@ -287,6 +369,19 @@ class ProgramActivity : Activity() {
                 ringBg(Color.WHITE, yellow, u(14), Math.max(3, u(4)), Math.max(2, u(3)))
             )
             addState(intArrayOf(), box(0, 0))
+        }
+    }
+
+    private fun darkBtnBg(): StateListDrawable {
+        fun box(fill: Int, stroke: Int, w: Int): GradientDrawable = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = u(14).toFloat()
+            setColor(fill)
+            if (w > 0) setStroke(w, stroke)
+        }
+        return StateListDrawable().apply {
+            addState(intArrayOf(android.R.attr.state_focused), box(yellow, yellow, 0))
+            addState(intArrayOf(), box(Color.argb(200, 14, 18, 30), Color.argb(110, 255, 255, 255), Math.max(2, u(2))))
         }
     }
 
@@ -332,22 +427,70 @@ class ProgramActivity : Activity() {
         v.clipToOutline = true
     }
 
+    private fun updateSortLabel() {
+        sortButton.text = if (sortDesc) "Ordem: mais recentes" else "Ordem: mais antigos"
+    }
+
+    // ---------- capa que acompanha o seletor
+    private fun heroTo(v: Video?) {
+        heroVideo = v
+        handler.removeCallbacks(heroR)
+        handler.postDelayed(heroR, 160L)
+    }
+
+    private fun applyHero() {
+        val v = heroVideo
+        val id = if (v != null) v.id else latestId
+        descTv.text = if (v != null) v.title else defaultDesc()
+        if (id.isNotEmpty() && id != curHeroId) {
+            curHeroId = id
+            Thumbs.loadUrl(
+                "https://i.ytimg.com/vi/$id/maxresdefault.jpg",
+                "https://i.ytimg.com/vi/$id/hqdefault.jpg"
+            ) { bmp -> if (curHeroId == id) cover.setImageBitmap(bmp) }
+        }
+    }
+
     // ---------- dados
     private fun loadVideos() {
-        val cached = Catalog.playlist(playlistId)
-        if (cached != null) {
-            render(cached)
+        val fromApi = apiCache[playlistId]
+        if (fromApi != null) {
+            render(fromApi)
             return
         }
+        val quick = Catalog.playlist(playlistId)
+        val hasKey = Config.YT_API_KEY.isNotBlank()
+        if (quick != null) {
+            render(quick) // mostra já o que o app conhece (feed, até 15 vídeos)
+            if (!hasKey) return
+        }
         Thread {
-            val list: List<Video>? = try {
-                YouTubeFeed.fetchPlaylistVideos(playlistId).also { Catalog.cachePlaylist(playlistId, it) }
-            } catch (e: Exception) {
-                null
+            var list: List<Video> = emptyList()
+            if (hasKey) {
+                try {
+                    list = YouTubeFeed.fetchPlaylistApi(Config.YT_API_KEY, playlistId, 200)
+                    if (list.isNotEmpty()) apiCache[playlistId] = list
+                } catch (e: Exception) {
+                    ErrorLog.log("API", e)
+                }
+            }
+            var failed = false
+            if (list.isEmpty() && quick == null) {
+                try {
+                    list = YouTubeFeed.fetchPlaylistVideos(playlistId)
+                    Catalog.cachePlaylist(playlistId, list)
+                } catch (e: Exception) {
+                    ErrorLog.log("Rede", e)
+                    failed = true
+                }
             }
             runOnUiThread {
                 if (isFinishing) return@runOnUiThread
-                if (list == null) showMessage("Sem conexão. Verifique a internet da TV.") else render(list)
+                if (failed) {
+                    showMessage("Sem conexão. Verifique a internet da TV.")
+                } else if (list.isNotEmpty() && list.size >= all.size) {
+                    render(list)
+                }
             }
         }.start()
     }
@@ -357,69 +500,253 @@ class ProgramActivity : Activity() {
             showMessage("Nenhum vídeo encontrado neste programa.")
             return
         }
-        val sorted = list.sortedByDescending { it.published }
-        addChip(if (sorted.size == 1) "1 vídeo" else "${sorted.size} vídeos", false)
-        if (sorted[0].published.length >= 4) addChip(sorted[0].published.substring(0, 4), false)
+        // completa duração e estado com o que o catálogo da API já conhece
+        val info = HashMap<String, Video>()
+        for (c in Catalog.videos) info[c.id] = c
+        all = list.map { v ->
+            val c = info[v.id]
+            if (c == null) v else v.copy(
+                durationSec = if (v.durationSec == 0) c.durationSec else v.durationSec,
+                status = if (v.status.isEmpty()) c.status else v.status
+            )
+        }.sortedByDescending { it.published }
+        latestId = all[0].id
 
-        // capa = miniatura grande do vídeo mais recente
-        val id = sorted[0].id
-        Thumbs.loadUrl(
-            "https://i.ytimg.com/vi/$id/maxresdefault.jpg",
-            "https://i.ytimg.com/vi/$id/hqdefault.jpg"
-        ) { bmp -> cover.setImageBitmap(bmp) }
+        chips.removeAllViews()
+        addChip("Programa", false)
+        addChip(if (all.size == 1) "1 vídeo" else "${all.size} vídeos", false)
+        val last = all[0].published
+        if (last.length >= 4) addChip(last.substring(0, 4), false)
+        val lastDate = formatDate(last)
+        if (lastDate.isNotEmpty()) addChip("Último: $lastDate", false)
 
-        cards.removeAllViews()
-        for (v in sorted) {
-            val l = lp(u(340), u(250))
-            l.rightMargin = u(18)
-            cards.addView(buildCard(v), l)
+        updateWatchButton()
+        heroVideo = null
+        applyHero()
+        rebuildGrid(currentFocus?.tag as? String)
+    }
+
+    /** "Continuar assistindo" se já começou algum vídeo deste programa; senão, o mais recente. */
+    private fun updateWatchButton() {
+        val w = if (Settings.resume) Settings.watchList(100).firstOrNull { x -> all.any { it.id == x.id } } else null
+        if (w != null) {
+            watchTarget = w.id
+            watchLabel.text = "Continuar assistindo"
+        } else if (all.isNotEmpty()) {
+            watchTarget = all[0].id
+            watchLabel.text = "Assistir o mais recente"
+        } else {
+            watchTarget = null
+            watchLabel.text = "Assistir"
         }
     }
 
-    private fun buildCard(v: Video): View {
+    private fun findCard(id: String): View? {
+        for (i in 0 until cards.childCount) {
+            val row = cards.getChildAt(i) as? LinearLayout ?: continue
+            for (j in 0 until row.childCount) {
+                val c = row.getChildAt(j)
+                if (c.tag == id) return c
+            }
+        }
+        return null
+    }
+
+    /** Monta a grade (4 colunas, 24 por vez). `focusId` é o vídeo que deve ficar com o seletor. */
+    private fun rebuildGrid(focusId: String?) {
+        cards.removeAllViews()
+        ordered = if (sortDesc) all else all.reversed()
+        val watched = HashMap<String, Settings.Watch>()
+        if (Settings.resume) for (w in Settings.watchList(100)) watched[w.id] = w
+        val total = ordered.size
+        val count = Math.min(shown, total)
+        val gap = u(18)
+        val cw = (resources.displayMetrics.widthPixels - 2 * u(52) - (COLS - 1) * gap) / COLS
+        var row: LinearLayout? = null
+        for (i in 0 until count) {
+            if (i % COLS == 0) {
+                val r = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    clipChildren = false
+                }
+                val rl = lp(MATCH, WRAP)
+                rl.bottomMargin = u(14)
+                cards.addView(r, rl)
+                row = r
+            }
+            val l = lp(cw, WRAP)
+            if (i % COLS != COLS - 1) l.rightMargin = gap
+            row?.addView(buildCard(ordered[i], cw, watched[ordered[i].id]), l)
+        }
+        if (count < total) {
+            val more = TextView(this).apply {
+                text = "Mostrar mais vídeos (" + (total - count) + " restantes)"
+                setTextColor(Color.WHITE)
+                typeface = Typeface.DEFAULT_BOLD
+                px(24)
+                gravity = Gravity.CENTER
+                setPadding(u(30), 0, u(30), 0)
+                isFocusable = true
+                isClickable = true
+                background = darkBtnBg()
+                setOnClickListener {
+                    val firstNew = ordered.getOrNull(shown)?.id
+                    shown += PAGE
+                    rebuildGrid(firstNew)
+                }
+                setOnFocusChangeListener { v, f ->
+                    (v as TextView).setTextColor(if (f) Color.BLACK else Color.WHITE)
+                    val sc = if (f) 1.04f else 1f
+                    v.animate().scaleX(sc).scaleY(sc).setDuration(120).start()
+                }
+            }
+            val ml = lp(WRAP, u(66))
+            ml.topMargin = u(6)
+            cards.addView(more, ml)
+        }
+        if (focusId != null) findCard(focusId)?.requestFocus()
+    }
+
+    private fun badge(text: String, fill: Int, textColor: Int): TextView = TextView(this).apply {
+        this.text = text
+        setTextColor(textColor)
+        typeface = Typeface.DEFAULT_BOLD
+        px(17)
+        setPadding(u(10), u(3), u(10), u(3))
+        background = GradientDrawable().apply {
+            setColor(fill)
+            cornerRadius = u(6).toFloat()
+        }
+    }
+
+    private fun buildCard(v: Video, cw: Int, w: Settings.Watch?): View {
+        val iw = cw - u(12)
+        val ih = iw * 9 / 16
         val img = ImageView(this).apply {
             scaleType = ImageView.ScaleType.CENTER_CROP
             setBackgroundColor(Color.rgb(25, 30, 42))
-        }
-        val title = TextView(this).apply {
-            text = v.title
-            setTextColor(Color.WHITE)
-            px(22)
-            maxLines = 2
-            ellipsize = TextUtils.TruncateAt.END
-        }
-        val date = TextView(this).apply {
-            text = formatDate(v.published)
-            setTextColor(muted)
-            px(19)
         }
         val imgWrap = FrameLayout(this).apply {
             roundClip(this, u(12))
             addView(img, FrameLayout.LayoutParams(MATCH, MATCH))
         }
+        // etiquetas: AO VIVO / NOVO (canto de cima) e duração (canto de baixo)
+        val pub = parsePub(v.published)
+        val isNew = pub > 0L && System.currentTimeMillis() - pub < 7L * 86_400_000L
+        val tag: TextView? = when {
+            v.status == "live" -> badge("AO VIVO", Color.rgb(220, 40, 40), Color.WHITE)
+            isNew -> badge("NOVO", yellow, Color.BLACK)
+            else -> null
+        }
+        if (tag != null) {
+            val tl = FrameLayout.LayoutParams(WRAP, WRAP, Gravity.TOP or Gravity.START)
+            tl.setMargins(u(8), u(8), 0, 0)
+            imgWrap.addView(tag, tl)
+        }
+        if (v.durationSec > 0) {
+            val dur = badge(fmtDur(v.durationSec), Color.argb(190, 0, 0, 0), Color.WHITE)
+            val dl = FrameLayout.LayoutParams(WRAP, WRAP, Gravity.BOTTOM or Gravity.END)
+            dl.setMargins(0, 0, u(8), u(10))
+            imgWrap.addView(dur, dl)
+        }
+        // barra amarela: quanto você já viu
+        if (w != null && w.dur > 0) {
+            val frac = (w.t.toFloat() / w.dur.toFloat()).coerceIn(0.03f, 1f)
+            val bar = View(this).apply { setBackgroundColor(yellow) }
+            imgWrap.addView(
+                bar,
+                FrameLayout.LayoutParams(Math.max(2, (iw * frac).toInt()), Math.max(3, u(5)), Gravity.BOTTOM or Gravity.START)
+            )
+        }
+
+        val title = TextView(this).apply {
+            text = v.title
+            setTextColor(Color.WHITE)
+            px(22)
+            minLines = 2
+            maxLines = 2
+            ellipsize = TextUtils.TruncateAt.END
+        }
+        val meta = TextView(this).apply {
+            text = metaLine(v)
+            setTextColor(muted)
+            px(19)
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+        }
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
+            this.tag = v.id
             isFocusable = true
             isClickable = true
             foreground = focusRing(u(14))
             setPadding(u(6), u(6), u(6), u(6))
-            addView(imgWrap, lp(MATCH, u(172)))
+            addView(imgWrap, lp(MATCH, ih))
             val tl = lp(MATCH, WRAP)
             tl.topMargin = u(8)
             addView(title, tl)
-            addView(date, lp(MATCH, WRAP))
+            addView(meta, lp(MATCH, WRAP))
             setOnClickListener {
-                val i = Intent(this@ProgramActivity, PlayerActivity::class.java)
-                i.putExtra(PlayerActivity.EXTRA_VIDEO_ID, v.id)
-                startActivity(i)
+                lastOpened = v.id
+                openVideo(v.id)
             }
             setOnFocusChangeListener { view, f ->
                 val sc = if (f) 1.05f else 1f
                 view.animate().scaleX(sc).scaleY(sc).setDuration(120).start()
+                if (f) heroTo(v)
             }
         }
         Thumbs.load(v.id) { bmp -> img.setImageBitmap(bmp) }
         return card
+    }
+
+    /** Abre o vídeo; os seguintes da grade (na ordem mostrada) tocam em sequência. */
+    private fun openVideo(id: String) {
+        val i = Intent(this, PlayerActivity::class.java)
+        i.putExtra(PlayerActivity.EXTRA_VIDEO_ID, id)
+        val idx = ordered.indexOfFirst { it.id == id }
+        if (idx >= 0) {
+            val sub = ordered.subList(idx, Math.min(ordered.size, idx + 100))
+            i.putExtra(PlayerActivity.EXTRA_QUEUE_IDS, sub.map { it.id }.toTypedArray())
+            i.putExtra(PlayerActivity.EXTRA_QUEUE_TITLES, sub.map { it.title }.toTypedArray())
+        }
+        startActivity(i)
+    }
+
+    // ---------- textos
+    private fun parsePub(iso: String): Long {
+        if (iso.length < 10) return 0L
+        return YouTubeFeed.parseIso(if (iso.length == 10) iso + "T00:00:00" else iso)
+    }
+
+    private fun metaLine(v: Video): String {
+        val parts = ArrayList<String>()
+        val ep = Regex("(?i)\\b(?:ep|epis[óo]dio)\\.?\\s*#?(\\d+)").find(v.title)?.groupValues?.get(1)
+        if (ep != null) parts.add("Ep. $ep")
+        val d = formatDate(v.published)
+        if (d.isNotEmpty()) parts.add(d)
+        val a = ago(parsePub(v.published))
+        if (a.isNotEmpty()) parts.add(a)
+        return parts.joinToString(" • ")
+    }
+
+    private fun ago(t: Long): String {
+        if (t <= 0L) return ""
+        val d = (System.currentTimeMillis() - t) / 86_400_000L
+        return when {
+            d < 1L -> "hoje"
+            d == 1L -> "ontem"
+            d < 30L -> "há $d dias"
+            d < 365L -> if (d / 30L == 1L) "há 1 mês" else "há ${d / 30L} meses"
+            else -> if (d / 365L == 1L) "há 1 ano" else "há ${d / 365L} anos"
+        }
+    }
+
+    private fun fmtDur(sec: Int): String {
+        val h = sec / 3600
+        val m = (sec % 3600) / 60
+        val ss = sec % 60
+        return if (h > 0) String.format("%d:%02d:%02d", h, m, ss) else String.format("%d:%02d", m, ss)
     }
 
     private fun formatDate(iso: String): String {
