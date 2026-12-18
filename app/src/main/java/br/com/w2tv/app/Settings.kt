@@ -3,12 +3,22 @@ package br.com.w2tv.app
 import android.app.Application
 import android.content.Context
 import android.content.SharedPreferences
+import android.os.Handler
+import android.os.Looper
+import android.webkit.WebView
 
 /** Inicia as configurações assim que o app abre (antes de qualquer tela ou serviço). */
 class W2App : Application() {
     override fun onCreate() {
         super.onCreate()
         Settings.init(this)
+        // Acorda o motor do WebView durante a abertura do app, para o player abrir mais rápido depois.
+        Handler(Looper.getMainLooper()).postDelayed({
+            try {
+                WebView(applicationContext).destroy()
+            } catch (e: Throwable) {
+            }
+        }, 800)
     }
 }
 

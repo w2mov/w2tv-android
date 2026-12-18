@@ -157,6 +157,9 @@ class PlayerActivity : Activity() {
 
     // interface própria
     private lateinit var splash: View
+    private lateinit var topMask: View
+    private lateinit var endCover: View
+    private var maskPaused = false
     private lateinit var controls: View
     private lateinit var titleTv: TextView
     private lateinit var subTv: TextView
@@ -194,6 +197,7 @@ class PlayerActivity : Activity() {
 
     private val hideOverlayR = Runnable { hideOverlay() }
     private val hideSeekToastR = Runnable { seekToast.visibility = View.GONE }
+    private val hideMaskR = Runnable { if (!maskPaused) topMask.visibility = View.GONE }
     private val hideSplashR = Runnable { hideSplash() }
     private val applySeekR = Runnable { applySeek() }
     private val countdownR = object : Runnable {
@@ -254,6 +258,8 @@ class PlayerActivity : Activity() {
         webView.settings.javaScriptEnabled = true
         webView.settings.domStorageEnabled = true
         webView.settings.mediaPlaybackRequiresUserGesture = false
+        webView.settings.cacheMode = android.webkit.WebSettings.LOAD_DEFAULT
+        webView.setLayerType(View.LAYER_TYPE_HARDWARE, null)
         webView.webChromeClient = WebChromeClient()
         webView.webViewClient = WebViewClient()
         webView.isFocusable = false
@@ -330,6 +336,22 @@ class PlayerActivity : Activity() {
     private fun buildUi(): View {
         val root = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }
         root.addView(webView, FrameLayout.LayoutParams(MATCH_P, MATCH_P))
+
+        // tarja preta por cima do título/botões do YouTube (aparecem nos primeiros segundos e na pausa)
+        topMask = View(this).apply {
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(Color.BLACK, Color.BLACK, Color.argb(0, 0, 0, 0))
+            )
+            visibility = View.VISIBLE
+        }
+        root.addView(topMask, FrameLayout.LayoutParams(MATCH_P, u(96), Gravity.TOP))
+        // cobre as sugestões de vídeo que o YouTube mostra quando o vídeo termina
+        endCover = View(this).apply {
+            setBackgroundColor(Color.BLACK)
+            visibility = View.GONE
+        }
+        root.addView(endCover, FrameLayout.LayoutParams(MATCH_P, MATCH_P))
 
         // ---- topo: Voltar + título | Legenda, Velocidade, Opções
         val backBtn = btn("‹ Voltar", 26) { finish() }
@@ -567,8 +589,16 @@ class PlayerActivity : Activity() {
         return root
     }
 
+    /** Mantém a tarja do topo por `ms` milissegundos (título do YouTube some sozinho depois). */
+    private fun maskTop(ms: Long) {
+        topMask.visibility = View.VISIBLE
+        handler.removeCallbacks(hideMaskR)
+        handler.postDelayed(hideMaskR, ms)
+    }
+
     private fun hideSplash() {
         if (splash.visibility != View.VISIBLE) return
+        maskTop(4500)
         splash.animate().alpha(0f).setDuration(250).withEndAction { splash.visibility = View.GONE }.start()
     }
 
@@ -658,6 +688,15 @@ class PlayerActivity : Activity() {
 
     private fun onTickUi(state: Int, t: Double, dur: Double, live: Boolean, id: String, title: String, plIdx: Int, plCount: Int) {
         if (isFinishing) return
+        if (state == 2 && !maskPaused) {
+            maskPaused = true
+            handler.removeCallbacks(hideMaskR)
+            topMask.visibility = View.VISIBLE
+        } else if (state != 2 && maskPaused) {
+            maskPaused = false
+            maskTop(2500)
+        }
+        if (state == 0) endCover.visibility = View.VISIBLE else if (state == 1) endCover.visibility = View.GONE
         curState = state
         curT = t
         curDur = dur
@@ -725,6 +764,8 @@ class PlayerActivity : Activity() {
         endedHandled = false
         val start = if (Settings.resume) Settings.getResume(id) else 0
         webView.evaluateJavascript("loadId('$id', $start)", null)
+        endCover.visibility = View.GONE
+        maskTop(5000)
         showOverlay()
     }
 
@@ -976,7 +1017,7 @@ class PlayerActivity : Activity() {
 
     private fun buildHtml(videoId: String?, playlistId: String?, origin: String): String {
         val cc = if (Settings.captions) "&cc_load_policy=1&cc_lang_pref=pt&hl=pt" else ""
-        val params = "autoplay=1&playsinline=1&rel=0&enablejsapi=1&fs=0&modestbranding=1&iv_load_policy=3&controls=0&origin=$origin$cc"
+        val params = "autoplay=1&playsinline=1&rel=0&enablejsapi=1&fs=0&modestbranding=1&iv_load_policy=3&controls=0&disablekb=1&origin=$origin$cc"
         val resume = resumeFor(videoId, playlistId)
         val src = when {
             !playlistId.isNullOrEmpty() -> "https://www.youtube.com/embed/videoseries?list=$playlistId&$params"
@@ -986,13 +1027,17 @@ class PlayerActivity : Activity() {
         return """
             <!DOCTYPE html><html><head>
             <meta name="viewport" content="width=device-width, initial-scale=1">
+            <link rel="preconnect" href="https://www.youtube.com">
+            <link rel="preconnect" href="https://i.ytimg.com">
+            <link rel="preconnect" href="https://www.google.com">
+            <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
             <style>
               html,body{margin:0;height:100%;background:#000;overflow:hidden}
               iframe{position:absolute;top:0;left:0;width:100%;height:100%;border:0}
             </style></head><body>
             <iframe id="yt" src="$src" referrerpolicy="strict-origin"
               allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>
-            <script src="https://www.youtube.com/iframe_api"></script>
+            <script async src="https://www.youtube.com/iframe_api"></script>
             <script>
               var player;
               var curRate = 1;
