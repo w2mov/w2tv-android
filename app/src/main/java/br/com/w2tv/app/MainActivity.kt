@@ -67,6 +67,7 @@ class MainActivity : Activity() {
     private lateinit var topRow: LinearLayout
     private var topLoaded = false
     private var topAll: List<Video> = emptyList()
+    private var topMoreCard: View? = null
     private var loadingTop = false
 
     private var autoOpened = false
@@ -205,7 +206,7 @@ class MainActivity : Activity() {
         content.addView(topWrap, lp(MATCH, WRAP))
 
         // Minha Lista: só aparece depois que o primeiro programa é salvo (botão + na tela do programa)
-        val (listWrap, listCards) = makeRow(R.drawable.ic_play, "Minha Lista", "Os programas que você salvou")
+        val (listWrap, listCards) = makeRow(R.drawable.ic_play, "Minha Lista", "Os vídeos que você salvou")
         myListWrap = listWrap
         myListRow = listCards
         listWrap.visibility = View.GONE
@@ -819,7 +820,28 @@ class MainActivity : Activity() {
     private fun renderTop(list: List<Video>) {
         topAll = list.take(10)
         topRow.removeAllViews()
-        for ((i, v) in list.take(10).withIndex()) topRow.addView(buildTopCard(v, i + 1), cardLp(u(291), u(140)))
+        topMoreCard = null
+        // mostra do #1 ao #9 e um botão "Ver mais" no lugar do #10
+        val visible = if (topAll.size > 9) 9 else topAll.size
+        for (i in 0 until visible) topRow.addView(buildTopCard(topAll[i], i + 1), cardLp(u(291), u(140)))
+        if (topAll.size > visible) {
+            val more = buildMoreCard { revealTopRest() }
+            topMoreCard = more
+            topRow.addView(more, cardLp(u(150), u(140)))
+        }
+    }
+
+    private fun revealTopRest() {
+        val more = topMoreCard ?: return
+        topRow.removeView(more)
+        topMoreCard = null
+        var first: View? = null
+        for (i in 9 until topAll.size) {
+            val c = buildTopCard(topAll[i], i + 1)
+            topRow.addView(c, cardLp(u(291), u(140)))
+            if (first == null) first = c
+        }
+        first?.requestFocus()
     }
 
     private fun loadTop() {
@@ -926,15 +948,25 @@ class MainActivity : Activity() {
     }
 
     private fun refreshMyList() {
-        val saved = MyList.list().filter { item -> Config.PLAYLISTS.any { it.second == item.id } }
+        val saved = MyList.list().take(30)
         myListRow.removeAllViews()
         if (saved.isEmpty()) {
             myListWrap.visibility = View.GONE
             return
         }
         myListWrap.visibility = View.VISIBLE
-        for (item in saved) {
-            myListRow.addView(buildProgramCard(item.name, item.id), cardLp(u(288), u(118)))
+        val vids = saved.map { Video(it.id, it.title, "") }
+        for (v in vids) {
+            val card = buildVideoCard(v, vids)
+            // segurar o OK tira o vídeo da lista
+            card.setOnLongClickListener {
+                MyList.toggle(v.id, v.title)
+                Toast.makeText(this, "Removido da Minha Lista", Toast.LENGTH_SHORT).show()
+                refreshMyList()
+                myListRow.getChildAt(0)?.requestFocus()
+                true
+            }
+            myListRow.addView(card, cardLp(u(291), u(140)))
         }
     }
 
@@ -995,14 +1027,14 @@ class MainActivity : Activity() {
         }
         recentShown = to
         if (recentShown < recentAll.size) {
-            val more = buildMoreCard()
+            val more = buildMoreCard { appendRecent(true) }
             recentMoreCard = more
             videosRow.addView(more, cardLp(u(150), u(140)))
         }
         if (focusNew) first?.requestFocus()
     }
 
-    private fun buildMoreCard(): View {
+    private fun buildMoreCard(onMore: () -> Unit): View {
         val arrow = TextView(this).apply {
             text = "›"
             setTextColor(yellow)
@@ -1023,7 +1055,7 @@ class MainActivity : Activity() {
             addView(arrow, lp(WRAP, WRAP))
             addView(label, lp(WRAP, WRAP))
         }
-        val card = makeCard(u(12), { appendRecent(true) })
+        val card = makeCard(u(12), { onMore() })
         card.setBackgroundColor(Color.rgb(20, 26, 38))
         card.addView(box, FrameLayout.LayoutParams(MATCH, MATCH))
         return card

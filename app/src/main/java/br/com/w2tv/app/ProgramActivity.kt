@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.Outline
+import android.graphics.Rect
 import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
@@ -27,39 +28,6 @@ import android.widget.TextView
 private const val MATCH = ViewGroup.LayoutParams.MATCH_PARENT
 private const val WRAP = ViewGroup.LayoutParams.WRAP_CONTENT
 
-/** Ícone do botão da Minha Lista: "+" (adicionar) ou "✓" (já está na lista). */
-private class ListIconView(ctx: android.content.Context) : View(ctx) {
-    var checked: Boolean = false
-        set(v) {
-            field = v
-            invalidate()
-        }
-    var color: Int = Color.WHITE
-        set(v) {
-            field = v
-            invalidate()
-        }
-    private val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-        style = android.graphics.Paint.Style.STROKE
-        strokeCap = android.graphics.Paint.Cap.ROUND
-        strokeJoin = android.graphics.Paint.Join.ROUND
-    }
-
-    override fun onDraw(c: android.graphics.Canvas) {
-        val w = width.toFloat()
-        val h = height.toFloat()
-        p.color = color
-        p.strokeWidth = Math.max(3f, w * 0.09f)
-        if (checked) {
-            c.drawLine(w * 0.12f, h * 0.55f, w * 0.40f, h * 0.82f, p)
-            c.drawLine(w * 0.40f, h * 0.82f, w * 0.90f, h * 0.22f, p)
-        } else {
-            c.drawLine(w * 0.12f, h * 0.5f, w * 0.88f, h * 0.5f, p)
-            c.drawLine(w * 0.5f, h * 0.12f, w * 0.5f, h * 0.88f, p)
-        }
-    }
-}
-
 /**
  * Tela de um programa (aberta ao clicar no banner em "Programas"): capa com título, informações e
  * botões; abaixo, a grade de vídeos. Ao passar o seletor por um vídeo, a capa mostra aquele vídeo.
@@ -70,6 +38,8 @@ class ProgramActivity : Activity() {
         const val EXTRA_PLAYLIST_ID = "playlist_id"
         private const val COLS = 4
         private const val PAGE = 12
+        private const val HERO_H = 360
+        private const val HERO_IMG_W = 640 // 16:9 na altura do topo
         private val apiCache = java.util.concurrent.ConcurrentHashMap<String, List<Video>>()
     }
 
@@ -82,14 +52,13 @@ class ProgramActivity : Activity() {
     private lateinit var playlistId: String
 
     private lateinit var cover: ImageView
+    private lateinit var scroll: ScrollView
     private lateinit var descTv: TextView
     private lateinit var chips: LinearLayout
     private lateinit var cards: LinearLayout
     private lateinit var watchButton: View
     private lateinit var watchLabel: TextView
     private lateinit var sortButton: TextView
-    private lateinit var listIcon: ListIconView
-    private lateinit var listCircle: FrameLayout
 
     private val handler = Handler(Looper.getMainLooper())
     private var all: List<Video> = emptyList() // mais recente primeiro
@@ -147,21 +116,37 @@ class ProgramActivity : Activity() {
 
     // ---------- layout
     private fun buildUi(): View {
-        val content = LinearLayout(this).apply {
+        val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(bg)
-            setPadding(0, 0, 0, u(30))
         }
-        content.addView(buildHero(), lp(MATCH, u(440)))
-        content.addView(buildTabHeader(), lp(MATCH, WRAP))
-        content.addView(buildCardsRow(), lp(MATCH, WRAP))
-
-        return ScrollView(this).apply {
+        // topo FIXO (capa, título, botões) e só a grade de vídeos rola embaixo
+        root.addView(buildHero(), lp(MATCH, u(HERO_H)))
+        root.addView(buildTabHeader(), lp(MATCH, WRAP))
+        scroll = object : ScrollView(this) {
+            // quem rola a tela é a gente (scrollToRow): a linha focada sobe até o topo da grade
+            override fun computeScrollDeltaToGetChildRectOnScreen(rect: Rect): Int = 0
+        }.apply {
             setBackgroundColor(bg)
             isVerticalScrollBarEnabled = false
             overScrollMode = View.OVER_SCROLL_NEVER
-            isFillViewport = true
-            addView(content)
+            clipToPadding = false
+            clipChildren = false
+            addView(buildCardsRow())
+        }
+        root.addView(scroll, LinearLayout.LayoutParams(MATCH, 0, 1f))
+        return root
+    }
+
+    /** Rola suavemente para a linha do card focado ficar logo abaixo do topo fixo. */
+    private fun scrollToRow(card: View) {
+        val row = card.parent as? View ?: return
+        if (row.isLaidOut && row.height > 0) {
+            scroll.smoothScrollTo(0, Math.max(0, row.top - u(18)))
+        } else {
+            handler.postDelayed({
+                if (row.isLaidOut) scroll.smoothScrollTo(0, Math.max(0, row.top - u(18)))
+            }, 120L)
         }
     }
 
@@ -175,7 +160,7 @@ class ProgramActivity : Activity() {
         val sideFade = View(this).apply {
             background = GradientDrawable(
                 GradientDrawable.Orientation.LEFT_RIGHT,
-                intArrayOf(bg, bg, Color.argb(190, 8, 11, 18), Color.argb(0, 8, 11, 18))
+                intArrayOf(bg, Color.argb(200, 8, 11, 18), Color.argb(0, 8, 11, 18))
             )
         }
         val bottomFade = View(this).apply {
@@ -206,8 +191,8 @@ class ProgramActivity : Activity() {
             text = name
             setTextColor(Color.WHITE)
             typeface = Typeface.DEFAULT_BOLD
-            px(56)
-            maxLines = 2
+            px(52)
+            maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
             setShadowLayer(10f, 0f, 2f, Color.BLACK)
         }
@@ -220,7 +205,7 @@ class ProgramActivity : Activity() {
             text = defaultDesc()
             setTextColor(Color.WHITE)
             px(24)
-            maxLines = 2
+            maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
             setLineSpacing(0f, 1.1f)
             setShadowLayer(8f, 0f, 2f, Color.BLACK)
@@ -290,59 +275,14 @@ class ProgramActivity : Activity() {
             }
         }
 
-        // botão redondo "+" (Minha Lista), com o nome embaixo
-        listIcon = ListIconView(this)
-        listCircle = FrameLayout(this).apply {
-            isFocusable = true
-            isClickable = true
-            background = circleBg()
-            addView(listIcon, FrameLayout.LayoutParams(u(34), u(34), Gravity.CENTER))
-            setOnClickListener {
-                val added = MyList.toggle(playlistId, name)
-                listIcon.checked = added
-                android.widget.Toast.makeText(
-                    this@ProgramActivity,
-                    if (added) "Adicionado à Minha Lista" else "Removido da Minha Lista",
-                    android.widget.Toast.LENGTH_SHORT
-                ).show()
-            }
-            setOnFocusChangeListener { v, f ->
-                listIcon.color = if (f) Color.BLACK else Color.WHITE
-                val sc = if (f) 1.08f else 1f
-                v.animate().scaleX(sc).scaleY(sc).setDuration(120).start()
-                if (f) heroTo(null)
-            }
-        }
-        listIcon.checked = MyList.has(playlistId)
-        val listLabel = TextView(this).apply {
-            text = "Minha Lista"
-            setTextColor(Color.WHITE)
-            typeface = Typeface.DEFAULT_BOLD
-            px(20)
-            gravity = Gravity.CENTER
-            setShadowLayer(8f, 0f, 2f, Color.BLACK)
-        }
-        val listBox = LinearLayout(this).apply {
-            clipChildren = false
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_HORIZONTAL
-            addView(listCircle, lp(u(66), u(66)))
-            val ll = lp(WRAP, WRAP)
-            ll.topMargin = u(8)
-            addView(listLabel, ll)
-        }
-
         val buttons = LinearLayout(this).apply {
             clipChildren = false
             orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.TOP
+            gravity = Gravity.CENTER_VERTICAL
             addView(watchButton, lp(u(430), u(66)))
             val sl = lp(WRAP, u(66))
             sl.leftMargin = u(18)
             addView(sortButton, sl)
-            val bl = lp(WRAP, WRAP)
-            bl.leftMargin = u(24)
-            addView(listBox, bl)
         }
 
         val texts = LinearLayout(this).apply {
@@ -350,28 +290,28 @@ class ProgramActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             addView(title, lp(MATCH, WRAP))
             val cl = lp(WRAP, WRAP)
-            cl.topMargin = u(14)
+            cl.topMargin = u(8)
             addView(chips, cl)
             val dl = lp(MATCH, WRAP)
-            dl.topMargin = u(16)
+            dl.topMargin = u(10)
             addView(descTv, dl)
             val bl = lp(WRAP, WRAP)
-            bl.topMargin = u(22)
+            bl.topMargin = u(14)
             addView(buttons, bl)
         }
 
         return FrameLayout(this).apply {
             clipChildren = false
-            addView(cover, FrameLayout.LayoutParams(u(1250), MATCH, Gravity.END))
-            addView(sideFade, FrameLayout.LayoutParams(MATCH, MATCH))
-            addView(bottomFade, FrameLayout.LayoutParams(MATCH, u(110), Gravity.BOTTOM))
+            addView(cover, FrameLayout.LayoutParams(u(HERO_IMG_W), MATCH, Gravity.END)) // 16:9 inteiro, sem cortar
+            addView(sideFade, FrameLayout.LayoutParams(u(280), MATCH, Gravity.END).also { it.rightMargin = u(HERO_IMG_W) - u(280) })
+            addView(bottomFade, FrameLayout.LayoutParams(MATCH, u(40), Gravity.BOTTOM))
             val bp = FrameLayout.LayoutParams(u(64), u(64), Gravity.TOP or Gravity.START)
             bp.leftMargin = u(34)
-            bp.topMargin = u(30)
+            bp.topMargin = u(22)
             addView(backIcon, bp)
             val tp = FrameLayout.LayoutParams(u(960), WRAP, Gravity.BOTTOM or Gravity.START)
             tp.leftMargin = u(48)
-            tp.bottomMargin = u(34)
+            tp.bottomMargin = u(24)
             addView(texts, tp)
         }
     }
@@ -416,7 +356,7 @@ class ProgramActivity : Activity() {
     private fun buildCardsRow(): View {
         cards = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(u(52), u(14), u(52), u(30))
+            setPadding(u(52), u(18), u(52), u(40))
             clipChildren = false
             clipToPadding = false
         }
@@ -449,18 +389,6 @@ class ProgramActivity : Activity() {
                 ringBg(Color.WHITE, yellow, u(14), Math.max(3, u(4)), Math.max(2, u(3)))
             )
             addState(intArrayOf(), box(0, 0))
-        }
-    }
-
-    private fun circleBg(): StateListDrawable {
-        fun oval(fill: Int, stroke: Int, w: Int): GradientDrawable = GradientDrawable().apply {
-            shape = GradientDrawable.OVAL
-            setColor(fill)
-            if (w > 0) setStroke(w, stroke)
-        }
-        return StateListDrawable().apply {
-            addState(intArrayOf(android.R.attr.state_focused), oval(yellow, yellow, 0))
-            addState(intArrayOf(), oval(Color.argb(200, 14, 18, 30), Color.argb(150, 255, 255, 255), Math.max(2, u(2))))
         }
     }
 
@@ -525,6 +453,7 @@ class ProgramActivity : Activity() {
 
     // ---------- capa que acompanha o seletor
     private fun heroTo(v: Video?) {
+        if (v == null && ::scroll.isInitialized) scroll.smoothScrollTo(0, 0)
         heroVideo = v
         handler.removeCallbacks(heroR)
         handler.postDelayed(heroR, 160L)
@@ -644,18 +573,21 @@ class ProgramActivity : Activity() {
         return null
     }
 
-    /** Monta a grade (4 colunas, 24 por vez). `focusId` é o vídeo que deve ficar com o seletor. */
+    /** Monta a grade (4 colunas, 12 por vez). `focusId` é o vídeo que deve ficar com o seletor. */
     private fun rebuildGrid(focusId: String?) {
         cards.removeAllViews()
         ordered = if (sortDesc) all else all.reversed()
         val watched = HashMap<String, Settings.Watch>()
         if (Settings.resume) for (w in Settings.watchList(100)) watched[w.id] = w
         val total = ordered.size
-        val count = Math.min(shown, total)
+        val hasMore = total > shown
+        // com mais vídeos pela frente, o último espaço da grade vira o card "Ver mais"
+        val count = if (hasMore) shown - 1 else total
+        val slots = if (hasMore) shown else total
         val gap = u(18)
         val cw = (resources.displayMetrics.widthPixels - 2 * u(52) - (COLS - 1) * gap) / COLS
         var row: LinearLayout? = null
-        for (i in 0 until count) {
+        for (i in 0 until slots) {
             if (i % COLS == 0) {
                 val r = LinearLayout(this).apply {
                     orientation = LinearLayout.HORIZONTAL
@@ -668,35 +600,62 @@ class ProgramActivity : Activity() {
             }
             val l = lp(cw, WRAP)
             if (i % COLS != COLS - 1) l.rightMargin = gap
-            row?.addView(buildCard(ordered[i], cw, watched[ordered[i].id]), l)
-        }
-        if (count < total) {
-            val more = TextView(this).apply {
-                text = "Mostrar mais vídeos (" + (total - count) + " restantes)"
-                setTextColor(Color.WHITE)
-                typeface = Typeface.DEFAULT_BOLD
-                px(24)
-                gravity = Gravity.CENTER
-                setPadding(u(30), 0, u(30), 0)
-                isFocusable = true
-                isClickable = true
-                background = darkBtnBg()
-                setOnClickListener {
-                    val firstNew = ordered.getOrNull(shown)?.id
+            if (i < count) {
+                row?.addView(buildCard(ordered[i], cw, watched[ordered[i].id]), l)
+            } else {
+                row?.addView(buildMoreTile(cw) {
+                    val firstNew = ordered.getOrNull(count)?.id
                     shown += PAGE
                     rebuildGrid(firstNew)
-                }
-                setOnFocusChangeListener { v, f ->
-                    (v as TextView).setTextColor(if (f) Color.BLACK else Color.WHITE)
-                    val sc = if (f) 1.04f else 1f
-                    v.animate().scaleX(sc).scaleY(sc).setDuration(120).start()
-                }
+                }, l)
             }
-            val ml = lp(WRAP, u(66))
-            ml.topMargin = u(6)
-            cards.addView(more, ml)
         }
         if (focusId != null) findCard(focusId)?.requestFocus()
+    }
+
+    /** Card "Ver mais": mesmo tamanho da miniatura, fundo escuro, seta amarela. */
+    private fun buildMoreTile(cw: Int, onMore: () -> Unit): View {
+        val iw = cw - u(12)
+        val ih = iw * 9 / 16
+        val arrow = TextView(this).apply {
+            text = "›"
+            setTextColor(yellow)
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            px(78)
+            includeFontPadding = false
+        }
+        val label = TextView(this).apply {
+            text = "Ver mais"
+            setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER
+            px(20)
+        }
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            addView(arrow, lp(WRAP, WRAP))
+            addView(label, lp(WRAP, WRAP))
+        }
+        val inner = FrameLayout(this).apply {
+            roundClip(this, u(12))
+            setBackgroundColor(Color.rgb(20, 26, 38))
+            addView(box, FrameLayout.LayoutParams(MATCH, MATCH))
+        }
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            isFocusable = true
+            isClickable = true
+            foreground = focusRing(u(14))
+            setPadding(u(6), u(6), u(6), u(6))
+            addView(inner, lp(MATCH, ih))
+            setOnClickListener { onMore() }
+            setOnFocusChangeListener { view, f ->
+                val sc = if (f) 1.05f else 1f
+                view.animate().scaleX(sc).scaleY(sc).setDuration(120).start()
+                if (f) scrollToRow(view)
+            }
+        }
     }
 
     private fun badge(text: String, fill: Int, textColor: Int): TextView = TextView(this).apply {
@@ -785,7 +744,10 @@ class ProgramActivity : Activity() {
             setOnFocusChangeListener { view, f ->
                 val sc = if (f) 1.05f else 1f
                 view.animate().scaleX(sc).scaleY(sc).setDuration(120).start()
-                if (f) heroTo(v)
+                if (f) {
+                    heroTo(v)
+                    scrollToRow(view)
+                }
             }
         }
         Thumbs.load(v.id) { bmp -> img.setImageBitmap(bmp) }

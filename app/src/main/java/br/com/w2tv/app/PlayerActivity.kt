@@ -244,6 +244,21 @@ private class LoadingRingView(ctx: Context) : FrameLayout(ctx) {
     }
 }
 
+/** Fundo oval do botão redondo: escuro com contorno; amarelo quando selecionado. */
+private object GradientStates {
+    fun oval(yellow: Int, strokeW: Int): StateListDrawable {
+        fun o(fill: Int, stroke: Int, w: Int): GradientDrawable = GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setColor(fill)
+            if (w > 0) setStroke(w, stroke)
+        }
+        return StateListDrawable().apply {
+            addState(intArrayOf(android.R.attr.state_focused), o(yellow, yellow, 0))
+            addState(intArrayOf(), o(Color.argb(200, 14, 18, 30), Color.argb(150, 255, 255, 255), Math.max(2, strokeW)))
+        }
+    }
+}
+
 /** Ícone do botão central: triângulo (dar play) ou duas barras (pausar). */
 private class StateIconView(ctx: Context) : View(ctx) {
     var showPlay: Boolean = false
@@ -332,6 +347,8 @@ class PlayerActivity : Activity() {
     private lateinit var legBtn: TextView
     private lateinit var velBtn: TextView
     private lateinit var optBtn: TextView
+    private lateinit var listIcon: ListIconView
+    private lateinit var listBox: View
     private lateinit var prevBtn: TextView
     private lateinit var nextBtn: TextView
     private lateinit var backSeekBtn: TextView
@@ -542,6 +559,46 @@ class PlayerActivity : Activity() {
         legBtn = btn("", 24) { setCaptions(!ccOn) }
         velBtn = btn("", 24) { cycleRate() }
         optBtn = btn("Opções", 24) { openMenu() }
+
+        // botão redondo "+" (Minha Lista), com o nome embaixo
+        listIcon = ListIconView(this)
+        val listCircle = FrameLayout(this).apply {
+            isFocusable = true
+            isClickable = true
+            background = GradientStates.oval(yellow, u(2))
+            addView(listIcon, FrameLayout.LayoutParams(u(30), u(30), Gravity.CENTER))
+            setOnClickListener {
+                if (curId.isEmpty()) {
+                    Toast.makeText(this@PlayerActivity, "Aguarde o vídeo carregar", Toast.LENGTH_SHORT).show()
+                } else {
+                    val added = MyList.toggle(curId, if (curTitle.isNotEmpty()) curTitle else "Vídeo")
+                    listIcon.checked = added
+                    Toast.makeText(
+                        this@PlayerActivity,
+                        if (added) "Adicionado à Minha Lista" else "Removido da Minha Lista",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+                scheduleHide()
+            }
+            setOnFocusChangeListener { _, f -> listIcon.color = if (f) Color.BLACK else Color.WHITE }
+        }
+        val listLabel = TextView(this).apply {
+            text = "Minha Lista"
+            setTextColor(Color.WHITE)
+            typeface = Typeface.DEFAULT_BOLD
+            px(18)
+            gravity = Gravity.CENTER
+            setShadowLayer(8f, 0f, 2f, Color.BLACK)
+        }
+        listBox = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            addView(listCircle, LinearLayout.LayoutParams(u(56), u(56)))
+            val ll = LinearLayout.LayoutParams(WRAP_P, WRAP_P)
+            ll.topMargin = u(6)
+            addView(listLabel, ll)
+        }
         val topBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -555,7 +612,10 @@ class PlayerActivity : Activity() {
             tl.leftMargin = u(24)
             tl.rightMargin = u(24)
             addView(titleBlock, tl)
-            addView(legBtn, LinearLayout.LayoutParams(WRAP_P, WRAP_P))
+            addView(listBox, LinearLayout.LayoutParams(WRAP_P, WRAP_P))
+            val gl = LinearLayout.LayoutParams(WRAP_P, WRAP_P)
+            gl.leftMargin = u(22)
+            addView(legBtn, gl)
             val vl = LinearLayout.LayoutParams(WRAP_P, WRAP_P)
             vl.leftMargin = u(12)
             addView(velBtn, vl)
@@ -818,6 +878,7 @@ class PlayerActivity : Activity() {
             curLive -> "Ao vivo"
             else -> "W2TV"
         }
+        listIcon.checked = curId.isNotEmpty() && MyList.has(curId)
         legBtn.text = "CC  Legenda: " + (if (ccOn) "ligada" else "desligada")
         velBtn.text = "Velocidade: " + rateLabel()
         backSeekBtn.text = "-" + Settings.seekStep + " s"

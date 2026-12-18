@@ -3,26 +3,26 @@ package br.com.w2tv.app
 import android.content.Context
 import android.content.SharedPreferences
 
-/** "Minha Lista": programas que o usuário salvou pelo botão + na tela do programa. */
+/** "Minha Lista": vídeos que o usuário salvou pelo botão + do player. */
 object MyList {
     private var sp: SharedPreferences? = null
 
-    class Item(val id: String, val name: String, val ts: Long)
+    class Item(val id: String, val title: String, val ts: Long)
 
     fun init(c: Context) {
-        sp = c.applicationContext.getSharedPreferences("w2tv_mylist", Context.MODE_PRIVATE)
+        sp = c.applicationContext.getSharedPreferences("w2tv_videolist", Context.MODE_PRIVATE)
     }
 
     fun has(id: String): Boolean = sp?.contains(id) ?: false
 
     /** Salva ou tira da lista. Devolve true se agora está salvo. */
-    fun toggle(id: String, name: String): Boolean {
+    fun toggle(id: String, title: String): Boolean {
         val s = sp ?: return false
         return if (s.contains(id)) {
             s.edit().remove(id).apply()
             false
         } else {
-            s.edit().putString(id, System.currentTimeMillis().toString() + "|" + name).apply()
+            s.edit().putString(id, System.currentTimeMillis().toString() + "|" + title).apply()
             true
         }
     }
