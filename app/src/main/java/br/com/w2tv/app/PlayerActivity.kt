@@ -1,7 +1,6 @@
 package br.com.w2tv.app
 
 import android.annotation.SuppressLint
-import android.animation.ValueAnimator
 import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Context
@@ -82,120 +81,166 @@ private class SeekBarView(ctx: Context, private val yellow: Int) : View(ctx) {
 }
 
 /**
- * Animação de carregamento: um ponto brilhante vira um arco que gira e some; depois surge um anel
- * cheio que brilha e apaga. Ciclo de ~3,2 s, desenhada em código (nítida em qualquer TV).
+ * Animação de carregamento: um ponto brilhante cresce até virar um arco que gira e encolhe de volta;
+ * depois surge um anel cheio que brilha e apaga. Ciclo de 3,2 s.
+ *
+ * Fluidez: cada camada é desenhada uma vez só e o movimento (girar, crescer, acender) é feito por
+ * ViewPropertyAnimator, que o Android roda em outra thread (RenderThread). Assim a animação não
+ * trava quando o player está carregando e ocupando a thread principal.
  */
-private class LoadingRingView(ctx: Context) : View(ctx) {
-    private val glowColor = Color.rgb(255, 201, 40)
-    private val coreColor = Color.rgb(255, 240, 170)
-    private val sparkColor = Color.rgb(255, 255, 235)
-    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE
-        strokeCap = Paint.Cap.ROUND
-    }
-    private val rect = RectF()
-    private var t = 0f
-    private var anim: ValueAnimator? = null
+private class LoadingRingView(ctx: Context) : FrameLayout(ctx) {
+    /** Camada desenhada uma vez: arco em "C", anel cheio ou faísca. */
+    private class Layer(ctx: Context, private val kind: Int) : View(ctx) {
+        private val glowColor = Color.rgb(255, 201, 40)
+        private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeCap = Paint.Cap.ROUND
+        }
+        private val rect = RectF()
 
-    private fun startAnim() {
-        if (anim != null) return
-        anim = ValueAnimator.ofFloat(0f, PERIOD).apply {
-            duration = (PERIOD * 1000).toLong()
-            repeatCount = ValueAnimator.INFINITE
-            interpolator = LinearInterpolator()
-            addUpdateListener {
-                t = it.animatedValue as Float
-                invalidate()
+        override fun onDraw(c: Canvas) {
+            val size = Math.min(width, height).toFloat()
+            val cx = width / 2f
+            val cy = height / 2f
+            val r = size * 0.30f
+            val base = size * 0.09f
+            rect.set(cx - r, cy - r, cx + r, cy + r)
+            val start: Float
+            val sweep: Float
+            val sw: Float
+            val core: Int
+            when (kind) {
+                0 -> { // arco em "C"
+                    start = -60f
+                    sweep = 290f
+                    sw = base * 0.95f
+                    core = Color.rgb(255, 240, 170)
+                }
+                1 -> { // anel cheio
+                    start = 0f
+                    sweep = 359.5f
+                    sw = base * 1.15f
+                    core = Color.rgb(255, 236, 150)
+                }
+                else -> { // faísca clara
+                    start = 0f
+                    sweep = 55f
+                    sw = base * 1.15f
+                    core = Color.rgb(255, 255, 236)
+                }
             }
-            start()
+            if (kind != 2) {
+                for (i in 3 downTo 1) {
+                    paint.color = glowColor
+                    paint.alpha = 34 / i
+                    paint.strokeWidth = sw + base * 0.9f * i
+                    c.drawArc(rect, start, sweep, false, paint)
+                }
+            }
+            paint.color = core
+            paint.alpha = 255
+            paint.strokeWidth = sw
+            c.drawArc(rect, start, sweep, false, paint)
         }
     }
 
-    private fun stopAnim() {
-        anim?.cancel()
-        anim = null
+    /** Curva de um ciclo (3,2 s) repetida; o ViewPropertyAnimator amostra isso quadro a quadro. */
+    private class Shape(private val kind: Int) : android.animation.TimeInterpolator {
+        private fun smooth(u: Float): Float {
+            val x = u.coerceIn(0f, 1f)
+            return x * x * (3f - 2f * x)
+        }
+
+        override fun getInterpolation(input: Float): Float {
+            val v = input * CYCLES
+            val ph = v - Math.floor(v.toDouble()).toFloat()
+            val t = ph * PERIOD
+            if (kind == 0) {
+                // arco: ponto (0,12) -> cresce até 1 -> segura -> encolhe até sumir
+                return when {
+                    t < 0.2f -> 0.12f * smooth(t / 0.2f)
+                    t < 0.9f -> {
+                        val u = (t - 0.2f) / 0.7f
+                        0.12f + 0.88f * (1f - (1f - u) * (1f - u) * (1f - u))
+                    }
+                    t < 1.0f -> 1f
+                    t < 1.45f -> 1f - smooth((t - 1.0f) / 0.45f)
+                    else -> 0f
+                }
+            }
+            // anel: some -> aparece fino -> estoura -> segura -> apaga
+            return when {
+                t < 1.75f -> 0f
+                t < 1.85f -> 0.35f * smooth((t - 1.75f) / 0.1f)
+                t < 1.97f -> 0.35f + 0.65f * smooth((t - 1.85f) / 0.12f)
+                t < 2.45f -> 1f
+                t < 2.8f -> 1f - smooth((t - 2.45f) / 0.35f)
+                else -> 0f
+            }
+        }
+    }
+
+    private val spinner = FrameLayout(ctx)
+    private val arc = Layer(ctx, 0)
+    private val sparkSpinner = FrameLayout(ctx)
+    private val spark = Layer(ctx, 2)
+    private val ring = Layer(ctx, 1)
+
+    init {
+        spinner.addView(arc, FrameLayout.LayoutParams(MATCH_P, MATCH_P))
+        sparkSpinner.addView(spark, FrameLayout.LayoutParams(MATCH_P, MATCH_P))
+        addView(ring, FrameLayout.LayoutParams(MATCH_P, MATCH_P))
+        addView(sparkSpinner, FrameLayout.LayoutParams(MATCH_P, MATCH_P))
+        addView(spinner, FrameLayout.LayoutParams(MATCH_P, MATCH_P))
+        resetState()
+    }
+
+    private fun resetState() {
+        arc.scaleX = 0f
+        arc.scaleY = 0f
+        spinner.rotation = 0f
+        ring.alpha = 0f
+        ring.scaleX = 0.9f
+        ring.scaleY = 0.9f
+        spark.alpha = 0f
+        sparkSpinner.rotation = 0f
+    }
+
+    private fun begin() {
+        cancelAll()
+        resetState()
+        val total = (PERIOD * 1000f * CYCLES).toLong()
+        val lin = LinearInterpolator()
+        val s0 = Shape(0)
+        val s1 = Shape(1)
+        spinner.animate().rotation(360f * 1.4f * CYCLES).setDuration(total).setInterpolator(lin).start()
+        arc.animate().scaleX(1f).scaleY(1f).setDuration(total).setInterpolator(s0).start()
+        sparkSpinner.animate().rotation(360f * (PERIOD * CYCLES / 1.2f)).setDuration(total).setInterpolator(lin).start()
+        spark.animate().alpha(1f).setDuration(total).setInterpolator(s1).start()
+        ring.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(total).setInterpolator(s1).start()
+    }
+
+    private fun cancelAll() {
+        spinner.animate().cancel()
+        arc.animate().cancel()
+        sparkSpinner.animate().cancel()
+        spark.animate().cancel()
+        ring.animate().cancel()
     }
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
-        if (visibility == View.VISIBLE) startAnim()
+        begin()
     }
 
     override fun onDetachedFromWindow() {
-        stopAnim()
+        cancelAll()
         super.onDetachedFromWindow()
-    }
-
-    override fun onVisibilityChanged(changedView: View, visibility: Int) {
-        super.onVisibilityChanged(changedView, visibility)
-        if (visibility == View.VISIBLE && isAttachedToWindow) startAnim() else stopAnim()
-    }
-
-    /** Traço com brilho: camadas largas e fracas por baixo, traço nítido por cima. */
-    private fun stroke(c: Canvas, start: Float, sweep: Float, sw: Float, a: Float, core: Int, base: Float) {
-        if (a <= 0f) return
-        val sw2 = Math.max(1f, sw)
-        val sweepSafe = Math.max(0.5f, sweep)
-        for (i in 3 downTo 1) {
-            paint.color = glowColor
-            paint.alpha = (a * (34 / i)).toInt().coerceIn(0, 255)
-            paint.strokeWidth = sw2 + base * 0.9f * i
-            c.drawArc(rect, start, sweepSafe, false, paint)
-        }
-        paint.color = core
-        paint.alpha = (a * 255).toInt().coerceIn(0, 255)
-        paint.strokeWidth = sw2
-        c.drawArc(rect, start, sweepSafe, false, paint)
-    }
-
-    override fun onDraw(c: Canvas) {
-        val w = width.toFloat()
-        val h = height.toFloat()
-        val size = Math.min(w, h)
-        val cx = w / 2f
-        val cy = h / 2f
-        val r = size * 0.30f
-        val base = size * 0.09f
-        rect.set(cx - r, cy - r, cx + r, cy + r)
-
-        if (t < 1.5f) {
-            // ponto -> arco que gira -> ponto
-            val p = ((t - 0.15f) / 1.35f).coerceIn(0f, 1f)
-            val bump = Math.sin(Math.PI * p).toFloat()
-            val sweep = 300f * Math.pow(bump.toDouble(), 0.7).toFloat()
-            val sw = base * (0.55f + 0.45f * Math.sqrt(bump.toDouble()).toFloat())
-            val rot = -90f + 400f * p
-            val a = when {
-                t < 0.15f -> t / 0.15f
-                t > 1.4f -> (1.5f - t) / 0.1f
-                else -> 1f
-            }.coerceIn(0f, 1f)
-            stroke(c, rot - sweep / 2f, sweep, sw, a, coreColor, base)
-        } else if (t >= 1.75f && t < 2.8f) {
-            // anel cheio: surge fino, estoura brilhante, segura e apaga
-            val a: Float
-            val sw: Float
-            if (t < 1.85f) {
-                a = 0.5f * (t - 1.75f) / 0.1f
-                sw = base * 0.25f
-            } else {
-                val k = ((t - 1.85f) / 0.12f).coerceIn(0f, 1f)
-                sw = base * (0.5f + 0.65f * k)
-                a = if (t > 2.45f) ((2.8f - t) / 0.35f).coerceIn(0f, 1f) else 1f
-            }
-            stroke(c, 0f, 359.5f, sw, a, coreColor, base)
-            if (t >= 1.85f) {
-                // faísca clara que passeia pelo anel
-                paint.color = sparkColor
-                paint.alpha = (a * 255).toInt().coerceIn(0, 255)
-                paint.strokeWidth = Math.max(1f, sw)
-                c.drawArc(rect, (t - 1.85f) * 300f - 90f, 60f, false, paint)
-            }
-        }
     }
 
     companion object {
         private const val PERIOD = 3.2f
+        private const val CYCLES = 8f
     }
 }
 
@@ -685,19 +730,12 @@ class PlayerActivity : Activity() {
         root.addView(nextBox, nbp)
 
         // ---- tela de carregamento da marca (some quando o vídeo começa)
-        val logo = ImageView(this).apply {
-            setImageResource(R.drawable.w2tv_logo)
-            scaleType = ImageView.ScaleType.FIT_CENTER
-        }
         val loading = LoadingRingView(this)
         val sp = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
             setBackgroundColor(Color.BLACK)
-            addView(logo, LinearLayout.LayoutParams(u(360), u(130)))
-            val rl = LinearLayout.LayoutParams(u(130), u(130))
-            rl.topMargin = u(20)
-            addView(loading, rl)
+            addView(loading, LinearLayout.LayoutParams(u(170), u(170)))
         }
         splash = sp
         root.addView(splash, FrameLayout.LayoutParams(MATCH_P, MATCH_P))

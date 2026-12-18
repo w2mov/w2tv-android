@@ -55,6 +55,8 @@ class MainActivity : Activity() {
     private lateinit var continueWrap: View
     private lateinit var continueRow: LinearLayout
     private var continueClicked = false
+    private lateinit var myListWrap: View
+    private lateinit var myListRow: LinearLayout
     private var shownLiveThumb: String? = null
     private var upcomingKey = ""
     private val upcomingViews = ArrayList<View>()
@@ -174,7 +176,7 @@ class MainActivity : Activity() {
         content.addView(buildNav(), lp(MATCH, u(88)))
         content.addView(buildHero(), lp(MATCH, u(352)))
 
-        val (liveRow, liveCards) = makeRow(R.drawable.ic_live, "Ao Vivo", "Acompanhe nossa programação em tempo real. Segure o OK numa live “Em breve” para ganhar um lembrete")
+        val (liveRow, liveCards) = makeRow(R.drawable.ic_live, "Ao Vivo", "Acompanhe nossa programação em tempo real")
         liveRowCards = liveCards
         liveCards.addView(buildLiveCard(), cardLp(u(480), u(120)))
         content.addView(liveRow, lp(MATCH, WRAP))
@@ -201,6 +203,13 @@ class MainActivity : Activity() {
         topRow = topCards
         showTopMessage("Carregando Top 10...")
         content.addView(topWrap, lp(MATCH, WRAP))
+
+        // Minha Lista: só aparece depois que o primeiro programa é salvo (botão + na tela do programa)
+        val (listWrap, listCards) = makeRow(R.drawable.ic_play, "Minha Lista", "Os programas que você salvou")
+        myListWrap = listWrap
+        myListRow = listCards
+        listWrap.visibility = View.GONE
+        content.addView(listWrap, lp(MATCH, WRAP))
 
         val scroll = ScrollView(this).apply {
             setBackgroundColor(bg)
@@ -916,6 +925,19 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun refreshMyList() {
+        val saved = MyList.list().filter { item -> Config.PLAYLISTS.any { it.second == item.id } }
+        myListRow.removeAllViews()
+        if (saved.isEmpty()) {
+            myListWrap.visibility = View.GONE
+            return
+        }
+        myListWrap.visibility = View.VISIBLE
+        for (item in saved) {
+            myListRow.addView(buildProgramCard(item.name, item.id), cardLp(u(288), u(118)))
+        }
+    }
+
     private fun sameIds(a: List<Video>, b: List<Video>): Boolean {
         if (a.size != b.size) return false
         for (i in a.indices) if (a[i].id != b[i].id) return false
@@ -1024,6 +1046,7 @@ class MainActivity : Activity() {
             showTopMessage("Carregando Top 10...")
         }
         refreshContinue()
+        refreshMyList()
         if (!videosLoaded) loadVideos()
         if (!topLoaded) loadTop()
     }

@@ -27,6 +27,39 @@ import android.widget.TextView
 private const val MATCH = ViewGroup.LayoutParams.MATCH_PARENT
 private const val WRAP = ViewGroup.LayoutParams.WRAP_CONTENT
 
+/** Ícone do botão da Minha Lista: "+" (adicionar) ou "✓" (já está na lista). */
+private class ListIconView(ctx: android.content.Context) : View(ctx) {
+    var checked: Boolean = false
+        set(v) {
+            field = v
+            invalidate()
+        }
+    var color: Int = Color.WHITE
+        set(v) {
+            field = v
+            invalidate()
+        }
+    private val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        style = android.graphics.Paint.Style.STROKE
+        strokeCap = android.graphics.Paint.Cap.ROUND
+        strokeJoin = android.graphics.Paint.Join.ROUND
+    }
+
+    override fun onDraw(c: android.graphics.Canvas) {
+        val w = width.toFloat()
+        val h = height.toFloat()
+        p.color = color
+        p.strokeWidth = Math.max(3f, w * 0.09f)
+        if (checked) {
+            c.drawLine(w * 0.12f, h * 0.55f, w * 0.40f, h * 0.82f, p)
+            c.drawLine(w * 0.40f, h * 0.82f, w * 0.90f, h * 0.22f, p)
+        } else {
+            c.drawLine(w * 0.12f, h * 0.5f, w * 0.88f, h * 0.5f, p)
+            c.drawLine(w * 0.5f, h * 0.12f, w * 0.5f, h * 0.88f, p)
+        }
+    }
+}
+
 /**
  * Tela de um programa (aberta ao clicar no banner em "Programas"): capa com título, informações e
  * botões; abaixo, a grade de vídeos. Ao passar o seletor por um vídeo, a capa mostra aquele vídeo.
@@ -36,7 +69,7 @@ class ProgramActivity : Activity() {
         const val EXTRA_NAME = "name"
         const val EXTRA_PLAYLIST_ID = "playlist_id"
         private const val COLS = 4
-        private const val PAGE = 24
+        private const val PAGE = 12
         private val apiCache = java.util.concurrent.ConcurrentHashMap<String, List<Video>>()
     }
 
@@ -55,6 +88,8 @@ class ProgramActivity : Activity() {
     private lateinit var watchButton: View
     private lateinit var watchLabel: TextView
     private lateinit var sortButton: TextView
+    private lateinit var listIcon: ListIconView
+    private lateinit var listCircle: FrameLayout
 
     private val handler = Handler(Looper.getMainLooper())
     private var all: List<Video> = emptyList() // mais recente primeiro
@@ -255,14 +290,59 @@ class ProgramActivity : Activity() {
             }
         }
 
+        // botão redondo "+" (Minha Lista), com o nome embaixo
+        listIcon = ListIconView(this)
+        listCircle = FrameLayout(this).apply {
+            isFocusable = true
+            isClickable = true
+            background = circleBg()
+            addView(listIcon, FrameLayout.LayoutParams(u(34), u(34), Gravity.CENTER))
+            setOnClickListener {
+                val added = MyList.toggle(playlistId, name)
+                listIcon.checked = added
+                android.widget.Toast.makeText(
+                    this@ProgramActivity,
+                    if (added) "Adicionado à Minha Lista" else "Removido da Minha Lista",
+                    android.widget.Toast.LENGTH_SHORT
+                ).show()
+            }
+            setOnFocusChangeListener { v, f ->
+                listIcon.color = if (f) Color.BLACK else Color.WHITE
+                val sc = if (f) 1.08f else 1f
+                v.animate().scaleX(sc).scaleY(sc).setDuration(120).start()
+                if (f) heroTo(null)
+            }
+        }
+        listIcon.checked = MyList.has(playlistId)
+        val listLabel = TextView(this).apply {
+            text = "Minha Lista"
+            setTextColor(Color.WHITE)
+            typeface = Typeface.DEFAULT_BOLD
+            px(20)
+            gravity = Gravity.CENTER
+            setShadowLayer(8f, 0f, 2f, Color.BLACK)
+        }
+        val listBox = LinearLayout(this).apply {
+            clipChildren = false
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            addView(listCircle, lp(u(66), u(66)))
+            val ll = lp(WRAP, WRAP)
+            ll.topMargin = u(8)
+            addView(listLabel, ll)
+        }
+
         val buttons = LinearLayout(this).apply {
             clipChildren = false
             orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
+            gravity = Gravity.TOP
             addView(watchButton, lp(u(430), u(66)))
             val sl = lp(WRAP, u(66))
             sl.leftMargin = u(18)
             addView(sortButton, sl)
+            val bl = lp(WRAP, WRAP)
+            bl.leftMargin = u(24)
+            addView(listBox, bl)
         }
 
         val texts = LinearLayout(this).apply {
@@ -369,6 +449,18 @@ class ProgramActivity : Activity() {
                 ringBg(Color.WHITE, yellow, u(14), Math.max(3, u(4)), Math.max(2, u(3)))
             )
             addState(intArrayOf(), box(0, 0))
+        }
+    }
+
+    private fun circleBg(): StateListDrawable {
+        fun oval(fill: Int, stroke: Int, w: Int): GradientDrawable = GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setColor(fill)
+            if (w > 0) setStroke(w, stroke)
+        }
+        return StateListDrawable().apply {
+            addState(intArrayOf(android.R.attr.state_focused), oval(yellow, yellow, 0))
+            addState(intArrayOf(), oval(Color.argb(200, 14, 18, 30), Color.argb(150, 255, 255, 255), Math.max(2, u(2))))
         }
     }
 
