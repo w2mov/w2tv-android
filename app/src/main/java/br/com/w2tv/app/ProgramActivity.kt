@@ -39,7 +39,6 @@ class ProgramActivity : Activity() {
         private const val COLS = 4
         private const val PAGE = 12
         private const val GRID_H = 332 // altura da área da grade = exatamente UMA fileira de vídeos
-        private const val HERO_IMG_W = 900 // o topo ocupa o resto da tela
         private val apiCache = java.util.concurrent.ConcurrentHashMap<String, List<Video>>()
     }
 
@@ -160,7 +159,7 @@ class ProgramActivity : Activity() {
         val sideFade = View(this).apply {
             background = GradientDrawable(
                 GradientDrawable.Orientation.LEFT_RIGHT,
-                intArrayOf(bg, Color.argb(200, 8, 11, 18), Color.argb(0, 8, 11, 18))
+                intArrayOf(bg, Color.argb(225, 8, 11, 18), Color.argb(130, 8, 11, 18), Color.argb(40, 8, 11, 18), Color.argb(0, 8, 11, 18))
             )
         }
         val bottomFade = View(this).apply {
@@ -302,14 +301,19 @@ class ProgramActivity : Activity() {
 
         return FrameLayout(this).apply {
             clipChildren = false
-            addView(cover, FrameLayout.LayoutParams(u(HERO_IMG_W), MATCH, Gravity.END)) // 16:9 inteiro, sem cortar
-            addView(sideFade, FrameLayout.LayoutParams(u(320), MATCH, Gravity.END).also { it.rightMargin = u(HERO_IMG_W) - u(320) })
-            addView(bottomFade, FrameLayout.LayoutParams(MATCH, u(50), Gravity.BOTTOM))
+            // capa como na referência: metade direita da tela, altura toda do topo,
+            // com um degradê largo e suave na emenda com o texto
+            val sw = resources.displayMetrics.widthPixels
+            val imgW = (sw * 0.52f).toInt()
+            val fadeW = (imgW * 0.42f).toInt()
+            addView(cover, FrameLayout.LayoutParams(imgW, MATCH, Gravity.END))
+            addView(sideFade, FrameLayout.LayoutParams(fadeW, MATCH, Gravity.END).also { it.rightMargin = imgW - fadeW })
+            addView(bottomFade, FrameLayout.LayoutParams(MATCH, u(90), Gravity.BOTTOM))
             val bp = FrameLayout.LayoutParams(u(64), u(64), Gravity.TOP or Gravity.START)
             bp.leftMargin = u(34)
             bp.topMargin = u(30)
             addView(backIcon, bp)
-            val tp = FrameLayout.LayoutParams(u(800), WRAP, Gravity.BOTTOM or Gravity.START)
+            val tp = FrameLayout.LayoutParams((resources.displayMetrics.widthPixels * 0.6f).toInt(), WRAP, Gravity.BOTTOM or Gravity.START)
             tp.leftMargin = u(48)
             tp.bottomMargin = u(30)
             addView(texts, tp)
