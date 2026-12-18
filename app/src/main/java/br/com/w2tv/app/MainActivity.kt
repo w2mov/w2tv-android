@@ -51,6 +51,7 @@ class MainActivity : Activity() {
     private lateinit var liveImg: ImageView
     private lateinit var liveTitle: TextView
     private var liveVideoId: String? = null
+    private var prewarmed = false
     private var shownLiveThumb: String? = null
     private var upcomingKey = ""
     private val upcomingViews = ArrayList<View>()
@@ -102,6 +103,40 @@ class MainActivity : Activity() {
         loadVideos()
         askNotificationPermission()
         LiveAlert.schedule(this)
+        prewarmPlayer()
+    }
+
+    /**
+     * Aquece o player enquanto você olha a capa: sobe o motor do WebView e baixa/guarda em cache
+     * os scripts do YouTube, para o vídeo abrir mais rápido depois. Roda uma vez por abertura do app.
+     */
+    private fun prewarmPlayer() {
+        if (prewarmed) return
+        prewarmed = true
+        val h = android.os.Handler(android.os.Looper.getMainLooper())
+        h.postDelayed({
+            try {
+                val w = android.webkit.WebView(applicationContext)
+                w.settings.javaScriptEnabled = true
+                w.settings.domStorageEnabled = true
+                val html = "<html><head>" +
+                    "<link rel=\"preconnect\" href=\"https://www.youtube.com\">" +
+                    "<link rel=\"preconnect\" href=\"https://s.ytimg.com\">" +
+                    "<link rel=\"preconnect\" href=\"https://i.ytimg.com\">" +
+                    "<link rel=\"preconnect\" href=\"https://www.google.com\">" +
+                    "<script src=\"https://www.youtube.com/iframe_api\"></script>" +
+                    "</head><body style=\"background:#000\"></body></html>"
+                w.loadDataWithBaseURL("https://" + packageName, html, "text/html", "UTF-8", null)
+                h.postDelayed({
+                    try {
+                        w.loadUrl("about:blank")
+                        w.destroy()
+                    } catch (e: Exception) {
+                    }
+                }, 12_000L)
+            } catch (e: Exception) {
+            }
+        }, 2_500L)
     }
 
     // ---------- layout: barra superior, capa, e 3 fileiras (Ao Vivo, Programas, Últimos Vídeos)
