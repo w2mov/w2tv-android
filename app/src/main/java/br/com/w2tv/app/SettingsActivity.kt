@@ -5,6 +5,7 @@ import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.StateListDrawable
+import android.os.Build
 import android.os.Bundle
 import android.util.TypedValue
 import android.view.Gravity
@@ -28,6 +29,8 @@ class SettingsActivity : Activity() {
     private var firstRow: View? = null
     private lateinit var testTv: TextView
     private var testResult = "Testar agora"
+    private lateinit var updTv: TextView
+    private var updText = "Verificar"
 
     private fun u(v: Int): Int = Math.round(v * s)
 
@@ -208,6 +211,7 @@ class SettingsActivity : Activity() {
         row(content, "Atualizar tudo agora", "Limpa as imagens e listas guardadas e recarrega vídeos e Top 10",
             { "OK" }, {
                 Thumbs.clear()
+                VideoCache.clear()
                 Catalog.reset()
                 getSharedPreferences("w2tv", MODE_PRIVATE).edit().remove("top_json").remove("top_time").apply()
                 Settings.refreshRequested = true
@@ -224,6 +228,13 @@ class SettingsActivity : Activity() {
                         testTv.text = msg
                     }
                 }.start()
+            })
+
+        updTv = row(content, "Atualização do app", "Procura versão nova no GitHub e instala por cima (OK verifica; OK de novo instala)",
+            { updText }, { onUpdateClick() })
+        row(content, "Relatório de erros", "Mostra os últimos erros do app. Tire uma foto e me mande para eu corrigir",
+            { if (ErrorLog.count() == 0) "nenhum" else ErrorLog.count().toString() }, {
+                startActivity(android.content.Intent(this, ErrorsActivity::class.java))
             })
 
         val ver = try {
@@ -245,6 +256,55 @@ class SettingsActivity : Activity() {
             isVerticalScrollBarEnabled = false
             addView(content)
         }
+    }
+
+    private fun setUpd(text: String) {
+        updText = text
+        updTv.text = text
+    }
+
+    private fun onUpdateClick() {
+        val cur = Updater.currentCode(this)
+        val known = Updater.latest
+        if (known != null && known.code > cur) {
+            startInstall(known)
+            return
+        }
+        setUpd("Procurando...")
+        Thread {
+            val r = try {
+                Updater.check()
+            } catch (e: Exception) {
+                ErrorLog.log("Update", e)
+                null
+            }
+            runOnUiThread {
+                if (r == null) setUpd("Sem resposta do GitHub")
+                else if (r.code > cur) setUpd("Nova " + r.name + ": OK instala")
+                else setUpd("Você já está na última versão")
+            }
+        }.start()
+    }
+
+    private fun startInstall(info: Updater.Info) {
+        if (Build.VERSION.SDK_INT >= 26 && !packageManager.canRequestPackageInstalls()) {
+            // o Android exige liberar "instalar apps desta fonte" para o W2TV
+            Toast.makeText(this, "Ative “Permitir desta fonte” para o W2TV e volte aqui", Toast.LENGTH_LONG).show()
+            try {
+                val i = android.content.Intent(
+                    android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                    android.net.Uri.parse("package:" + packageName)
+                )
+                startActivity(i)
+            } catch (e: Exception) {
+                setUpd("Libere “fontes desconhecidas” para o W2TV nas configurações da TV")
+            }
+            return
+        }
+        setUpd("Baixando...")
+        Thread {
+            Updater.install(applicationContext, info) { msg -> runOnUiThread { setUpd(msg) } }
+        }.start()
     }
 
     private fun hideSystemUi() {

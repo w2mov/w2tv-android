@@ -11,8 +11,8 @@ android {
         applicationId = "br.com.w2tv.app"
         minSdk = 23
         targetSdk = 35
-        versionCode = 33
-        versionName = "0.33-beta"
+        versionCode = 36
+        versionName = "0.36-beta"
         // Chave da YouTube Data API v3: vem do segredo YT_API_KEY do GitHub (vazia = sem API).
         val ytKey = (System.getenv("YT_API_KEY") ?: "").trim()
         buildConfigField("String", "YT_API_KEY", "\"" + ytKey + "\"")

@@ -12,6 +12,15 @@ class W2App : Application() {
     override fun onCreate() {
         super.onCreate()
         Settings.init(this)
+        ErrorLog.init(this)
+        VideoCache.init(this)
+        Favs.init(this)
+        Thumbs.init(this)
+        val prev = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { t, e ->
+            ErrorLog.crash(e)
+            prev?.uncaughtException(t, e)
+        }
         // Acorda o motor do WebView durante a abertura do app, para o player abrir mais rápido depois.
         Handler(Looper.getMainLooper()).postDelayed({
             try {
@@ -26,6 +35,7 @@ class W2App : Application() {
 object Settings {
     private var sp: SharedPreferences? = null
     private var rp: SharedPreferences? = null
+    private var wp: SharedPreferences? = null
 
     /** A tela Configurações pediu "Atualizar tudo agora": a tela inicial recarrega ao voltar. */
     @Volatile
@@ -35,6 +45,7 @@ object Settings {
         val app = c.applicationContext
         sp = app.getSharedPreferences("w2tv_settings", Context.MODE_PRIVATE)
         rp = app.getSharedPreferences("w2tv_resume", Context.MODE_PRIVATE)
+        wp = app.getSharedPreferences("w2tv_watch", Context.MODE_PRIVATE)
     }
 
     private fun bool(key: String, def: Boolean): Boolean = sp?.getBoolean(key, def) ?: def
@@ -123,5 +134,39 @@ object Settings {
 
     fun clearResume(videoId: String) {
         rp?.edit()?.remove(videoId)?.apply()
+        wp?.edit()?.remove(videoId)?.apply()
+    }
+
+    // ---- fileira "Continuar assistindo": vídeo, ponto e duração
+    class Watch(val id: String, val title: String, val t: Int, val dur: Int, val ts: Long)
+
+    fun saveWatch(id: String, title: String, t: Int, dur: Int) {
+        val w = wp ?: return
+        val all = w.all
+        val ed = w.edit()
+        if (all.size >= 40) {
+            // mantém só os mais recentes
+            val old = all.entries.mapNotNull { e ->
+                val ts = (e.value as? String)?.substringBefore('|')?.toLongOrNull()
+                if (ts == null) null else Pair(e.key, ts)
+            }.sortedBy { it.second }
+            for (i in 0 until Math.min(10, old.size)) ed.remove(old[i].first)
+        }
+        ed.putString(id, System.currentTimeMillis().toString() + "|" + t + "|" + dur + "|" + title)
+        ed.apply()
+    }
+
+    fun watchList(max: Int): List<Watch> {
+        val w = wp ?: return emptyList()
+        val out = ArrayList<Watch>()
+        for ((k, v) in w.all) {
+            val p = (v as? String)?.split("|", limit = 4) ?: continue
+            if (p.size < 4) continue
+            val ts = p[0].toLongOrNull() ?: continue
+            val t = p[1].toIntOrNull() ?: continue
+            val dur = p[2].toIntOrNull() ?: 0
+            out.add(Watch(k, p[3], t, dur, ts))
+        }
+        return out.sortedByDescending { it.ts }.take(max)
     }
 }

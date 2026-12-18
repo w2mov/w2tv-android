@@ -34,6 +34,9 @@ object Config {
     /** "Últimos Vídeos": quantos uploads o app busca pela API (limite total da seta). */
     const val RECENT_FETCH = 100
 
+    /** Repositório do GitHub onde o APK é publicado (usado pela atualização dentro do app). */
+    const val UPDATE_REPO = "w2mov/w2tv-android"
+
     // Programas: cada playlist vira uma fileira na tela inicial.
     // ID = valor depois de "list=" no endereço da playlist. Deixe "" para ocultar.
     // Se uma playlist falhar ou estiver vazia, a fileira simplesmente não aparece.

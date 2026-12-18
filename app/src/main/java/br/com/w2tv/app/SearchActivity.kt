@@ -20,6 +20,7 @@ import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import android.widget.BaseAdapter
 import android.widget.EditText
+import android.widget.HorizontalScrollView
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ListView
@@ -43,6 +44,8 @@ class SearchActivity : Activity() {
     private lateinit var info: TextView
     private lateinit var adapter: ResultsAdapter
     private val results = ArrayList<Video>()
+    private lateinit var historyScroll: HorizontalScrollView
+    private lateinit var historyRow: LinearLayout
     private var loading = false
 
     private class Row(val root: LinearLayout, val thumb: ImageView, val title: TextView, val date: TextView)
@@ -63,6 +66,7 @@ class SearchActivity : Activity() {
         input.requestFocus()
         ensureCatalog()
         runSearch("")
+        refreshHistory()
     }
 
     private fun buildUi(): View {
@@ -94,11 +98,13 @@ class SearchActivity : Activity() {
                 override fun onTextChanged(t: CharSequence?, a: Int, b: Int, c: Int) {}
                 override fun afterTextChanged(e: Editable?) {
                     runSearch(e?.toString() ?: "")
+                    refreshHistory()
                 }
             })
             setOnEditorActionListener { _, actionId, _ ->
                 if (actionId == EditorInfo.IME_ACTION_SEARCH || actionId == EditorInfo.IME_ACTION_DONE) {
                     // fecha o teclado e leva o foco para os resultados
+                    saveHistory(text.toString())
                     val imm = getSystemService(INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager
                     imm.hideSoftInputFromWindow(windowToken, 0)
                     true
@@ -145,6 +151,19 @@ class SearchActivity : Activity() {
             addView(mic, ml)
         }
 
+        historyRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            clipChildren = false
+            setPadding(u(4), u(14), u(4), u(4))
+        }
+        historyScroll = HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            clipChildren = false
+            visibility = View.GONE
+            addView(historyRow)
+        }
+
         info = TextView(this).apply {
             setTextColor(muted)
             px(24)
@@ -174,6 +193,7 @@ class SearchActivity : Activity() {
             addView(heading)
             addView(helpText)
             addView(inputRow, lp(MATCH, WRAP))
+            addView(historyScroll, lp(MATCH, WRAP))
             addView(info)
             addView(list, lp(MATCH, 0).also { it.weight = 1f })
         }
@@ -295,11 +315,85 @@ class SearchActivity : Activity() {
             if (!spoken.isNullOrBlank()) {
                 input.setText(spoken)
                 input.setSelection(input.text.length)
+                saveHistory(spoken)
             }
         }
     }
 
+    // ---------- buscas recentes
+    private fun history(): List<String> {
+        val raw = getSharedPreferences("w2tv_search", MODE_PRIVATE).getString("h", "") ?: ""
+        return raw.split("\n").filter { it.isNotBlank() }
+    }
+
+    private fun saveHistory(q: String) {
+        val t = q.trim()
+        if (t.length < 2) return
+        val l = ArrayList<String>(history())
+        l.removeAll { it.equals(t, true) }
+        l.add(0, t)
+        while (l.size > 8) l.removeAt(l.size - 1)
+        getSharedPreferences("w2tv_search", MODE_PRIVATE).edit().putString("h", l.joinToString("\n")).apply()
+        refreshHistory()
+    }
+
+    private fun chip(label: String, onClick: () -> Unit): TextView = TextView(this).apply {
+        text = label
+        setTextColor(Color.WHITE)
+        px(22)
+        maxLines = 1
+        ellipsize = TextUtils.TruncateAt.END
+        maxWidth = u(420)
+        setPadding(u(22), u(10), u(22), u(10))
+        isFocusable = true
+        isClickable = true
+        background = StateListDrawable().apply {
+            addState(intArrayOf(android.R.attr.state_focused), GradientDrawable().apply {
+                setColor(yellow)
+                cornerRadius = u(22).toFloat()
+            })
+            addState(intArrayOf(), GradientDrawable().apply {
+                setColor(Color.rgb(28, 36, 52))
+                cornerRadius = u(22).toFloat()
+            })
+        }
+        setOnFocusChangeListener { v, f -> (v as TextView).setTextColor(if (f) Color.BLACK else Color.WHITE) }
+        setOnClickListener { onClick() }
+    }
+
+    private fun refreshHistory() {
+        val h = history()
+        val show = h.isNotEmpty() && input.text.isNullOrEmpty()
+        historyScroll.visibility = if (show) View.VISIBLE else View.GONE
+        historyRow.removeAllViews()
+        if (!show) return
+        val lbl = TextView(this).apply {
+            text = "Recentes:"
+            setTextColor(muted)
+            px(22)
+        }
+        historyRow.addView(lbl)
+        for (q in h) {
+            val c = chip(q) {
+                input.setText(q)
+                input.setSelection(input.text.length)
+            }
+            val lp = LinearLayout.LayoutParams(WRAP, WRAP)
+            lp.leftMargin = u(12)
+            historyRow.addView(c, lp)
+        }
+        val clear = chip("Limpar") {
+            getSharedPreferences("w2tv_search", MODE_PRIVATE).edit().remove("h").apply()
+            refreshHistory()
+            input.requestFocus()
+        }
+        val cl = LinearLayout.LayoutParams(WRAP, WRAP)
+        cl.leftMargin = u(24)
+        historyRow.addView(clear, cl)
+    }
+
     private fun openVideo(id: String) {
+        saveHistory(input.text.toString())
         val intent = Intent(this, PlayerActivity::class.java)
         intent.putExtra(PlayerActivity.EXTRA_VIDEO_ID, id)
         startActivity(intent)

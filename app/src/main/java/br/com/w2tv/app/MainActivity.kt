@@ -52,6 +52,10 @@ class MainActivity : Activity() {
     private lateinit var liveTitle: TextView
     private var liveVideoId: String? = null
     private var prewarmed = false
+    private lateinit var continueWrap: View
+    private lateinit var continueRow: LinearLayout
+    private var continueClicked = false
+    private lateinit var favsRow: LinearLayout
     private var shownLiveThumb: String? = null
     private var upcomingKey = ""
     private val upcomingViews = ArrayList<View>()
@@ -104,6 +108,27 @@ class MainActivity : Activity() {
         askNotificationPermission()
         LiveAlert.schedule(this)
         prewarmPlayer()
+        checkForUpdate()
+    }
+
+    /** Uma vez por abertura: se há versão nova publicada, avisa com um aviso rápido. */
+    private fun checkForUpdate() {
+        if (Updater.checkedOnce) return
+        Updater.checkedOnce = true
+        Thread {
+            try {
+                val r = Updater.check()
+                if (r != null && r.code > Updater.currentCode(this)) {
+                    runOnUiThread {
+                        if (!isFinishing) {
+                            Toast.makeText(this, "Nova versão " + r.name + " disponível: Configurações > Atualização do app", Toast.LENGTH_LONG).show()
+                        }
+                    }
+                }
+            } catch (e: Exception) {
+                // sem internet agora; tenta na próxima abertura
+            }
+        }.start()
     }
 
     /**
@@ -150,7 +175,7 @@ class MainActivity : Activity() {
         content.addView(buildNav(), lp(MATCH, u(88)))
         content.addView(buildHero(), lp(MATCH, u(352)))
 
-        val (liveRow, liveCards) = makeRow(R.drawable.ic_live, "Ao Vivo", "Acompanhe nossa programação em tempo real")
+        val (liveRow, liveCards) = makeRow(R.drawable.ic_live, "Ao Vivo", "Acompanhe nossa programação em tempo real. Segure o OK numa live “Em breve” para ganhar um lembrete")
         liveRowCards = liveCards
         liveCards.addView(buildLiveCard(), cardLp(u(480), u(120)))
         content.addView(liveRow, lp(MATCH, WRAP))
@@ -161,6 +186,16 @@ class MainActivity : Activity() {
             programCards.addView(buildProgramCard(name, id), cardLp(u(288), u(118)))
         }
         content.addView(programsRow, lp(MATCH, WRAP))
+
+        val (contWrap, contCards) = makeRow(R.drawable.ic_play, "Continuar assistindo", "Retome de onde você parou")
+        continueWrap = contWrap
+        continueRow = contCards
+        contWrap.visibility = View.GONE
+        content.addView(contWrap, lp(MATCH, WRAP))
+
+        val (favsWrap, favCards) = makeRow(R.drawable.ic_play, "Minha lista", "Vídeos que você salvou. Segure o OK em qualquer vídeo para salvar ou tirar daqui")
+        favsRow = favCards
+        content.addView(favsWrap, lp(MATCH, WRAP))
 
         val (videosWrap, cards) = makeRow(R.drawable.ic_clapper, "Últimos Vídeos", "Assista aos conteúdos mais recentes da W2TV")
         videosRow = cards
@@ -409,12 +444,6 @@ class MainActivity : Activity() {
             setImageResource(R.drawable.hero_banner)
             scaleType = ImageView.ScaleType.CENTER_CROP
         }
-        val fade = View(this).apply {
-            background = GradientDrawable(
-                GradientDrawable.Orientation.TOP_BOTTOM,
-                intArrayOf(Color.argb(0, 8, 11, 18), bg)
-            )
-        }
         val playIcon = ImageView(this).apply {
             setImageResource(R.drawable.ic_play)
             setColorFilter(Color.BLACK)
@@ -462,7 +491,6 @@ class MainActivity : Activity() {
         return FrameLayout(this).apply {
             clipChildren = false
             addView(img, FrameLayout.LayoutParams(MATCH, u(262)))
-            addView(fade, FrameLayout.LayoutParams(MATCH, u(170), Gravity.BOTTOM))
             val al = FrameLayout.LayoutParams(WRAP, WRAP, Gravity.TOP or Gravity.START)
             al.leftMargin = u(62)
             al.topMargin = u(251)
@@ -705,6 +733,14 @@ class MainActivity : Activity() {
         }
         card.addView(img, FrameLayout.LayoutParams(MATCH, MATCH))
         card.addView(titleView, FrameLayout.LayoutParams(MATCH, WRAP, Gravity.BOTTOM))
+        // segurar o OK salva ou tira o vídeo da Minha lista
+        card.setOnLongClickListener {
+            val inFavs = favsRow.hasFocus()
+            val added = Favs.toggle(v.id, v.title)
+            Toast.makeText(this, if (added) "Salvo na Minha lista" else "Removido da Minha lista", Toast.LENGTH_SHORT).show()
+            refreshFavs(inFavs)
+            true
+        }
         Thumbs.load(v.id) { bmp -> img.setImageBitmap(bmp) }
         return card
     }
@@ -741,7 +777,29 @@ class MainActivity : Activity() {
         return card
     }
 
-    private fun showTopMessage(msg: String) {
+    private fun retryButton(onClick: () -> Unit): TextView = TextView(this).apply {
+        text = "Tentar de novo"
+        setTextColor(Color.BLACK)
+        typeface = Typeface.DEFAULT_BOLD
+        px(24)
+        gravity = Gravity.CENTER
+        setPadding(u(28), u(12), u(28), u(12))
+        background = GradientDrawable().apply {
+            setColor(yellow)
+            cornerRadius = u(24).toFloat()
+        }
+        alpha = 0.7f
+        isFocusable = true
+        isClickable = true
+        setOnFocusChangeListener { v, f ->
+            val sc = if (f) 1.08f else 1f
+            v.alpha = if (f) 1f else 0.7f
+            v.animate().scaleX(sc).scaleY(sc).setDuration(120).start()
+        }
+        setOnClickListener { onClick() }
+    }
+
+    private fun showTopMessage(msg: String, retry: Boolean = false) {
         topRow.removeAllViews()
         val t = TextView(this).apply {
             text = msg
@@ -750,6 +808,16 @@ class MainActivity : Activity() {
             setPadding(0, u(40), 0, u(40))
         }
         topRow.addView(t)
+        if (retry) {
+            val b = retryButton {
+                showTopMessage("Carregando Top 10...")
+                loadTop()
+            }
+            val bl = LinearLayout.LayoutParams(WRAP, WRAP)
+            bl.leftMargin = u(30)
+            bl.gravity = Gravity.CENTER_VERTICAL
+            topRow.addView(b, bl)
+        }
     }
 
     private fun renderTop(list: List<Video>) {
@@ -761,6 +829,10 @@ class MainActivity : Activity() {
     private fun loadTop() {
         if (loadingTop) return
         loadingTop = true
+        if (topAll.isEmpty()) {
+            val cached = VideoCache.load("top")
+            if (cached.isNotEmpty()) renderTop(cached)
+        }
         Thread {
             var list: List<Video> = emptyList()
             // 1) API oficial (se a chave estiver no app), com cache para poupar a cota
@@ -771,6 +843,7 @@ class MainActivity : Activity() {
                         YouTubeFeed.fetchTopVideosApi(Config.YT_API_KEY, 10)
                             .map { it.copy(viewsText = formatViews(it.views)) }
                     } catch (e: Exception) {
+                        ErrorLog.log("API", e)
                         emptyList()
                     }
                     if (list.isNotEmpty()) saveTopCache(list)
@@ -789,10 +862,12 @@ class MainActivity : Activity() {
                 loadingTop = false
                 if (isFinishing) return@runOnUiThread
                 if (list.isEmpty()) {
-                    showTopMessage("Top 10 indisponível no momento.")
+                    ErrorLog.log("Rede", "Top 10 sem resposta")
+                    if (topAll.isEmpty()) showTopMessage("Top 10 indisponível no momento.", true)
                 } else {
                     topLoaded = true
-                    renderTop(list)
+                    VideoCache.save("top", list.take(10))
+                    if (!sameIds(topAll, list.take(10))) renderTop(list)
                 }
             }
         }.start()
@@ -833,7 +908,7 @@ class MainActivity : Activity() {
         else -> "$n visualizações"
     }
 
-    private fun showVideosMessage(msg: String) {
+    private fun showVideosMessage(msg: String, retry: Boolean = false) {
         videosRow.removeAllViews()
         val t = TextView(this).apply {
             text = msg
@@ -842,6 +917,69 @@ class MainActivity : Activity() {
             setPadding(0, u(40), 0, u(40))
         }
         videosRow.addView(t)
+        if (retry) {
+            val b = retryButton {
+                showVideosMessage("Carregando vídeos...")
+                loadVideos()
+            }
+            val bl = LinearLayout.LayoutParams(WRAP, WRAP)
+            bl.leftMargin = u(30)
+            bl.gravity = Gravity.CENTER_VERTICAL
+            videosRow.addView(b, bl)
+        }
+    }
+
+    private fun refreshFavs(restoreFocus: Boolean = false) {
+        val list = Favs.list().take(30)
+        favsRow.removeAllViews()
+        if (list.isEmpty()) {
+            val t = TextView(this).apply {
+                text = "Nada salvo ainda. Segure o OK em qualquer vídeo para salvar aqui."
+                setTextColor(muted)
+                px(24)
+                setPadding(0, u(40), 0, u(40))
+            }
+            favsRow.addView(t)
+            return
+        }
+        val vids = list.map { Video(it.id, it.title, "") }
+        for (v in vids) favsRow.addView(buildVideoCard(v, vids), cardLp(u(291), u(140)))
+        if (restoreFocus) favsRow.getChildAt(0)?.requestFocus()
+    }
+
+    private fun sameIds(a: List<Video>, b: List<Video>): Boolean {
+        if (a.size != b.size) return false
+        for (i in a.indices) if (a[i].id != b[i].id) return false
+        return true
+    }
+
+    /** Fileira "Continuar assistindo": vídeos que você começou e não terminou, com a barra do quanto já viu. */
+    private fun refreshContinue() {
+        val list = Settings.watchList(10)
+        continueRow.removeAllViews()
+        if (list.isEmpty() || !Settings.resume) {
+            continueWrap.visibility = View.GONE
+            continueClicked = false
+            return
+        }
+        continueWrap.visibility = View.VISIBLE
+        for (w in list) {
+            val card = buildVideoCard(Video(w.id, w.title, ""), null)
+            card.setOnClickListener {
+                continueClicked = true
+                openPlayer(w.id, null)
+            }
+            if (w.dur > 0) {
+                val frac = (w.t.toFloat() / w.dur.toFloat()).coerceIn(0.02f, 1f)
+                val bar = View(this).apply { setBackgroundColor(yellow) }
+                card.addView(bar, FrameLayout.LayoutParams(Math.max(2, (u(291) * frac).toInt()), Math.max(3, u(5)), Gravity.BOTTOM or Gravity.START))
+            }
+            continueRow.addView(card, cardLp(u(291), u(140)))
+        }
+        if (continueClicked) {
+            continueClicked = false
+            continueRow.getChildAt(0)?.requestFocus()
+        }
     }
 
     private fun renderVideos(list: List<Video>) {
@@ -911,9 +1049,13 @@ class MainActivity : Activity() {
             Settings.refreshRequested = false
             videosLoaded = false
             topLoaded = false
+            recentAll = emptyList()
+            topAll = emptyList()
             showVideosMessage("Carregando vídeos...")
             showTopMessage("Carregando Top 10...")
         }
+        refreshContinue()
+        refreshFavs()
         if (!videosLoaded) loadVideos()
         if (!topLoaded) loadTop()
     }
@@ -1039,7 +1181,7 @@ class MainActivity : Activity() {
             }
         }
         val whenTv = TextView(this).apply {
-            text = formatWhen(v.startTime)
+            text = formatWhen(v.startTime) + (if (Reminders.isSet(this@MainActivity, v.id)) "  • lembrete" else "")
             setTextColor(Color.WHITE)
             typeface = Typeface.DEFAULT_BOLD
             px(21)
@@ -1054,6 +1196,12 @@ class MainActivity : Activity() {
             addView(whenTv, wl)
         }
         val card = makeCard(u(12), { openPlayer(v.id) })
+        card.setOnLongClickListener {
+            val msg = Reminders.toggle(this, v)
+            Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
+            whenTv.text = formatWhen(v.startTime) + (if (Reminders.isSet(this, v.id)) "  • lembrete" else "")
+            true
+        }
         card.addView(img, FrameLayout.LayoutParams(MATCH, MATCH))
         card.addView(shade, FrameLayout.LayoutParams(MATCH, MATCH))
         card.addView(title, FrameLayout.LayoutParams(MATCH, WRAP, Gravity.TOP))
@@ -1078,6 +1226,11 @@ class MainActivity : Activity() {
     private fun loadVideos() {
         if (loadingVideos) return
         loadingVideos = true
+        if (recentAll.isEmpty()) {
+            // mostra na hora a última lista guardada; a internet atualiza em seguida
+            val cached = VideoCache.load("recent")
+            if (cached.isNotEmpty()) renderVideos(cached)
+        }
         Thread {
             var api: List<Video> = emptyList()
             if (Config.YT_API_KEY.isNotBlank()) {
@@ -1086,6 +1239,7 @@ class MainActivity : Activity() {
                         .filter { it.status == "none" && (it.durationSec == 0 || it.durationSec > Config.SHORTS_MAX_SEC) }
                         .sortedByDescending { it.published }
                 } catch (e: Exception) {
+                    ErrorLog.log("API", e)
                     emptyList()
                 }
             }
@@ -1098,12 +1252,18 @@ class MainActivity : Activity() {
                 loadingVideos = false
                 if (isFinishing) return@runOnUiThread
                 if (result == null) {
-                    showVideosMessage("Sem conexão. Verifique a internet da TV.")
+                    ErrorLog.log("Rede", "Sem conexão ao carregar Últimos Vídeos")
+                    if (recentAll.isEmpty()) {
+                        showVideosMessage("Sem conexão. Verifique a internet da TV.", true)
+                    } else {
+                        Toast.makeText(this, "Sem conexão: mostrando a última lista salva", Toast.LENGTH_SHORT).show()
+                    }
                 } else if (result.isEmpty()) {
-                    showVideosMessage("Nenhum vídeo encontrado.")
+                    if (recentAll.isEmpty()) showVideosMessage("Nenhum vídeo encontrado.", true)
                 } else {
                     videosLoaded = true
-                    renderVideos(result)
+                    VideoCache.save("recent", result)
+                    if (!sameIds(recentAll, result)) renderVideos(result)
                 }
             }
             // deixa o catálogo completo (canal + playlists) pronto para a busca

@@ -236,6 +236,7 @@ class PlayerActivity : Activity() {
 
         @JavascriptInterface
         fun onError(code: Int) {
+            ErrorLog.log("Player", "YouTube recusou o vídeo (erro " + code + ", id " + videoId + ")")
             runOnUiThread { fallbackToYouTube() }
         }
 
@@ -712,7 +713,12 @@ class PlayerActivity : Activity() {
         if ((state == 1 || state == 2) && now - lastSave >= 5000) {
             lastSave = now
             if (Settings.resume && !live && curId.isNotEmpty() && dur > 0.0) {
-                if (t > dur - 20.0) Settings.clearResume(curId) else if (t >= 10.0) Settings.saveResume(curId, t.toInt())
+                if (t > dur - 20.0) {
+                    Settings.clearResume(curId)
+                } else if (t >= 10.0) {
+                    Settings.saveResume(curId, t.toInt())
+                    Settings.saveWatch(curId, if (curTitle.isNotEmpty()) curTitle else "Vídeo", t.toInt(), dur.toInt())
+                }
             }
         }
 
@@ -1126,6 +1132,7 @@ class PlayerActivity : Activity() {
     private fun fallbackToYouTube() {
         if (fallbackDone || isFinishing) return
         fallbackDone = true
+        ErrorLog.log("Player", "Abriu no app do YouTube (id " + videoId + ")")
         handler.removeCallbacks(readyTimeout)
 
         val id = videoId

@@ -1,5 +1,6 @@
 package br.com.w2tv.app
 
+import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.os.Handler
@@ -7,6 +8,7 @@ import android.os.Looper
 import android.util.LruCache
 import android.util.Xml
 import org.xmlpull.v1.XmlPullParser
+import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
@@ -400,20 +402,66 @@ object YouTubeFeed {
 
 object Thumbs {
     private val cache = LruCache<String, Bitmap>(80)
+    private var dir: File? = null
+
+    /** Pasta de miniaturas guardadas no aparelho (sobrevive ao fechar o app). */
+    fun init(c: Context) {
+        try {
+            val d = File(c.applicationContext.cacheDir, "thumbs")
+            d.mkdirs()
+            dir = d
+            val files = d.listFiles()
+            if (files != null && files.size > 300) {
+                files.sortedBy { it.lastModified() }.take(files.size - 200).forEach { it.delete() }
+            }
+        } catch (e: Exception) {
+            dir = null
+        }
+    }
 
     fun clear() {
         cache.evictAll()
+        try {
+            dir?.listFiles()?.forEach { it.delete() }
+        } catch (e: Exception) {
+        }
     }
+
     private val pool = Executors.newFixedThreadPool(3)
     private val main = Handler(Looper.getMainLooper())
 
+    private fun fileFor(url: String): File? {
+        val d = dir ?: return null
+        return File(d, Integer.toHexString(url.hashCode()) + "_" + url.length)
+    }
+
     private fun fetch(url: String): Bitmap? {
+        val f = fileFor(url)
+        try {
+            if (f != null && f.exists() && f.length() > 0) {
+                val b = BitmapFactory.decodeFile(f.path)
+                if (b != null) return b
+                f.delete()
+            }
+        } catch (e: Exception) {
+        }
         return try {
             val conn = URL(url).openConnection() as HttpURLConnection
             conn.connectTimeout = 8000
             conn.readTimeout = 8000
             try {
-                if (conn.responseCode != 200) null else conn.inputStream.use { BitmapFactory.decodeStream(it) }
+                if (conn.responseCode != 200) {
+                    null
+                } else {
+                    val bytes = conn.inputStream.use { it.readBytes() }
+                    if (f != null) {
+                        try {
+                            f.writeBytes(bytes)
+                        } catch (e: Exception) {
+                        }
+                    }
+                    BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                }
             } finally {
                 conn.disconnect()
             }
@@ -445,18 +493,10 @@ object Thumbs {
             return
         }
         pool.execute {
-            try {
-                val conn = URL("https://i.ytimg.com/vi/$videoId/mqdefault.jpg").openConnection() as HttpURLConnection
-                conn.connectTimeout = 8000
-                conn.readTimeout = 8000
-                val bmp = conn.inputStream.use { BitmapFactory.decodeStream(it) }
-                conn.disconnect()
-                if (bmp != null) {
-                    cache.put(videoId, bmp)
-                    main.post { onLoaded(bmp) }
-                }
-            } catch (e: Exception) {
-                // sem miniatura, segue sem
+            val bmp = fetch("https://i.ytimg.com/vi/$videoId/mqdefault.jpg")
+            if (bmp != null) {
+                cache.put(videoId, bmp)
+                main.post { onLoaded(bmp) }
             }
         }
     }
