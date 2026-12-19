@@ -539,7 +539,7 @@ class PlayerActivity : Activity() {
             )
             visibility = View.VISIBLE
         }
-        root.addView(bottomMask, FrameLayout.LayoutParams(MATCH_P, u(120), Gravity.BOTTOM))
+        root.addView(bottomMask, FrameLayout.LayoutParams(MATCH_P, u(170), Gravity.BOTTOM))
         // cobre as sugestões de vídeo que o YouTube mostra quando o vídeo termina
         endCover = View(this).apply {
             setBackgroundColor(Color.BLACK)
@@ -1271,7 +1271,7 @@ class PlayerActivity : Activity() {
             <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
             <style>
               html,body{margin:0;height:100%;background:#000;overflow:hidden}
-              iframe{position:absolute;top:0;left:0;width:100%;height:100%;border:0}
+              iframe{position:absolute;top:-16vh;left:0;width:100%;height:132vh;border:0}
             </style></head><body>
             <iframe id="yt" src="$src" referrerpolicy="strict-origin"
               allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>
