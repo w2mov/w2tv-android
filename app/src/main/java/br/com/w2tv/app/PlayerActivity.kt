@@ -340,6 +340,7 @@ class PlayerActivity : Activity() {
     // interface própria
     private lateinit var splash: View
     private lateinit var topMask: View
+    private lateinit var bottomMask: View
     private lateinit var endCover: View
     private var maskPaused = false
     private lateinit var controls: View
@@ -381,7 +382,7 @@ class PlayerActivity : Activity() {
 
     private val hideOverlayR = Runnable { hideOverlay() }
     private val hideSeekToastR = Runnable { seekToast.visibility = View.GONE }
-    private val hideMaskR = Runnable { if (!maskPaused) topMask.visibility = View.GONE }
+    private val hideMaskR = Runnable { if (!maskPaused) setMasks(View.GONE) }
     private val hideSplashR = Runnable { hideSplash() }
     private val applySeekR = Runnable { applySeek() }
     private val countdownR = object : Runnable {
@@ -530,6 +531,15 @@ class PlayerActivity : Activity() {
             visibility = View.VISIBLE
         }
         root.addView(topMask, FrameLayout.LayoutParams(MATCH_P, u(96), Gravity.TOP))
+        // tarja embaixo: esconde "Mais vídeos" e a logo do YouTube (aparecem no começo e na pausa)
+        bottomMask = View(this).apply {
+            background = GradientDrawable(
+                GradientDrawable.Orientation.BOTTOM_TOP,
+                intArrayOf(Color.BLACK, Color.BLACK, Color.argb(0, 0, 0, 0))
+            )
+            visibility = View.VISIBLE
+        }
+        root.addView(bottomMask, FrameLayout.LayoutParams(MATCH_P, u(120), Gravity.BOTTOM))
         // cobre as sugestões de vídeo que o YouTube mostra quando o vídeo termina
         endCover = View(this).apply {
             setBackgroundColor(Color.BLACK)
@@ -805,9 +815,14 @@ class PlayerActivity : Activity() {
         return root
     }
 
+    private fun setMasks(v: Int) {
+        topMask.visibility = v
+        if (::bottomMask.isInitialized) bottomMask.visibility = v
+    }
+
     /** Mantém a tarja do topo por `ms` milissegundos (título do YouTube some sozinho depois). */
     private fun maskTop(ms: Long) {
-        topMask.visibility = View.VISIBLE
+        setMasks(View.VISIBLE)
         handler.removeCallbacks(hideMaskR)
         handler.postDelayed(hideMaskR, ms)
     }
@@ -909,7 +924,7 @@ class PlayerActivity : Activity() {
         if (state == 2 && !maskPaused) {
             maskPaused = true
             handler.removeCallbacks(hideMaskR)
-            topMask.visibility = View.VISIBLE
+            setMasks(View.VISIBLE)
         } else if (state != 2 && maskPaused) {
             maskPaused = false
             maskTop(2500)
