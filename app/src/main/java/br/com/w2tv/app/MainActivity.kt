@@ -732,10 +732,20 @@ class MainActivity : Activity() {
             )
             visibility = View.GONE
         }
+        // ícone de play no card selecionado (como no Globoplay)
+        val playOverlay = FrameLayout(this).apply {
+            setBackgroundColor(Color.argb(70, 0, 0, 0))
+            alpha = 0f
+            val pl = FrameLayout.LayoutParams(u(40), u(46), Gravity.CENTER)
+            pl.bottomMargin = u(18) // um pouco acima do centro, para não brigar com o título
+            addView(PlayTriangleView(this@MainActivity), pl)
+        }
         val card = makeCard(u(12), { openPlayer(v.id, queue) }) { focused ->
             titleView.visibility = if (focused) View.VISIBLE else View.GONE
+            playOverlay.animate().alpha(if (focused) 1f else 0f).setDuration(150).start()
         }
         card.addView(img, FrameLayout.LayoutParams(MATCH, MATCH))
+        card.addView(playOverlay, FrameLayout.LayoutParams(MATCH, MATCH))
         card.addView(titleView, FrameLayout.LayoutParams(MATCH, WRAP, Gravity.BOTTOM))
         Thumbs.load(v.id) { bmp -> img.setImageBitmap(bmp) }
         return card
