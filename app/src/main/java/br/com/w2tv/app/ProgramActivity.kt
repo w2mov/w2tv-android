@@ -732,6 +732,14 @@ class ProgramActivity : Activity() {
             )
         }
 
+        // ícone de play que aparece no card selecionado (como no Globoplay)
+        val playOverlay = FrameLayout(this).apply {
+            setBackgroundColor(Color.argb(70, 0, 0, 0))
+            alpha = 0f
+            addView(PlayTriangleView(this@ProgramActivity), FrameLayout.LayoutParams(u(62), u(70), Gravity.CENTER))
+        }
+        imgWrap.addView(playOverlay, FrameLayout.LayoutParams(MATCH, MATCH))
+
         val title = TextView(this).apply {
             text = v.title
             setTextColor(Color.WHITE)
@@ -766,6 +774,7 @@ class ProgramActivity : Activity() {
             setOnFocusChangeListener { view, f ->
                 val sc = if (f) 1.05f else 1f
                 view.animate().scaleX(sc).scaleY(sc).setDuration(120).start()
+                playOverlay.animate().alpha(if (f) 1f else 0f).setDuration(150).start()
                 if (f) {
                     heroTo(v)
                     scrollToRow(view)
