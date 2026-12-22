@@ -381,20 +381,16 @@ class MainActivity : Activity() {
             l1.leftMargin = u(46)
             addView(home, l1)
             val l2 = lp(WRAP, u(58))
-            l2.leftMargin = u(18)
+            l2.leftMargin = u(26)
             addView(search, l2)
             val l3 = lp(WRAP, u(58))
-            l3.leftMargin = u(18)
+            l3.leftMargin = u(26)
             addView(settings, l3)
             addView(View(this@MainActivity), lp(0, 1).also { it.weight = 1f })
             addView(clock)
         }
     }
 
-    /**
-     * Botão da barra de cima no modelo "expansão": parado mostra só o ícone num círculo;
-     * quando o seletor chega, a pílula se abre para o lado e o nome aparece.
-     */
     private fun navItem(iconRes: Int, label: String, selected: Boolean, onClick: () -> Unit): View {
         val idle = if (selected) yellow else Color.WHITE
         val iconView = ImageView(this).apply {
@@ -403,45 +399,26 @@ class MainActivity : Activity() {
         }
         val labelView = TextView(this).apply {
             text = label
-            setTextColor(Color.BLACK)
-            typeface = Typeface.DEFAULT_BOLD
-            px(26)
-            maxLines = 1
-            alpha = 0f
+            setTextColor(Color.WHITE)
+            px(28)
         }
-        val full = labelView.paint.measureText(label).toInt() + u(14)
-        val ll = lp(0, WRAP)
-        ll.leftMargin = 0
-        var anim: android.animation.ValueAnimator? = null
         return LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(u(13), 0, u(13), 0)
+            setPadding(u(24), 0, u(28), 0)
             isFocusable = true
             isClickable = true
             background = navBg(selected)
             addView(iconView, lp(u(32), u(32)))
-            addView(labelView, ll)
+            val tl = lp(WRAP, WRAP)
+            tl.leftMargin = u(12)
+            addView(labelView, tl)
             setOnClickListener { onClick() }
-            setOnFocusChangeListener { _, focused ->
+            setOnFocusChangeListener { v, focused ->
+                labelView.setTextColor(if (focused) Color.BLACK else Color.WHITE)
                 iconView.setColorFilter(if (focused) Color.BLACK else idle)
-                anim?.cancel()
-                val from = labelView.layoutParams.width.toFloat()
-                anim = android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
-                    duration = 200
-                    interpolator = android.view.animation.DecelerateInterpolator()
-                    addUpdateListener {
-                        val f = it.animatedValue as Float
-                        val target = if (focused) full else 0
-                        val w = (from + (target - from) * f).toInt()
-                        val p = labelView.layoutParams as LinearLayout.LayoutParams
-                        p.width = w
-                        p.leftMargin = (u(12) * (w.toFloat() / full)).toInt()
-                        labelView.layoutParams = p
-                        labelView.alpha = w.toFloat() / full
-                    }
-                    start()
-                }
+                val sc = if (focused) 1.08f else 1f
+                v.animate().scaleX(sc).scaleY(sc).setDuration(120).start()
             }
         }
     }
@@ -449,7 +426,7 @@ class MainActivity : Activity() {
     private fun navBg(selected: Boolean): StateListDrawable {
         fun box(fill: Int, stroke: Int, w: Int): GradientDrawable = GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
-            cornerRadius = u(29).toFloat()
+            cornerRadius = u(30).toFloat()
             setColor(fill)
             if (w > 0) setStroke(w, stroke)
         }
@@ -460,7 +437,7 @@ class MainActivity : Activity() {
             )
             addState(
                 intArrayOf(),
-                if (selected) box(Color.rgb(20, 24, 36), yellow, Math.max(2, u(3))) else box(Color.argb(40, 255, 255, 255), 0, 0)
+                if (selected) box(Color.rgb(20, 24, 36), yellow, Math.max(2, u(3))) else box(Color.TRANSPARENT, 0, 0)
             )
         }
     }
@@ -774,49 +751,20 @@ class MainActivity : Activity() {
         return card
     }
 
-    /**
-     * Item do Top 10 no estilo streaming: número gigante (contorno) à esquerda
-     * e o vídeo encostado nele. Ao selecionar, o número se enche de amarelo
-     * e a fileira desliza para o item ficar no começo.
-     */
-    private fun buildTopItem(v: Video, rank: Int): View {
-        val num = RankNumberView(this, rank.toString(), yellow)
-        val numW = if (rank >= 10) u(196) else u(118)
-        val overlap = u(30)
-        val card = buildTopCard(v)
-        // sombra na borda esquerda do vídeo, para ele "sair" de trás do número
-        val edge = View(this).apply {
-            background = GradientDrawable(
-                GradientDrawable.Orientation.LEFT_RIGHT,
-                intArrayOf(Color.argb(150, 0, 0, 0), Color.argb(0, 0, 0, 0))
-            )
-        }
-        (card as FrameLayout).addView(edge, FrameLayout.LayoutParams(u(34), MATCH, Gravity.START))
-        val item = FrameLayout(this).apply {
-            clipChildren = false
-            addView(num, FrameLayout.LayoutParams(numW, MATCH, Gravity.START or Gravity.BOTTOM))
-            val cl = FrameLayout.LayoutParams(u(291), MATCH, Gravity.START)
-            cl.leftMargin = numW - overlap
-            addView(card, cl)
-        }
-        val prev = card.onFocusChangeListener
-        card.setOnFocusChangeListener { view, f ->
-            prev?.onFocusChange(view, f)
-            num.setActive(f)
-            num.pivotX = num.width.toFloat()
-            num.pivotY = num.height.toFloat()
-            val ns = if (f) 1.06f else 1f
-            num.animate().scaleX(ns).scaleY(ns).setDuration(180).start()
-            if (f) {
-                val sc = topRow.parent as? HorizontalScrollView
-                sc?.post { sc.smoothScrollTo(Math.max(0, item.left - u(10)), 0) }
+    private fun buildTopCard(v: Video, rank: Int): View {
+        val card = buildVideoCard(v, topAll)
+        val badge = TextView(this).apply {
+            text = "#$rank"
+            setTextColor(Color.BLACK)
+            typeface = Typeface.DEFAULT_BOLD
+            px(26)
+            setPadding(u(12), u(4), u(12), u(4))
+            background = GradientDrawable().apply {
+                setColor(yellow)
+                cornerRadii = floatArrayOf(0f, 0f, 0f, 0f, u(10).toFloat(), u(10).toFloat(), 0f, 0f)
             }
         }
-        return item
-    }
-
-    private fun buildTopCard(v: Video): View {
-        val card = buildVideoCard(v, topAll)
+        card.addView(badge, FrameLayout.LayoutParams(WRAP, WRAP, Gravity.TOP or Gravity.START))
         if (v.viewsText.isNotBlank()) {
             val views = TextView(this).apply {
                 text = v.viewsText
@@ -882,12 +830,7 @@ class MainActivity : Activity() {
         topAll = list.take(10)
         topRow.removeAllViews()
         // mostra os 10 vídeos, sem botão "Ver mais"
-        for (i in topAll.indices) {
-            val item = buildTopItem(topAll[i], i + 1)
-            val l = LinearLayout.LayoutParams(WRAP, u(140))
-            l.rightMargin = u(8)
-            topRow.addView(item, l)
-        }
+        for (i in topAll.indices) topRow.addView(buildTopCard(topAll[i], i + 1), cardLp(u(291), u(140)))
     }
 
     private fun loadTop() {
