@@ -714,7 +714,7 @@ class MainActivity : Activity() {
         return card
     }
 
-    private fun buildVideoCard(v: Video, queue: List<Video>? = null): FrameLayout {
+    private fun buildVideoCard(v: Video, queue: List<Video>? = null, hoverTitle: Boolean = true): FrameLayout {
         val img = ImageView(this).apply {
             scaleType = ImageView.ScaleType.CENTER_CROP
             setBackgroundColor(Color.rgb(25, 30, 42))
@@ -741,7 +741,7 @@ class MainActivity : Activity() {
             addView(PlayTriangleView(this@MainActivity), pl)
         }
         val card = makeCard(u(12), { openPlayer(v.id, queue) }) { focused ->
-            titleView.visibility = if (focused) View.VISIBLE else View.GONE
+            titleView.visibility = if (focused && hoverTitle) View.VISIBLE else View.GONE
             playOverlay.animate().alpha(if (focused) 1f else 0f).setDuration(150).start()
         }
         card.addView(img, FrameLayout.LayoutParams(MATCH, MATCH))
@@ -751,44 +751,62 @@ class MainActivity : Activity() {
         return card
     }
 
+    /**
+     * Card do Top 10 no estilo Globoplay: número grande branco no canto de baixo,
+     * com o título e a data ao lado, sobre um degradê escuro.
+     */
     private fun buildTopCard(v: Video, rank: Int): View {
-        val card = buildVideoCard(v, topAll)
-        // selo de posição: quadrado escuro com borda amarela, "TOP" pequeno e o número grande;
-        // quando o vídeo é selecionado, o selo fica amarelo com texto preto
-        val numTv = TextView(this).apply {
+        val card = buildVideoCard(v, topAll, hoverTitle = false)
+        val shade = View(this).apply {
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(Color.argb(0, 0, 0, 0), Color.argb(120, 0, 0, 0), Color.argb(235, 0, 0, 0))
+            )
+        }
+        card.addView(shade, FrameLayout.LayoutParams(MATCH, u(120), Gravity.BOTTOM))
+        val num = TextView(this).apply {
             text = rank.toString()
             setTextColor(Color.WHITE)
-            typeface = Typeface.create("sans-serif-condensed", Typeface.BOLD)
-            px(if (rank >= 10) 30 else 36)
-            gravity = Gravity.CENTER
+            typeface = Typeface.create("sans-serif", Typeface.BOLD)
+            px(if (rank >= 10) 62 else 72)
             includeFontPadding = false
+            letterSpacing = -0.04f
+            setShadowLayer(10f, 0f, 2f, Color.argb(200, 0, 0, 0))
         }
-        val idleBg = GradientDrawable().apply {
-            setColor(Color.argb(215, 10, 12, 20))
-            cornerRadius = u(9).toFloat()
-            setStroke(Math.max(2, u(2)), yellow)
+        val title = TextView(this).apply {
+            text = v.title
+            setTextColor(Color.WHITE)
+            typeface = Typeface.DEFAULT_BOLD
+            px(19)
+            maxLines = 2
+            ellipsize = TextUtils.TruncateAt.END
+            setLineSpacing(0f, 0.95f)
+            setShadowLayer(6f, 0f, 1f, Color.BLACK)
         }
-        val focusBg = GradientDrawable().apply {
-            setColor(yellow)
-            cornerRadius = u(9).toFloat()
+        val pub = YouTubeFeed.parseIso(v.published)
+        val meta = TextView(this).apply {
+            text = if (pub > 0L) java.text.SimpleDateFormat("dd/MM/yyyy", java.util.Locale("pt", "BR")).format(java.util.Date(pub)) else "W2TV"
+            setTextColor(Color.argb(200, 255, 255, 255))
+            px(16)
+            maxLines = 1
         }
-        val badge = LinearLayout(this).apply {
+        val texts = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            background = idleBg
-            elevation = u(4).toFloat()
-            addView(numTv, lp(WRAP, WRAP))
+            addView(title, lp(MATCH, WRAP))
+            addView(meta, lp(MATCH, WRAP))
         }
-        val bl = FrameLayout.LayoutParams(u(54), u(54), Gravity.TOP or Gravity.START)
-        bl.leftMargin = u(10)
-        bl.topMargin = u(10)
-        card.addView(badge, bl)
-        val prevFocus = card.onFocusChangeListener
-        card.setOnFocusChangeListener { view, f ->
-            prevFocus?.onFocusChange(view, f)
-            badge.background = if (f) focusBg else idleBg
-            numTv.setTextColor(if (f) Color.BLACK else Color.WHITE)
+        val bottom = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.BOTTOM
+            setPadding(u(14), 0, u(12), u(10))
+            addView(num, lp(WRAP, WRAP))
+            val tl = lp(0, WRAP)
+            tl.weight = 1f
+            tl.leftMargin = u(10)
+            tl.bottomMargin = u(6)
+            addView(texts, tl)
         }
+        card.addView(bottom, FrameLayout.LayoutParams(MATCH, WRAP, Gravity.BOTTOM))
         return card
     }
 
@@ -839,7 +857,7 @@ class MainActivity : Activity() {
         topAll = list.take(10)
         topRow.removeAllViews()
         // mostra os 10 vídeos, sem botão "Ver mais"
-        for (i in topAll.indices) topRow.addView(buildTopCard(topAll[i], i + 1), cardLp(u(291), u(140)))
+        for (i in topAll.indices) topRow.addView(buildTopCard(topAll[i], i + 1), cardLp(u(300), u(210)))
     }
 
     private fun loadTop() {
