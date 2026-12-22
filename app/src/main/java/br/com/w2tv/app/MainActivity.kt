@@ -758,9 +758,17 @@ class MainActivity : Activity() {
      */
     private fun buildTopItem(v: Video, rank: Int): View {
         val num = RankNumberView(this, rank.toString(), yellow)
-        val numW = if (rank >= 10) u(176) else u(104)
-        val overlap = u(22)
+        val numW = if (rank >= 10) u(196) else u(118)
+        val overlap = u(30)
         val card = buildTopCard(v)
+        // sombra na borda esquerda do vídeo, para ele "sair" de trás do número
+        val edge = View(this).apply {
+            background = GradientDrawable(
+                GradientDrawable.Orientation.LEFT_RIGHT,
+                intArrayOf(Color.argb(150, 0, 0, 0), Color.argb(0, 0, 0, 0))
+            )
+        }
+        (card as FrameLayout).addView(edge, FrameLayout.LayoutParams(u(34), MATCH, Gravity.START))
         val item = FrameLayout(this).apply {
             clipChildren = false
             addView(num, FrameLayout.LayoutParams(numW, MATCH, Gravity.START or Gravity.BOTTOM))
@@ -772,6 +780,10 @@ class MainActivity : Activity() {
         card.setOnFocusChangeListener { view, f ->
             prev?.onFocusChange(view, f)
             num.setActive(f)
+            num.pivotX = num.width.toFloat()
+            num.pivotY = num.height.toFloat()
+            val ns = if (f) 1.06f else 1f
+            num.animate().scaleX(ns).scaleY(ns).setDuration(180).start()
             if (f) {
                 val sc = topRow.parent as? HorizontalScrollView
                 sc?.post { sc.smoothScrollTo(Math.max(0, item.left - u(10)), 0) }

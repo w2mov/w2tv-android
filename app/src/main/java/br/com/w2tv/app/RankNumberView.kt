@@ -4,6 +4,8 @@ import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.LinearGradient
+import android.graphics.Shader
 import android.graphics.Paint
 import android.graphics.Typeface
 import android.view.View
@@ -40,17 +42,27 @@ class RankNumberView(ctx: Context, private val label: String, private val yellow
         }
     }
 
+    private var gradH = -1f
+
     override fun onDraw(canvas: Canvas) {
         val h = height.toFloat()
-        val size = h * 1.05f
+        val size = h * 1.12f
         stroke.textSize = size
         solid.textSize = size
-        stroke.strokeWidth = h * 0.025f
-        // contorno: cinza-dourado apagado → amarelo quando selecionado
-        val a = (150 + 105 * fill).toInt()
-        stroke.color = Color.argb(a, Color.red(yellow), Color.green(yellow), Color.blue(yellow))
-        val x = width.toFloat()
-        val y = h * 0.95f
+        stroke.strokeWidth = h * 0.03f
+        if (gradH != h) {
+            // preenchimento em degradê: amarelo vivo em cima, dourado embaixo
+            solid.shader = LinearGradient(0f, h * 0.15f, 0f, h,
+                intArrayOf(Color.rgb(255, 222, 89), yellow, Color.rgb(196, 140, 16)), null, Shader.TileMode.CLAMP)
+            gradH = h
+        }
+        // contorno: branco apagado parado → amarelo quando selecionado
+        val r = (200 + (Color.red(yellow) - 200) * fill).toInt()
+        val g = (200 + (Color.green(yellow) - 200) * fill).toInt()
+        val b = (210 + (Color.blue(yellow) - 210) * fill).toInt()
+        stroke.color = Color.argb((110 + 145 * fill).toInt(), r, g, b)
+        val x = width.toFloat() - h * 0.02f
+        val y = h * 0.985f
         if (fill > 0f) {
             solid.alpha = (255 * fill).toInt()
             canvas.drawText(label, x, y, solid)
