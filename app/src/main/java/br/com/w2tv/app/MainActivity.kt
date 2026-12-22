@@ -381,16 +381,20 @@ class MainActivity : Activity() {
             l1.leftMargin = u(46)
             addView(home, l1)
             val l2 = lp(WRAP, u(58))
-            l2.leftMargin = u(26)
+            l2.leftMargin = u(18)
             addView(search, l2)
             val l3 = lp(WRAP, u(58))
-            l3.leftMargin = u(26)
+            l3.leftMargin = u(18)
             addView(settings, l3)
             addView(View(this@MainActivity), lp(0, 1).also { it.weight = 1f })
             addView(clock)
         }
     }
 
+    /**
+     * Botão da barra de cima no modelo "expansão": parado mostra só o ícone num círculo;
+     * quando o seletor chega, a pílula se abre para o lado e o nome aparece.
+     */
     private fun navItem(iconRes: Int, label: String, selected: Boolean, onClick: () -> Unit): View {
         val idle = if (selected) yellow else Color.WHITE
         val iconView = ImageView(this).apply {
@@ -399,26 +403,45 @@ class MainActivity : Activity() {
         }
         val labelView = TextView(this).apply {
             text = label
-            setTextColor(Color.WHITE)
-            px(28)
+            setTextColor(Color.BLACK)
+            typeface = Typeface.DEFAULT_BOLD
+            px(26)
+            maxLines = 1
+            alpha = 0f
         }
+        val full = labelView.paint.measureText(label).toInt() + u(14)
+        val ll = lp(0, WRAP)
+        ll.leftMargin = 0
+        var anim: android.animation.ValueAnimator? = null
         return LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(u(24), 0, u(28), 0)
+            setPadding(u(13), 0, u(13), 0)
             isFocusable = true
             isClickable = true
             background = navBg(selected)
             addView(iconView, lp(u(32), u(32)))
-            val tl = lp(WRAP, WRAP)
-            tl.leftMargin = u(12)
-            addView(labelView, tl)
+            addView(labelView, ll)
             setOnClickListener { onClick() }
-            setOnFocusChangeListener { v, focused ->
-                labelView.setTextColor(if (focused) Color.BLACK else Color.WHITE)
+            setOnFocusChangeListener { _, focused ->
                 iconView.setColorFilter(if (focused) Color.BLACK else idle)
-                val sc = if (focused) 1.08f else 1f
-                v.animate().scaleX(sc).scaleY(sc).setDuration(120).start()
+                anim?.cancel()
+                val from = labelView.layoutParams.width.toFloat()
+                anim = android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
+                    duration = 200
+                    interpolator = android.view.animation.DecelerateInterpolator()
+                    addUpdateListener {
+                        val f = it.animatedValue as Float
+                        val target = if (focused) full else 0
+                        val w = (from + (target - from) * f).toInt()
+                        val p = labelView.layoutParams as LinearLayout.LayoutParams
+                        p.width = w
+                        p.leftMargin = (u(12) * (w.toFloat() / full)).toInt()
+                        labelView.layoutParams = p
+                        labelView.alpha = w.toFloat() / full
+                    }
+                    start()
+                }
             }
         }
     }
@@ -426,7 +449,7 @@ class MainActivity : Activity() {
     private fun navBg(selected: Boolean): StateListDrawable {
         fun box(fill: Int, stroke: Int, w: Int): GradientDrawable = GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
-            cornerRadius = u(30).toFloat()
+            cornerRadius = u(29).toFloat()
             setColor(fill)
             if (w > 0) setStroke(w, stroke)
         }
@@ -437,7 +460,7 @@ class MainActivity : Activity() {
             )
             addState(
                 intArrayOf(),
-                if (selected) box(Color.rgb(20, 24, 36), yellow, Math.max(2, u(3))) else box(Color.TRANSPARENT, 0, 0)
+                if (selected) box(Color.rgb(20, 24, 36), yellow, Math.max(2, u(3))) else box(Color.argb(40, 255, 255, 255), 0, 0)
             )
         }
     }
