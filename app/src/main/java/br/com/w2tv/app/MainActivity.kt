@@ -751,20 +751,37 @@ class MainActivity : Activity() {
         return card
     }
 
-    private fun buildTopCard(v: Video, rank: Int): View {
-        val card = buildVideoCard(v, topAll)
-        val badge = TextView(this).apply {
-            text = "#$rank"
-            setTextColor(Color.BLACK)
-            typeface = Typeface.DEFAULT_BOLD
-            px(26)
-            setPadding(u(12), u(4), u(12), u(4))
-            background = GradientDrawable().apply {
-                setColor(yellow)
-                cornerRadii = floatArrayOf(0f, 0f, 0f, 0f, u(10).toFloat(), u(10).toFloat(), 0f, 0f)
+    /**
+     * Item do Top 10 no estilo streaming: número gigante (contorno) à esquerda
+     * e o vídeo encostado nele. Ao selecionar, o número se enche de amarelo
+     * e a fileira desliza para o item ficar no começo.
+     */
+    private fun buildTopItem(v: Video, rank: Int): View {
+        val num = RankNumberView(this, rank.toString(), yellow)
+        val numW = if (rank >= 10) u(176) else u(104)
+        val overlap = u(22)
+        val card = buildTopCard(v)
+        val item = FrameLayout(this).apply {
+            clipChildren = false
+            addView(num, FrameLayout.LayoutParams(numW, MATCH, Gravity.START or Gravity.BOTTOM))
+            val cl = FrameLayout.LayoutParams(u(291), MATCH, Gravity.START)
+            cl.leftMargin = numW - overlap
+            addView(card, cl)
+        }
+        val prev = card.onFocusChangeListener
+        card.setOnFocusChangeListener { view, f ->
+            prev?.onFocusChange(view, f)
+            num.setActive(f)
+            if (f) {
+                val sc = topRow.parent as? HorizontalScrollView
+                sc?.post { sc.smoothScrollTo(Math.max(0, item.left - u(10)), 0) }
             }
         }
-        card.addView(badge, FrameLayout.LayoutParams(WRAP, WRAP, Gravity.TOP or Gravity.START))
+        return item
+    }
+
+    private fun buildTopCard(v: Video): View {
+        val card = buildVideoCard(v, topAll)
         if (v.viewsText.isNotBlank()) {
             val views = TextView(this).apply {
                 text = v.viewsText
@@ -830,7 +847,12 @@ class MainActivity : Activity() {
         topAll = list.take(10)
         topRow.removeAllViews()
         // mostra os 10 vídeos, sem botão "Ver mais"
-        for (i in topAll.indices) topRow.addView(buildTopCard(topAll[i], i + 1), cardLp(u(291), u(140)))
+        for (i in topAll.indices) {
+            val item = buildTopItem(topAll[i], i + 1)
+            val l = LinearLayout.LayoutParams(WRAP, u(140))
+            l.rightMargin = u(8)
+            topRow.addView(item, l)
+        }
     }
 
     private fun loadTop() {
