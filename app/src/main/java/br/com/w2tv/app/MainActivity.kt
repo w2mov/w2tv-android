@@ -753,18 +753,55 @@ class MainActivity : Activity() {
 
     private fun buildTopCard(v: Video, rank: Int): View {
         val card = buildVideoCard(v, topAll)
-        val badge = TextView(this).apply {
-            text = "#$rank"
-            setTextColor(Color.BLACK)
+        // selo de posição: quadrado escuro com borda amarela, "TOP" pequeno e o número grande;
+        // quando o vídeo é selecionado, o selo fica amarelo com texto preto
+        val topTv = TextView(this).apply {
+            text = "TOP"
+            setTextColor(yellow)
             typeface = Typeface.DEFAULT_BOLD
-            px(26)
-            setPadding(u(12), u(4), u(12), u(4))
-            background = GradientDrawable().apply {
-                setColor(yellow)
-                cornerRadii = floatArrayOf(0f, 0f, 0f, 0f, u(10).toFloat(), u(10).toFloat(), 0f, 0f)
-            }
+            px(13)
+            letterSpacing = 0.18f
+            gravity = Gravity.CENTER
+            includeFontPadding = false
         }
-        card.addView(badge, FrameLayout.LayoutParams(WRAP, WRAP, Gravity.TOP or Gravity.START))
+        val numTv = TextView(this).apply {
+            text = rank.toString()
+            setTextColor(Color.WHITE)
+            typeface = Typeface.create("sans-serif-condensed", Typeface.BOLD)
+            px(if (rank >= 10) 30 else 34)
+            gravity = Gravity.CENTER
+            includeFontPadding = false
+        }
+        val idleBg = GradientDrawable().apply {
+            setColor(Color.argb(215, 10, 12, 20))
+            cornerRadius = u(9).toFloat()
+            setStroke(Math.max(2, u(2)), yellow)
+        }
+        val focusBg = GradientDrawable().apply {
+            setColor(yellow)
+            cornerRadius = u(9).toFloat()
+        }
+        val badge = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            background = idleBg
+            elevation = u(4).toFloat()
+            addView(topTv, lp(WRAP, WRAP))
+            val nl = lp(WRAP, WRAP)
+            nl.topMargin = u(2)
+            addView(numTv, nl)
+        }
+        val bl = FrameLayout.LayoutParams(u(58), u(62), Gravity.TOP or Gravity.START)
+        bl.leftMargin = u(10)
+        bl.topMargin = u(10)
+        card.addView(badge, bl)
+        val prevFocus = card.onFocusChangeListener
+        card.setOnFocusChangeListener { view, f ->
+            prevFocus?.onFocusChange(view, f)
+            badge.background = if (f) focusBg else idleBg
+            topTv.setTextColor(if (f) Color.BLACK else yellow)
+            numTv.setTextColor(if (f) Color.BLACK else Color.WHITE)
+        }
         if (v.viewsText.isNotBlank()) {
             val views = TextView(this).apply {
                 text = v.viewsText
