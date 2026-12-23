@@ -339,6 +339,7 @@ class PlayerActivity : Activity() {
 
     // interface própria
     private lateinit var splash: View
+    private lateinit var videoCover: View
     private lateinit var topMask: View
     private lateinit var bottomMask: View
     private lateinit var endCover: View
@@ -521,6 +522,23 @@ class PlayerActivity : Activity() {
     private fun buildUi(): View {
         val root = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }
         root.addView(webView, FrameLayout.LayoutParams(MATCH_P, MATCH_P))
+
+        // capa preta: esconde a tela de carregamento do YouTube (capa + play vermelho)
+        // ao trocar de vídeo, até ele começar a tocar de verdade
+        videoCover = View(this).apply {
+            setBackgroundColor(Color.BLACK)
+            visibility = View.GONE
+        }
+        root.addView(videoCover, FrameLayout.LayoutParams(MATCH_P, MATCH_P))
+
+        // camada invisível por cima do vídeo: o toque nunca chega ao player do YouTube
+        // (assim ele não mostra a interface dele); um toque abre/fecha os botões do W2TV
+        val touchBlock = View(this).apply {
+            isClickable = true
+            isFocusable = false
+            setOnClickListener { if (controlsVisible) hideControlsNow() else showControls(null) }
+        }
+        root.addView(touchBlock, FrameLayout.LayoutParams(MATCH_P, MATCH_P))
 
         // tarja preta por cima do título/botões do YouTube (aparecem nos primeiros segundos e na pausa)
         topMask = View(this).apply {
@@ -938,7 +956,18 @@ class PlayerActivity : Activity() {
         plLen = plCount
         if (id.isNotEmpty()) curId = id
         if (title.isNotEmpty()) curTitle = title
-        if (state == 1 || state == 2) hideSplash()
+        // só tira a tela de carregamento quando o vídeo TOCA (pausado no começo = tela do YouTube com o play vermelho)
+        if (state == 1) {
+            hideSplash()
+            if (videoCover.visibility == View.VISIBLE) videoCover.animate().alpha(0f).setDuration(200).withEndAction { videoCover.visibility = View.GONE }.start()
+        } else if (state == 2 && splash.visibility == View.VISIBLE) {
+            webView.evaluateJavascript("playV()", null) // autoplay travou: dá o play por baixo da capa
+        } else if ((state == -1 || state == 5 || (state == 3 && t < 1.0)) && splash.visibility != View.VISIBLE && !curLive) {
+            if (videoCover.visibility != View.VISIBLE) {
+                videoCover.animate().cancel(); videoCover.alpha = 1f; videoCover.visibility = View.VISIBLE
+                handler.postDelayed({ videoCover.visibility = View.GONE }, 10_000L) // segurança: nunca fica preso
+            }
+        }
 
         // guarda o ponto do vídeo (continuar de onde parou), no máx. a cada 5 s
         val now = System.currentTimeMillis()
