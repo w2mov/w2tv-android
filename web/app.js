@@ -412,10 +412,23 @@ function toast(t) {
 }
 setInterval(() => ($("#clock").textContent = new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })), 1000);
 
+// No Android (TV ou celular) o botão leva para o APK do app da TV, em vez de instalar a versão web.
+const APK_URL = "https://github.com/w2mov/w2tv-android/releases/download/beta-latest/W2TV-beta.apk";
+const UA = navigator.userAgent || "";
+const IS_TV = /Android.*(TV|AFT|BRAVIA|SMART-TV|SmartTV|GoogleTV|Chromecast|MiBOX|Tizen|Web0S)|(\bTV\b.*Android)/i.test(UA) ||
+  (/Android/i.test(UA) && matchMedia("(pointer: none)").matches);
+const IS_ANDROID = /Android/i.test(UA);
+if (IS_ANDROID) {
+  const b = $("#install");
+  b.hidden = false;
+  b.textContent = IS_TV ? "Instalar app da TV" : "Baixar app Android";
+  b.onclick = () => { location.href = APK_URL; toast("Baixando o W2TV… depois abra o arquivo para instalar."); };
+}
+
 // botão "Instalar app" (Edge/Chrome no Windows)
 let installEvt = null;
-window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); installEvt = e; $("#install").hidden = false; });
-$("#install").onclick = async () => { if (!installEvt) return; installEvt.prompt(); await installEvt.userChoice; installEvt = null; $("#install").hidden = true; };
+window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); if (IS_ANDROID) return; installEvt = e; $("#install").hidden = false; });
+if (!IS_ANDROID) $("#install").onclick = async () => { if (!installEvt) return; installEvt.prompt(); await installEvt.userChoice; installEvt = null; $("#install").hidden = true; };
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 
 // a cada 5 min confere só os 50 vídeos mais novos (barato na cota) para ver se a live começou
