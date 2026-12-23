@@ -176,6 +176,25 @@ img{display:block}
 .pmi small{color:var(--muted)}
 .pmi:hover small,.pmi.focus small{color:#000a}
 
+/* player no celular */
+@media (max-width:800px){
+  .ptop{flex-wrap:wrap;gap:10px;padding:14px 14px 40px}
+  .ptitle{order:1;flex:1 1 calc(100% - 120px)}
+  .pbtn.pback{order:0}
+  .ptitle b{font-size:17px}
+  .pround{order:2;font-size:11px}
+  .pround i{width:38px;height:38px;font-size:22px}
+  .ptop .pbtn:not(.pback){order:3;padding:8px 12px;font-size:13px}
+  .pside{padding:10px 14px;font-size:14px}
+  .pside.l{left:10px}.pside.r{right:10px}
+  .pbottom{padding:50px 14px 16px}
+  .pseek{gap:10px;font-size:14px}
+  .pctl{gap:12px}
+  .pc{min-width:56px;height:46px;font-size:16px}
+  .pc.big{width:64px;height:64px}
+  .pc.fs{position:static}
+  #pmenu{left:14px;right:14px;top:auto;bottom:20px;min-width:0}
+}
 #toast{position:fixed;left:50%;bottom:40px;transform:translateX(-50%);z-index:60;background:#1c2232ee;padding:14px 26px;border-radius:30px;font-size:17px;box-shadow:0 6px 20px #0008}
 
 @media (max-width:800px){
