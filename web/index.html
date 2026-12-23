@@ -27,17 +27,40 @@
 
 <div id="player" hidden>
   <div id="yt"></div>
-  <div id="pbar">
-    <button class="pbtn" data-nav id="p-back">‹ Voltar</button>
-    <div class="ptitle"><b id="p-title"></b><span id="p-sub"></span></div>
-    <button class="pbtn" data-nav id="p-prev">‹ Anterior</button>
-    <button class="pbtn" data-nav id="p-next">Próximo ›</button>
-    <button class="pbtn" data-nav id="p-list">+ Minha Lista</button>
+  <div id="pclick"></div>
+  <div id="pload"><div class="spin"></div></div>
+  <div id="pui">
+    <div class="ptop">
+      <button class="pbtn pback" data-nav data-pnav id="p-back">‹ Voltar</button>
+      <div class="ptitle"><b id="p-title"></b><span id="p-sub"></span></div>
+      <button class="pround" data-nav data-pnav id="p-list"><i>+</i><span>Minha Lista</span></button>
+      <button class="pbtn" data-nav data-pnav id="p-cc">Legenda: Desativada</button>
+      <button class="pbtn" data-nav data-pnav id="p-rate">Velocidade</button>
+      <button class="pbtn" data-nav data-pnav id="p-opts">Opções</button>
+    </div>
+    <button class="pside l" data-nav data-pnav id="p-prev">‹ Anterior</button>
+    <button class="pside r" data-nav data-pnav id="p-next">Próximo ›</button>
+    <div class="pbottom">
+      <div class="pseek">
+        <span id="p-cur">0:00</span>
+        <div class="ptrack" data-nav data-pnav id="p-track" tabindex="0"><div class="pbuf" id="p-buf"></div><div class="pfill" id="p-fill"></div><div class="pknob" id="p-knob"><em id="p-tip"></em></div></div>
+        <span id="p-dur">0:00</span>
+        <button class="plive" data-nav data-pnav id="p-golive">● AO VIVO</button>
+      </div>
+      <div class="pctl">
+        <button class="pc" data-nav data-pnav id="p-back10">↺ 10</button>
+        <button class="pc big" data-nav data-pnav id="p-play">❚❚</button>
+        <button class="pc" data-nav data-pnav id="p-fwd10">10 ↻</button>
+        <button class="pc fs" data-nav data-pnav id="p-fs" title="Tela cheia">⛶</button>
+      </div>
+    </div>
   </div>
+  <div id="pmenu" hidden><h4 id="pm-title"></h4><div id="pm-items"></div></div>
 </div>
 
 <div id="toast" hidden></div>
 <script src="config.js"></script>
 <script src="app.js"></script>
+<script src="player.js"></script>
 </body>
 </html>

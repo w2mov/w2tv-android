@@ -1,0 +1,361 @@
+/* Player do W2TV para computador: mesmas opções do app da TV
+   (Voltar, Minha Lista, Legenda, Velocidade, Opções, Anterior/Próximo,
+   -10 / Play / +10, barra de tempo com bolinha, AO VIVO). */
+"use strict";
+
+const P = { yt: null, queue: [], i: 0, ready: false, live: false, raw: false, timer: 0, idle: 0,
+  dur: 0, cur: 0, scrub: -1, rate: 1, cc: false, ccTracks: [], pendingSeek: 0, lastId: "" };
+const S = {
+  get skip() { return store.get("skip", 10); },
+  get autoNext() { return store.get("autoNext", true); },
+  get quality() { return store.get("quality", "auto"); },
+};
+const QUALITIES = [["auto", "Automática"], ["hd1080", "1080p"], ["hd720", "720p"], ["large", "480p"], ["medium", "360p"]];
+const RATES = [0.5, 0.75, 1, 1.25, 1.5, 2];
+
+function loadYT() {
+  if (window.YT && YT.Player) return Promise.resolve();
+  return new Promise((res) => {
+    window.onYouTubeIframeAPIReady = res;
+    const s = document.createElement("script"); s.src = "https://www.youtube.com/iframe_api"; document.head.appendChild(s);
+  });
+}
+
+async function play(id, queue, liveRaw) {
+  P.queue = queue && queue.length ? queue : [DATA.byId[id] || { id, title: "" }];
+  P.i = Math.max(0, P.queue.findIndex((v) => v.id === id));
+  P.raw = !!liveRaw;
+  const pl = $("#player");
+  pl.hidden = false;
+  document.body.style.overflow = "hidden";
+  history.pushState({ player: 1 }, "");
+  closeMenu();
+  clearInterval(P.timer);
+  if (P.yt) { try { P.yt.destroy(); } catch (x) {} P.yt = null; }
+  $("#pload").classList.remove("off");
+
+  if (P.raw) {
+    // sem o id da live: endereço do YouTube que sempre aponta para a transmissão atual (controles do próprio YouTube)
+    $("#yt").innerHTML = `<iframe src="https://www.youtube.com/embed/live_stream?channel=${CHANNEL}&autoplay=1&rel=0" allow="autoplay; fullscreen; encrypted-media" allowfullscreen></iframe>`;
+    $("#pclick").hidden = true; $("#pui").hidden = true;
+    $("#pload").classList.add("off");
+    setTimeout(() => toast("Esc ou Voltar para sair da live"), 800);
+    return;
+  }
+  $("#pclick").hidden = false; $("#pui").hidden = false;
+  await loadYT();
+  $("#yt").innerHTML = '<div id="ytp"></div>';
+  P.ready = false;
+  P.yt = new YT.Player("ytp", {
+    width: "100%", height: "100%", videoId: P.queue[P.i].id,
+    playerVars: { autoplay: 1, controls: 0, disablekb: 1, fs: 0, rel: 0, iv_load_policy: 3, cc_load_policy: 0, playsinline: 1, modestbranding: 1, hl: "pt-BR", cc_lang_pref: "pt" },
+    events: {
+      onReady: onReady,
+      onStateChange: onState,
+      onError: (e) => {
+        const v = P.queue[P.i];
+        if (P.queue.length > 1 && P.i + 1 < P.queue.length) { toast("Este vídeo não pode tocar aqui. Indo para o próximo…"); step(1); }
+        else { toast("Este vídeo não pode tocar aqui. Abrindo no YouTube…"); window.open("https://www.youtube.com/watch?v=" + v.id, "_blank"); closePlayer(); }
+      },
+    },
+  });
+  updateBar();
+  show(true);
+  focusEl($("#p-play"), true);
+}
+
+function onReady(e) {
+  P.ready = true;
+  P.rate = 1;
+  startVideo();
+  P.timer = setInterval(tick, 250);
+}
+function startVideo() {
+  const v = P.queue[P.i];
+  P.lastId = v.id;
+  P.cc = false;
+  const w = watch()[v.id];
+  if (w && w.t > 15 && v.live !== "live") P.yt.seekTo(w.t, true);
+  P.yt.playVideo();
+  if (S.quality !== "auto") { try { P.yt.setPlaybackQuality(S.quality); } catch (x) {} }
+}
+function onState(e) {
+  if (e.data === 1) { $("#pload").classList.add("off"); applyCC(); try { P.yt.setPlaybackRate(P.rate); } catch (x) {} }
+  if (e.data === 0) {
+    const v = P.queue[P.i]; if (v) saveWatch(v, P.dur, P.dur);
+    if (S.autoNext && P.i + 1 < P.queue.length) step(1);
+    else show(true);
+  }
+  if (e.data === 2) show(true);
+  updatePlayBtn();
+}
+function applyCC() {
+  try {
+    if (P.cc) { P.yt.loadModule("captions"); P.yt.setOption("captions", "track", { languageCode: "pt" }); }
+    else { P.yt.unloadModule("captions"); P.yt.unloadModule("cc"); }
+  } catch (x) {}
+}
+
+let saveCount = 0;
+function tick() {
+  if (!P.ready || !P.yt || !P.yt.getCurrentTime) return;
+  const v = P.queue[P.i];
+  P.cur = P.yt.getCurrentTime() || 0;
+  P.dur = P.yt.getDuration() || 0;
+  const live = v && v.live === "live";
+  const shown = P.scrub >= 0 ? P.scrub : P.cur;
+  const pct = P.dur ? Math.min(100, (shown / P.dur) * 100) : 0;
+  $("#p-fill").style.width = pct + "%";
+  $("#p-knob").style.left = pct + "%";
+  $("#p-buf").style.width = ((P.yt.getVideoLoadedFraction() || 0) * 100) + "%";
+  $("#p-cur").textContent = fmtT(shown);
+  $("#p-tip").textContent = fmtT(shown);
+  $("#p-dur").textContent = live ? "" : fmtT(P.dur);
+  $("#p-golive").hidden = !live;
+  $("#p-golive").classList.toggle("behind", live && P.dur - P.cur > 30);
+  if (++saveCount % 20 === 0 && v && !live) saveWatch(v, P.cur, P.dur);
+}
+function fmtT(t) {
+  t = Math.max(0, Math.floor(t));
+  const h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), s = t % 60;
+  return (h ? h + ":" + String(m).padStart(2, "0") : m) + ":" + String(s).padStart(2, "0");
+}
+
+function updateBar() {
+  const v = P.queue[P.i] || {};
+  $("#p-title").textContent = v.title || "";
+  $("#p-sub").textContent = v.live === "live" ? "Ao vivo agora" : P.queue.length > 1 ? `${P.i + 1} de ${P.queue.length}` : (v.pub ? fmtDate(v.pub) : "");
+  $("#p-prev").hidden = P.i <= 0;
+  $("#p-next").hidden = P.i + 1 >= P.queue.length;
+  const inList = myList().some((x) => x.id === v.id);
+  $("#p-list").classList.toggle("on", inList);
+  $("#p-list i").textContent = inList ? "✓" : "+";
+  $("#p-cc").textContent = "Legenda: " + (P.cc ? "Português" : "Desativada");
+  $("#p-rate").textContent = "Velocidade: " + (P.rate === 1 ? "Normal" : P.rate + "x");
+  $("#p-back10").textContent = "↺ " + S.skip;
+  $("#p-fwd10").textContent = S.skip + " ↻";
+  updatePlayBtn();
+}
+function updatePlayBtn() {
+  const playing = P.yt && P.ready && P.yt.getPlayerState && P.yt.getPlayerState() === 1;
+  $("#p-play").textContent = playing ? "❚❚" : "▶";
+}
+
+function step(d) {
+  const n = P.i + d;
+  if (n < 0 || n >= P.queue.length || !P.yt) return;
+  const v = P.queue[P.i]; if (v && P.ready) saveWatch(v, P.cur, P.dur);
+  P.i = n;
+  $("#pload").classList.remove("off");
+  P.yt.loadVideoById(P.queue[n].id);
+  const w = watch()[P.queue[n].id];
+  if (w && w.t > 15) setTimeout(() => { try { P.yt.seekTo(w.t, true); } catch (x) {} }, 600);
+  updateBar();
+  show(true);
+}
+function toggle() {
+  if (!P.ready) return;
+  P.yt.getPlayerState() === 1 ? P.yt.pauseVideo() : P.yt.playVideo();
+  setTimeout(updatePlayBtn, 150);
+  show(true);
+}
+function seekBy(d) {
+  if (!P.ready) return;
+  const t = Math.max(0, Math.min(P.dur || 1e9, P.cur + d));
+  P.yt.seekTo(t, true);
+  P.cur = t;
+  toast((d > 0 ? "+" : "−") + Math.abs(d) + " s");
+}
+
+function closePlayer(fromPop) {
+  if ($("#player").hidden) return false;
+  try { const v = P.queue[P.i]; if (P.ready && v && v.live !== "live") saveWatch(v, P.cur, P.dur); } catch (x) {}
+  clearInterval(P.timer);
+  if (P.yt) { try { P.yt.destroy(); } catch (x) {} P.yt = null; }
+  P.ready = false;
+  $("#yt").innerHTML = "";
+  closeMenu();
+  $("#player").hidden = true;
+  document.body.style.overflow = "";
+  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  if (!fromPop) history.back();
+  route();
+  return true;
+}
+window.addEventListener("popstate", () => { if (!$("#player").hidden) closePlayer(true); });
+
+/* mostra os controles e esconde depois de 4 s sem mexer */
+function show(keep) {
+  const pl = $("#player");
+  pl.classList.remove("idle");
+  clearTimeout(P.idle);
+  P.idle = setTimeout(() => {
+    const paused = P.yt && P.ready && P.yt.getPlayerState() !== 1;
+    if (paused || !$("#pmenu").hidden || P.scrub >= 0) return;
+    pl.classList.add("idle");
+    document.activeElement && document.activeElement.blur();
+  }, keep ? 4000 : 3000);
+}
+const uiVisible = () => !$("#player").classList.contains("idle");
+
+/* ---------- menus (Legenda, Velocidade, Opções) ---------- */
+function openMenu(title, items, back) {
+  $("#pm-title").textContent = title;
+  const box = $("#pm-items");
+  box.innerHTML = "";
+  items.forEach((it) => {
+    const b = document.createElement("button");
+    b.className = "pmi" + (it.sel ? " sel" : "");
+    b.setAttribute("data-nav", ""); b.setAttribute("data-pmenu", "");
+    b.innerHTML = `<span>${esc(it.label)}</span>${it.value ? `<small>${esc(it.value)}</small>` : ""}`;
+    b.onclick = () => it.run();
+    box.appendChild(b);
+  });
+  $("#pmenu").hidden = false;
+  $("#pmenu").dataset.back = back || "";
+  show(true);
+  focusEl(box.querySelector(".sel") || box.firstChild, false);
+}
+function closeMenu() {
+  if ($("#pmenu").hidden) return false;
+  $("#pmenu").hidden = true;
+  return true;
+}
+function menuCC() {
+  openMenu("Legenda", [
+    { label: "Desativada", sel: !P.cc, run: () => { P.cc = false; applyCC(); done("Legenda desativada", "#p-cc"); } },
+    { label: "Português", sel: P.cc, run: () => { P.cc = true; applyCC(); done("Legenda em português (quando o vídeo tiver)", "#p-cc"); } },
+  ]);
+}
+function menuRate() {
+  openMenu("Velocidade", RATES.map((r) => ({
+    label: r === 1 ? "Normal" : r + "x", sel: P.rate === r,
+    run: () => { P.rate = r; try { P.yt.setPlaybackRate(r); } catch (x) {} done("Velocidade: " + (r === 1 ? "Normal" : r + "x"), "#p-rate"); },
+  })));
+}
+function menuOpts() {
+  const q = QUALITIES.find((x) => x[0] === S.quality);
+  openMenu("Opções", [
+    { label: "Pulo das setas", value: S.skip + " segundos", run: () => openMenu("Pulo das setas", [5, 10, 15, 30].map((n) => ({
+      label: n + " segundos", sel: S.skip === n, run: () => { store.set("skip", n); done("Pulo das setas: " + n + " s", "#p-opts"); } })), "opts") },
+    { label: "Próximo vídeo automático", value: S.autoNext ? "Ligado" : "Desligado", run: () => { store.set("autoNext", !S.autoNext); menuOpts(); } },
+    { label: "Qualidade", value: q ? q[1] : "Automática", run: () => openMenu("Qualidade", QUALITIES.map(([k, l]) => ({
+      label: l, sel: S.quality === k, run: () => {
+        store.set("quality", k);
+        try { P.yt.setPlaybackQuality(k === "auto" ? "default" : k); } catch (x) {}
+        done("Qualidade: " + l + (k === "auto" ? "" : " (o YouTube ajusta pela internet)"), "#p-opts");
+      } })), "opts") },
+    { label: "Tela cheia", value: document.fullscreenElement ? "Ligada" : "Desligada", run: () => { fullscreen(); closeMenu(); } },
+    { label: "Fechar", run: () => { closeMenu(); focusEl($("#p-opts")); } },
+  ]);
+}
+function done(msg, focusSel) { closeMenu(); updateBar(); toast(msg); focusEl($(focusSel)); }
+function fullscreen() {
+  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  else $("#player").requestFullscreen().catch(() => {});
+}
+
+/* ---------- botões e mouse ---------- */
+$("#p-back").onclick = () => closePlayer();
+$("#p-prev").onclick = () => step(-1);
+$("#p-next").onclick = () => step(1);
+$("#p-list").onclick = () => { toggleList(P.queue[P.i]); updateBar(); };
+$("#p-cc").onclick = menuCC;
+$("#p-rate").onclick = menuRate;
+$("#p-opts").onclick = menuOpts;
+$("#p-play").onclick = toggle;
+$("#p-back10").onclick = () => seekBy(-S.skip);
+$("#p-fwd10").onclick = () => seekBy(S.skip);
+$("#p-fs").onclick = fullscreen;
+$("#p-golive").onclick = () => { if (P.ready) { P.yt.seekTo(P.dur + 60, true); toast("Indo para o ao vivo"); } };
+
+let clickT = 0;
+$("#pclick").addEventListener("click", () => {
+  if (closeMenu()) return;
+  clearTimeout(clickT);
+  clickT = setTimeout(toggle, 220); // espera para ver se é clique duplo
+});
+$("#pclick").addEventListener("dblclick", () => { clearTimeout(clickT); fullscreen(); });
+$("#player").addEventListener("mousemove", () => show(false));
+
+// barra de tempo: clicar ou arrastar
+const track = $("#p-track");
+function trackAt(ev) {
+  const r = track.getBoundingClientRect();
+  return Math.max(0, Math.min(1, (ev.clientX - r.left) / r.width)) * (P.dur || 0);
+}
+track.addEventListener("pointerdown", (ev) => {
+  if (!P.ready || !P.dur) return;
+  track.setPointerCapture(ev.pointerId);
+  P.scrub = trackAt(ev); track.classList.add("scrub"); tick();
+  const move = (e2) => { P.scrub = trackAt(e2); tick(); };
+  const up = (e2) => {
+    track.removeEventListener("pointermove", move);
+    track.removeEventListener("pointerup", up);
+    P.yt.seekTo(trackAt(e2), true); P.cur = trackAt(e2);
+    P.scrub = -1; track.classList.remove("scrub"); show(true);
+  };
+  track.addEventListener("pointermove", move);
+  track.addEventListener("pointerup", up);
+});
+
+/* ---------- teclado / controle (igual ao app da TV) ---------- */
+function playerKey(e) {
+  const k = e.key;
+  const ae = document.activeElement;
+  const onTrack = ae === track;
+  if (P.raw) { if (k === "Escape" || k === "Backspace" || k === "BrowserBack") { e.preventDefault(); closePlayer(); } return; }
+
+  // menu aberto: setas só dentro do menu
+  if (!$("#pmenu").hidden) {
+    if (k === "ArrowUp" || k === "ArrowDown") {
+      e.preventDefault();
+      const items = $$("#pm-items .pmi"); let i = items.indexOf(ae);
+      i = k === "ArrowDown" ? Math.min(items.length - 1, i + 1) : Math.max(0, i - 1);
+      focusEl(items[i]);
+    } else if (k === "Enter" || k === " ") { e.preventDefault(); ae && ae.click(); }
+    else if (k === "Escape" || k === "Backspace" || k === "BrowserBack" || k === "ArrowLeft") {
+      e.preventDefault();
+      if ($("#pmenu").dataset.back === "opts") menuOpts(); else { closeMenu(); focusEl($("#p-opts")); }
+    }
+    show(true);
+    return;
+  }
+
+  // barra de tempo com a bolinha: ← → movem, OK confirma, Voltar cancela
+  if (onTrack && uiVisible() && (k === "ArrowLeft" || k === "ArrowRight")) {
+    e.preventDefault();
+    if (P.scrub < 0) P.scrub = P.cur;
+    const stepS = Math.max(S.skip, Math.round((P.dur || 600) / 100));
+    P.scrub = Math.max(0, Math.min(P.dur, P.scrub + (k === "ArrowRight" ? stepS : -stepS)));
+    track.classList.add("scrub"); tick(); show(true);
+    return;
+  }
+  if (onTrack && P.scrub >= 0 && (k === "Enter" || k === " ")) {
+    e.preventDefault(); P.yt.seekTo(P.scrub, true); P.cur = P.scrub; P.scrub = -1; track.classList.remove("scrub"); tick(); show(true); return;
+  }
+  if (onTrack && P.scrub >= 0 && (k === "Escape" || k === "Backspace" || k === "BrowserBack")) {
+    e.preventDefault(); P.scrub = -1; track.classList.remove("scrub"); tick(); return;
+  }
+
+  if (k === "Escape" || k === "Backspace" || k === "BrowserBack") {
+    e.preventDefault();
+    closePlayer(); return;
+  }
+  if (k === " " || k === "MediaPlayPause" || k === "k") { e.preventDefault(); toggle(); return; }
+  if (k === "f") { fullscreen(); return; }
+
+  if (!uiVisible() || !ae || ae === document.body || !ae.closest("#pui")) {
+    // controles escondidos: ← → pulam, ↑ abre o topo, ↓ abre o play, OK pausa
+    if (k === "ArrowLeft" || k === "ArrowRight") { e.preventDefault(); seekBy(k === "ArrowRight" ? S.skip : -S.skip); show(false); return; }
+    if (k === "ArrowUp") { e.preventDefault(); show(true); focusEl($("#p-back")); return; }
+    if (k === "ArrowDown") { e.preventDefault(); show(true); focusEl($("#p-play")); return; }
+    if (k === "Enter") { e.preventDefault(); toggle(); return; }
+    return;
+  }
+  // controles visíveis: setas andam entre os botões
+  if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(k)) {
+    e.preventDefault(); document.body.dataset.kbd = "1"; moveFocus(k); show(true); return;
+  }
+  if (k === "Enter") { e.preventDefault(); ae.click(); show(true); }
+}

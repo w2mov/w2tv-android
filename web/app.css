@@ -3,6 +3,7 @@
   --r:12px;
 }
 *{box-sizing:border-box}
+[hidden]{display:none!important}
 html,body{margin:0;background:var(--bg);color:#fff;font-family:"Segoe UI",Roboto,Arial,sans-serif;-webkit-font-smoothing:antialiased}
 a{color:inherit;text-decoration:none}
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
@@ -109,16 +110,57 @@ img{display:block}
 .spin{width:64px;height:64px;border-radius:50%;border:6px solid #ffffff22;border-top-color:var(--y);animation:spin .8s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
 
-/* player */
-#player{position:fixed;inset:0;z-index:50;background:#000}
-#yt,#yt iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
-#pbar{position:absolute;left:0;right:0;top:0;display:flex;align-items:center;gap:12px;padding:16px 24px 40px;background:linear-gradient(#000d,transparent);transition:opacity .3s}
-#player.idle #pbar{opacity:0;pointer-events:none}
+/* player (mesmas opções do app da TV) */
+#player{position:fixed;inset:0;z-index:50;background:#000;overflow:hidden;user-select:none}
+/* player do YouTube maior que a tela: "Mais vídeos", logo e título dele ficam de fora */
+#yt{position:absolute;left:0;right:0;top:-16vh;height:132vh}
+#yt iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+#pclick{position:absolute;inset:0}
+#pload{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:#000;pointer-events:none;transition:opacity .4s}
+#pload.off{opacity:0}
+#pui{position:absolute;inset:0;pointer-events:none;transition:opacity .3s}
+#pui>*{pointer-events:auto}
+#player.idle #pui{opacity:0}
+#player.idle #pui>*{pointer-events:none}
+#player.idle{cursor:none}
+.ptop{position:absolute;left:0;right:0;top:0;display:flex;align-items:center;gap:12px;padding:22px 32px 60px;background:linear-gradient(#000d,transparent)}
 .ptitle{flex:1;min-width:0;display:flex;flex-direction:column}
-.ptitle b{font-size:22px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.ptitle span{color:var(--muted);font-size:14px}
-.pbtn{padding:10px 18px;border-radius:24px;background:#ffffff1f;font-weight:700;font-size:16px;white-space:nowrap}
-.pbtn:hover,.pbtn:focus-visible,.pbtn.focus{background:var(--y);color:#000}
+.ptitle b{font-size:24px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ptitle span{color:var(--muted);font-size:15px}
+.pbtn{padding:11px 20px;border-radius:26px;background:#ffffff22;font-weight:700;font-size:16px;white-space:nowrap;transition:background .15s,color .15s,transform .15s}
+.pbtn.pback{background:var(--y);color:#000}
+.pbtn:hover,.pbtn:focus-visible,.pbtn.focus,.pside:hover,.pside:focus-visible,.pside.focus,.pc:hover,.pc:focus-visible,.pc.focus,.plive:hover,.plive:focus-visible,.plive.focus{background:var(--y);color:#000;transform:scale(1.05)}
+.pround{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:12px;font-weight:700}
+.pround i{width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:26px;font-weight:400;background:#0008;box-shadow:inset 0 0 0 2px var(--y);color:var(--y);transition:background .15s,color .15s}
+.pround:hover i,.pround:focus-visible i,.pround.focus i,.pround.on i{background:var(--y);color:#000}
+.pside{position:absolute;top:50%;transform:translateY(-50%);padding:14px 22px;border-radius:28px;background:#0009;font-weight:700;font-size:17px}
+.pside.l{left:28px}.pside.r{right:28px}
+.pside:hover,.pside:focus-visible,.pside.focus{transform:translateY(-50%) scale(1.05)}
+.pbottom{position:absolute;left:0;right:0;bottom:0;padding:70px 32px 22px;background:linear-gradient(transparent,#000e)}
+.pseek{display:flex;align-items:center;gap:16px;font-weight:700;font-size:16px}
+.ptrack{position:relative;flex:1;height:8px;border-radius:4px;background:#ffffff40;cursor:pointer;transition:height .15s}
+.ptrack:hover,.ptrack:focus-visible,.ptrack.focus,.ptrack.scrub{height:12px}
+.pbuf{position:absolute;left:0;top:0;bottom:0;border-radius:4px;background:#ffffff55}
+.pfill{position:absolute;left:0;top:0;bottom:0;border-radius:4px;background:var(--y)}
+.pknob{position:absolute;top:50%;width:18px;height:18px;margin:-9px 0 0 -9px;border-radius:50%;background:var(--y);box-shadow:0 0 0 3px #fff;opacity:0;transition:opacity .15s}
+.ptrack:hover .pknob,.ptrack:focus-visible .pknob,.ptrack.focus .pknob,.ptrack.scrub .pknob{opacity:1}
+.pknob em{position:absolute;bottom:26px;left:50%;transform:translateX(-50%);background:#000c;padding:4px 10px;border-radius:8px;font-style:normal;font-size:15px;white-space:nowrap;display:none}
+.ptrack.scrub .pknob em,.ptrack:hover .pknob em{display:block}
+.plive{padding:6px 14px;border-radius:16px;background:#e5242b;font-weight:800;font-size:14px}
+.plive.behind{background:#ffffff33}
+.pctl{display:flex;align-items:center;justify-content:center;gap:18px;margin-top:16px;position:relative}
+.pc{min-width:64px;height:52px;padding:0 16px;border-radius:30px;background:#ffffff22;font-weight:800;font-size:18px}
+.pc.big{width:76px;height:76px;border-radius:50%;font-size:26px;background:#fff;color:#000}
+.pc.fs{position:absolute;right:0}
+#pmenu{position:absolute;right:32px;top:96px;z-index:3;min-width:300px;max-height:70vh;overflow:auto;padding:16px;border-radius:16px;background:#141a26f2;box-shadow:0 12px 40px #000a}
+#pmenu h4{margin:4px 8px 12px;color:var(--y);font-size:17px}
+#pm-items{display:flex;flex-direction:column;gap:4px}
+.pmi{display:flex;justify-content:space-between;gap:20px;text-align:left;padding:12px 14px;border-radius:10px;font-size:17px}
+.pmi.sel:after{content:"✓";color:var(--y);font-weight:800}
+.pmi:hover,.pmi:focus-visible,.pmi.focus{background:var(--y);color:#000}
+.pmi:hover:after,.pmi.focus:after{color:#000}
+.pmi small{color:var(--muted)}
+.pmi:hover small,.pmi.focus small{color:#000a}
 
 #toast{position:fixed;left:50%;bottom:40px;transform:translateX(-50%);z-index:60;background:#1c2232ee;padding:14px 26px;border-radius:30px;font-size:17px;box-shadow:0 6px 20px #0008}
 

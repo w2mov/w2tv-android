@@ -309,95 +309,7 @@ function wireRows() {
   }
 }
 
-/* ---------- player ---------- */
-const P = { yt: null, queue: [], i: 0, v: null, timer: 0, idle: 0, ready: false, pending: null };
-function loadYT() {
-  if (window.YT && YT.Player) return Promise.resolve();
-  return new Promise((res) => {
-    window.onYouTubeIframeAPIReady = res;
-    const s = document.createElement("script"); s.src = "https://www.youtube.com/iframe_api"; document.head.appendChild(s);
-  });
-}
-async function play(id, queue, live) {
-  P.queue = queue && queue.length ? queue : [DATA.byId[id] || { id, title: "" }];
-  P.i = Math.max(0, P.queue.findIndex((v) => v.id === id));
-  $("#player").hidden = false;
-  document.body.style.overflow = "hidden";
-  history.pushState({ player: 1 }, "");
-  P.live = !!live;
-  clearInterval(P.timer);
-  if (P.yt) { P.yt.destroy(); P.yt = null; }
-  if (live) {
-    // sem id da live: usa o endereço do YouTube que sempre aponta para a transmissão atual do canal
-    $("#yt").innerHTML = `<iframe src="https://www.youtube.com/embed/live_stream?channel=${CHANNEL}&autoplay=1&rel=0" allow="autoplay; fullscreen; encrypted-media" allowfullscreen></iframe>`;
-    updateBar(); poke(); focusEl($("#p-back"), false);
-    return;
-  }
-  await loadYT();
-  const vars = { autoplay: 1, rel: 0, cc_load_policy: 0, iv_load_policy: 3, playsinline: 1, modestbranding: 1, hl: "pt-BR" };
-  $("#yt").innerHTML = '<div id="ytp"></div>';
-  P.ready = false;
-  P.yt = new YT.Player("ytp", {
-    width: "100%", height: "100%",
-    videoId: id, playerVars: vars,
-    events: {
-      onReady: (e) => {
-        P.ready = true;
-        const w = watch()[P.queue[P.i].id]; if (w && w.t > 15 && P.queue[P.i].live !== "live") e.target.seekTo(w.t, true);
-        e.target.playVideo();
-        try { e.target.unloadModule("captions"); } catch (x) {}
-      },
-      onStateChange: (e) => { if (e.data === 0) step(1); },
-      onError: () => { toast("Este vídeo não pode tocar aqui. Abrindo no YouTube…"); window.open("https://www.youtube.com/watch?v=" + P.queue[P.i].id, "_blank"); },
-    },
-  });
-  updateBar();
-  P.timer = setInterval(() => {
-    if (!P.ready || P.live) return;
-    try { const v = P.queue[P.i]; saveWatch(v, P.yt.getCurrentTime(), P.yt.getDuration()); } catch (x) {}
-  }, 5000);
-  poke();
-  focusEl($("#p-back"), false);
-}
-function updateBar() {
-  const v = P.queue[P.i] || {};
-  $("#p-title").textContent = P.live ? "W2TV ao vivo" : v.title || "";
-  $("#p-sub").textContent = P.live ? "Sinal ao vivo" : P.queue.length > 1 ? `${P.i + 1} de ${P.queue.length}` : "";
-  $("#p-prev").hidden = $("#p-next").hidden = P.live || P.queue.length < 2;
-  $("#p-list").hidden = P.live;
-  $("#p-list").textContent = myList().some((x) => x.id === v.id) ? "✓ Minha Lista" : "+ Minha Lista";
-}
-function step(d) {
-  const n = P.i + d;
-  if (n < 0 || n >= P.queue.length) return;
-  P.i = n;
-  P.yt.loadVideoById(P.queue[n].id);
-  updateBar();
-}
-function closePlayer(fromPop) {
-  if ($("#player").hidden) return false;
-  try { const v = P.queue[P.i]; if (!P.live) saveWatch(v, P.yt.getCurrentTime(), P.yt.getDuration()); } catch (x) {}
-  clearInterval(P.timer);
-  if (P.yt) { P.yt.destroy(); P.yt = null; }
-  $("#player").hidden = true;
-  document.body.style.overflow = "";
-  $("#yt").innerHTML = "";
-  if (!fromPop) history.back();
-  route();
-  return true;
-}
-function poke() {
-  const pl = $("#player");
-  pl.classList.remove("idle");
-  clearTimeout(P.idle);
-  P.idle = setTimeout(() => pl.classList.add("idle"), 3500);
-}
-$("#player").addEventListener("mousemove", poke);
-$("#p-back").onclick = () => closePlayer();
-$("#p-prev").onclick = () => step(-1);
-$("#p-next").onclick = () => step(1);
-$("#p-list").onclick = () => { toggleList(P.queue[P.i]); updateBar(); };
-window.addEventListener("popstate", () => { if (!$("#player").hidden) closePlayer(true); });
+/* o player fica em player.js */
 
 /* ---------- cliques ---------- */
 document.addEventListener("click", (e) => {
@@ -419,6 +331,7 @@ function focusEl(el, quiet) {
   $$(".focus").forEach((x) => x.classList.remove("focus"));
   el.focus({ preventScroll: true });
   if (!quiet || document.body.dataset.kbd) el.classList.add("focus");
+  if (el.closest("#player")) return;
   const r = el.getBoundingClientRect();
   if (r.top < 90 || r.bottom > innerHeight - 20) el.scrollIntoView({ block: "center", behavior: "smooth" });
   const sc = el.closest(".scroller");
@@ -450,9 +363,9 @@ function moveFocus(dir) {
   if (best) focusEl(best);
 }
 document.addEventListener("keydown", (e) => {
+  if (!$("#player").hidden) { playerKey(e); return; }
   const k = e.key;
   const typing = document.activeElement && document.activeElement.tagName === "INPUT";
-  if (!$("#player").hidden) poke();
   if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(k)) {
     if (typing && (k === "ArrowLeft" || k === "ArrowRight")) return;
     document.body.dataset.kbd = "1";
@@ -463,11 +376,7 @@ document.addEventListener("keydown", (e) => {
     if (el && el.matches("[data-nav]")) { e.preventDefault(); el.click(); }
   } else if ((k === "Escape" || k === "Backspace" || k === "BrowserBack") && !typing) {
     e.preventDefault();
-    if (closePlayer()) return;
     if (location.hash && location.hash !== "#/") history.back();
-  } else if (k === " " && !$("#player").hidden && P.yt && P.ready) {
-    e.preventDefault();
-    P.yt.getPlayerState() === 1 ? P.yt.pauseVideo() : P.yt.playVideo();
   }
 });
 document.addEventListener("mousedown", () => { delete document.body.dataset.kbd; $$(".focus").forEach((x) => x.classList.remove("focus")); });

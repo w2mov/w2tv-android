@@ -1,6 +1,6 @@
 // Guarda as telas do app para abrir rápido. Vídeos e dados vêm sempre da internet.
 const V = "w2tv-web-v1";
-const FILES = ["./", "index.html", "app.css", "app.js", "config.js", "manifest.webmanifest",
+const FILES = ["./", "index.html", "app.css", "app.js", "player.js", "config.js", "manifest.webmanifest",
   "img/hero_banner.jpg", "img/live_card.jpg", "img/w2tv_logo.png", "img/icon-192.png",
   "img/prog_w2cast.jpg", "img/prog_panorama.jpg", "img/prog_investigacao.jpg", "img/prog_entrevistas.jpg"];
 self.addEventListener("install", (e) => { e.waitUntil(caches.open(V).then((c) => c.addAll(FILES))); self.skipWaiting(); });
