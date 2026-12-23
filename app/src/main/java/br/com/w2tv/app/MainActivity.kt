@@ -807,7 +807,39 @@ class MainActivity : Activity() {
             addView(texts, tl)
         }
         card.addView(bottom, FrameLayout.LayoutParams(MATCH, WRAP, Gravity.BOTTOM))
+        val prevFocus = card.onFocusChangeListener
+        card.setOnFocusChangeListener { view, f ->
+            prevFocus?.onFocusChange(view, f)
+            if (f) topCarousel(view) else topRow.postDelayed({ if (topRow.findFocus() == null) topCarouselReset() }, 60)
+        }
         return card
+    }
+
+    /**
+     * Animação de carrossel do Top 10: o vídeo selecionado fica em destaque (maior e aceso)
+     * numa posição fixa à esquerda, e os vizinhos diminuem e escurecem conforme a distância.
+     */
+    private fun topCarousel(focused: View) {
+        val i = topRow.indexOfChild(focused)
+        if (i < 0) return
+        for (j in 0 until topRow.childCount) {
+            val c = topRow.getChildAt(j)
+            val d = Math.abs(j - i)
+            val sc = when (d) { 0 -> 1.08f; 1 -> 0.92f; else -> 0.86f }
+            val a = when (d) { 0 -> 1f; 1 -> 0.7f; else -> 0.45f }
+            c.animate().scaleX(sc).scaleY(sc).alpha(a)
+                .setInterpolator(android.view.animation.DecelerateInterpolator())
+                .setDuration(260).start()
+        }
+        val sc = topRow.parent as? HorizontalScrollView ?: return
+        sc.post { sc.smoothScrollTo(Math.max(0, focused.left - u(70)), 0) }
+    }
+
+    /** Seletor saiu do Top 10: todos os vídeos voltam ao normal. */
+    private fun topCarouselReset() {
+        for (j in 0 until topRow.childCount) {
+            topRow.getChildAt(j).animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(220).start()
+        }
     }
 
     private fun retryButton(onClick: () -> Unit): TextView = TextView(this).apply {
