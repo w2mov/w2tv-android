@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>W2TV</title>
+<meta name="theme-color" content="#080b12">
+<meta name="description" content="W2TV — os programas, as lives e os vídeos do canal W2TV.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="img/favicon.png">
+<link rel="apple-touch-icon" href="img/icon-192.png">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header id="nav">
+  <img class="logo" src="img/w2tv_logo.png" alt="W2TV">
+  <nav>
+    <a class="navbtn" data-nav href="#/" id="nav-home">Início</a>
+    <a class="navbtn" data-nav href="#/busca" id="nav-search">Buscar</a>
+  </nav>
+  <div class="spacer"></div>
+  <button class="navbtn install" data-nav id="install" hidden>Instalar app</button>
+  <div id="clock"></div>
+</header>
+
+<main id="view"></main>
+
+<div id="player" hidden>
+  <div id="yt"></div>
+  <div id="pbar">
+    <button class="pbtn" data-nav id="p-back">‹ Voltar</button>
+    <div class="ptitle"><b id="p-title"></b><span id="p-sub"></span></div>
+    <button class="pbtn" data-nav id="p-prev">‹ Anterior</button>
+    <button class="pbtn" data-nav id="p-next">Próximo ›</button>
+    <button class="pbtn" data-nav id="p-list">+ Minha Lista</button>
+  </div>
+</div>
+
+<div id="toast" hidden></div>
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
