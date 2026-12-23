@@ -224,10 +224,7 @@ object YouTubeFeed {
             }
             i += 50
         }
-        // Top 10 do mês: só os vídeos publicados nos últimos 30 dias (se o canal não publicou nada, usa todos)
-        val since = System.currentTimeMillis() - 30L * 86_400_000L
-        val month = out.filter { parseIso(it.published) >= since }
-        return (if (month.isNotEmpty()) month else out).sortedByDescending { it.views }.take(max)
+        return out.sortedByDescending { it.views }.take(max)
     }
 
     /**
