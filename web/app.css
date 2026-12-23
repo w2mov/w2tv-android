@@ -22,7 +22,7 @@ img{display:block}
 #clock{color:var(--muted);font-weight:700;font-size:20px}
 
 /* capa */
-.hero{position:relative;height:300px;background:#000 url(img/hero_banner.jpg) center/cover no-repeat}
+.hero{position:relative;height:clamp(150px,15.5vw,400px);background:#f6b800 url(img/hero_banner.jpg) center/cover no-repeat}
 .hero .act{position:absolute;left:4vw;bottom:-36px;display:flex;align-items:center;gap:24px}
 .livebtn{display:flex;align-items:center;gap:14px;height:66px;padding:0 40px;border-radius:40px;background:var(--y);color:#000;font-weight:800;font-size:22px;letter-spacing:.5px;box-shadow:0 8px 24px #0008;transition:transform .15s,box-shadow .15s}
 .livebtn:hover,.livebtn:focus-visible,.livebtn.focus{transform:scale(1.05);box-shadow:0 0 0 4px #fff,0 8px 24px #0008}
@@ -198,5 +198,5 @@ img{display:block}
   .phero .img{width:100%;opacity:.5}
   #nav nav{margin-left:8px}
   #clock{display:none}
-  .hero{height:180px}
+  .hero{height:clamp(130px,24vw,200px)}
 }
