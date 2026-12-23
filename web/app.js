@@ -188,7 +188,7 @@ async function home() {
 
   view.innerHTML = `
     <div class="hero"><div class="act">
-      <button class="livebtn" data-nav data-live id="livebtn">▶ ASSISTIR AO VIVO</button>
+      <button class="livebtn" data-nav data-live id="livebtn"><i class="ico pi" style="--ico:url(img/ic_play.png)"></i>ASSISTIR AO VIVO</button>
       <span class="tag">${lv ? "Ao vivo agora: " + esc(lv.title) : "Sinal ao vivo da W2TV"}</span></div></div>
     <div class="rows">
       ${row("live", "Ao Vivo", "Acompanhe nossa programação em tempo real", liveInner)}
@@ -227,7 +227,7 @@ async function program(i) {
       <div class="txt"><h1>${esc(p.name)}</h1>
         <div class="chips"><span class="chip">Programa</span><span class="chip">${list.length} vídeos</span>${years ? `<span class="chip">${years}</span>` : ""}${latest ? `<span class="chip">Último: ${fmtDate(latest.pub)}</span>` : ""}</div>
         <p class="desc" id="pdesc">${esc(p.desc)}</p>
-        <div class="btns"><button class="btn" data-nav id="pplay">▶ ${cont ? "Continuar assistindo" : "Assistir o mais recente"}</button>
+        <div class="btns"><button class="btn" data-nav id="pplay"><i class="ico pi" style="--ico:url(img/ic_play.png)"></i>${cont ? "Continuar assistindo" : "Assistir o mais recente"}</button>
         <button class="btn ghost" data-nav id="psort">Ordem: ${desc ? "mais recentes" : "mais antigos"}</button></div></div></div>
     <div class="tabs">Vídeos</div>
     <div class="grid" id="grid"></div><div class="more" id="more"></div>`;

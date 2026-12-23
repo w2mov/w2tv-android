@@ -34,6 +34,12 @@ img{display:block}
 .rowhead{flex:0 0 250px;padding:10px 20px 0 4vw}
 .rowhead h2{margin:0;font-size:23px;display:flex;gap:12px;align-items:center}
 .rowhead h2 .ico{width:30px;height:30px}
+/* play como desenho (no iPhone o caractere ▶ vira emoji) */
+.ico.pi{width:26px;height:26px;background:currentColor}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;white-space:nowrap}
+.btn .pi{width:22px;height:22px}
+.pc.big .pi{width:30px;height:30px;margin-left:4px}
+.pause{display:inline-block;width:24px;height:28px;border-left:8px solid currentColor;border-right:8px solid currentColor}
 /* ícones do app da TV, pintados de amarelo (como o setColorFilter do Android) */
 .ico{display:inline-block;flex:0 0 auto;background:var(--y);-webkit-mask:var(--ico) center/contain no-repeat;mask:var(--ico) center/contain no-repeat}
 .navbtn{display:inline-flex;align-items:center;gap:10px}
@@ -171,6 +177,20 @@ img{display:block}
 #toast{position:fixed;left:50%;bottom:40px;transform:translateX(-50%);z-index:60;background:#1c2232ee;padding:14px 26px;border-radius:30px;font-size:17px;box-shadow:0 6px 20px #0008}
 
 @media (max-width:800px){
+  .livebtn{height:54px;padding:0 24px;font-size:17px;white-space:nowrap}
+  .livebtn .pi{width:20px;height:20px}
+  .tag{font-size:15px;padding-left:14px}
+  .hero .act{gap:14px;bottom:-28px}
+  .chips{flex-wrap:wrap;gap:8px}
+  .chip{font-size:13px;padding:5px 10px;white-space:nowrap}
+  .desc{font-size:16px}
+  .btns{flex-wrap:wrap;gap:10px}
+  .btn{height:48px;padding:0 18px;font-size:16px}
+  .phero{height:auto;min-height:440px}
+  .phero .txt{position:relative;left:auto;bottom:auto;padding:240px 4vw 24px}
+  #nav{gap:10px;padding:0 3vw}
+  #nav .logo{height:32px}
+  .navbtn{padding:8px 14px;font-size:15px}
   .rowhead{flex-basis:auto;padding:0 4vw}
   .row{flex-direction:column}
   .phero .txt{width:92%}

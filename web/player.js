@@ -138,7 +138,7 @@ function updateBar() {
 }
 function updatePlayBtn() {
   const playing = P.yt && P.ready && P.yt.getPlayerState && P.yt.getPlayerState() === 1;
-  $("#p-play").textContent = playing ? "❚❚" : "▶";
+  $("#p-play").innerHTML = playing ? '<i class="pause"></i>' : '<i class="ico pi" style="--ico:url(img/ic_play.png)"></i>';
 }
 
 function step(d) {
