@@ -546,7 +546,7 @@ class PlayerActivity : Activity() {
                 GradientDrawable.Orientation.TOP_BOTTOM,
                 intArrayOf(Color.BLACK, Color.BLACK, Color.argb(0, 0, 0, 0))
             )
-            visibility = View.VISIBLE
+            visibility = View.GONE
         }
         root.addView(topMask, FrameLayout.LayoutParams(MATCH_P, u(96), Gravity.TOP))
         // tarja embaixo: esconde "Mais vídeos" e a logo do YouTube (aparecem no começo e na pausa)
@@ -555,7 +555,7 @@ class PlayerActivity : Activity() {
                 GradientDrawable.Orientation.BOTTOM_TOP,
                 intArrayOf(Color.BLACK, Color.BLACK, Color.argb(0, 0, 0, 0))
             )
-            visibility = View.VISIBLE
+            visibility = View.GONE
         }
         root.addView(bottomMask, FrameLayout.LayoutParams(MATCH_P, u(170), Gravity.BOTTOM))
         // cobre as sugestões de vídeo que o YouTube mostra quando o vídeo termina
@@ -834,8 +834,9 @@ class PlayerActivity : Activity() {
     }
 
     private fun setMasks(v: Int) {
-        topMask.visibility = v
-        if (::bottomMask.isInitialized) bottomMask.visibility = v
+        // sombras desligadas: o player maior que a tela já deixa o título e o "Mais vídeos" do YouTube de fora
+        topMask.visibility = View.GONE
+        if (::bottomMask.isInitialized) bottomMask.visibility = View.GONE
     }
 
     /** Mantém a tarja do topo por `ms` milissegundos (título do YouTube some sozinho depois). */
