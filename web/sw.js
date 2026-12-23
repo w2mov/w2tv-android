@@ -10,7 +10,7 @@ self.addEventListener("activate", (e) => {
 });
 self.addEventListener("fetch", (e) => {
   const u = new URL(e.request.url);
-  if (u.origin !== location.origin) return;
+  if (u.origin !== location.origin || u.pathname.endsWith("data.json")) return;
   // rede primeiro (pega a versão nova), cache se estiver sem internet
   e.respondWith(fetch(e.request).then((r) => {
     const copy = r.clone(); caches.open(V).then((c) => c.put(e.request, copy)); return r;

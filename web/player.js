@@ -80,6 +80,7 @@ function startVideo() {
   if (S.quality !== "auto") { try { P.yt.setPlaybackQuality(S.quality); } catch (x) {} }
 }
 function onState(e) {
+  if (e.data === 1 && !(P.queue[P.i] || {}).title) setTimeout(updateBar, 300);
   if (e.data === 1) { $("#pload").classList.add("off"); applyCC(); try { P.yt.setPlaybackRate(P.rate); } catch (x) {} }
   if (e.data === 0) {
     const v = P.queue[P.i]; if (v) saveWatch(v, P.dur, P.dur);
@@ -123,6 +124,7 @@ function fmtT(t) {
 
 function updateBar() {
   const v = P.queue[P.i] || {};
+  if (!v.title && P.yt && P.ready && P.yt.getVideoData) { try { v.title = P.yt.getVideoData().title || ""; } catch (x) {} }
   $("#p-title").textContent = v.title || "";
   $("#p-sub").textContent = v.live === "live" ? "Ao vivo agora" : P.queue.length > 1 ? `${P.i + 1} de ${P.queue.length}` : (v.pub ? fmtDate(v.pub) : "");
   $("#p-prev").hidden = P.i <= 0;
@@ -260,6 +262,7 @@ $("#p-back").onclick = () => closePlayer();
 $("#p-prev").onclick = () => step(-1);
 $("#p-next").onclick = () => step(1);
 $("#p-list").onclick = () => { toggleList(P.queue[P.i]); updateBar(); };
+$("#p-share").onclick = () => { const v = P.queue[P.i]; if (v) share(v.title || "W2TV", videoLink(v.id)); };
 $("#p-cc").onclick = menuCC;
 $("#p-rate").onclick = menuRate;
 $("#p-opts").onclick = menuOpts;

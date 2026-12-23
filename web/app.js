@@ -86,30 +86,46 @@ async function details(ids) {
   return out;
 }
 
-/* Todos os vídeos do canal (guardados por 30 min para abrir rápido). */
-const DATA = { all: [], byId: {}, programs: {} };
+/* Todos os vídeos do canal. Vêm prontos do data.json (montado pelo GitHub a cada 20 min),
+   então o site não gasta a cota da API do YouTube. Uma cópia fica no aparelho para abrir na hora. */
+const DATA = { all: [], byId: {}, programs: {}, lists: {}, t: 0 };
+async function fetchData() {
+  const r = await fetch("data.json?t=" + Math.floor(Date.now() / 60000), { cache: "no-store" });
+  if (!r.ok) throw new Error("data " + r.status);
+  const j = await r.json();
+  store.set("data", j);
+  return j;
+}
+function useData(j) { DATA.lists = j.programs || {}; DATA.programs = {}; DATA.t = j.t || 0; setAll(j.videos || []); }
 async function loadChannel(force) {
-  const c = store.get("cache", null);
-  if (!force && c && Date.now() - c.t < 3 * 3600000) { setAll(c.v); return; }
-  const v = await details(await listIds(UPLOADS));
-  store.set("cache", { t: Date.now(), v });
-  setAll(v);
+  if (!force && DATA.all.length) return;
+  const c = store.get("data", null);
+  if (!force && c && c.videos) {
+    useData(c);
+    if (Date.now() - (c.t || 0) > 20 * 60000) fetchData().then(useData).catch(() => {}); // atualiza por trás
+    return;
+  }
+  try { useData(await fetchData()); }
+  catch (e) {
+    if (!KEY) throw e;
+    setAll(await details(await listIds(UPLOADS))); // plano B: direto na API (só se houver chave)
+  }
 }
 function setAll(v) {
   DATA.all = v; DATA.byId = {};
   v.forEach((x) => (DATA.byId[x.id] = x));
 }
 const playable = () => DATA.all.filter((v) => v.live !== "upcoming" && (v.live === "live" || v.dur > SHORTS_MAX));
-const recent = () => playable().filter((v) => v.live === "none").sort((a, b) => new Date(b.pub) - new Date(a.pub));
+const recent = () => playable().filter((v) => v.live === "none" && !v.x).sort((a, b) => new Date(b.pub) - new Date(a.pub));
 const top10 = () => recent().slice().sort((a, b) => b.views - a.views).slice(0, 10);
-const liveNow = () => DATA.all.find((v) => v.live === "live");
+const liveNow = () => DATA.all.find((v) => v.live === "live" && !v.x);
 const upcoming = () => DATA.all.filter((v) => v.live === "upcoming").sort((a, b) => new Date(a.start) - new Date(b.start));
 
 async function programVideos(p) {
   if (DATA.programs[p.list]) return DATA.programs[p.list];
-  const ids = await listIds(p.list, 300);
+  const ids = DATA.lists[p.list] || (KEY ? await listIds(p.list, 300) : []);
   const missing = ids.filter((id) => !DATA.byId[id]);
-  if (missing.length) (await details(missing)).forEach((x) => (DATA.byId[x.id] = x));
+  if (missing.length && KEY) (await details(missing)).forEach((x) => (DATA.byId[x.id] = x));
   const vids = ids.map((id) => DATA.byId[id]).filter((v) => v && v.live !== "upcoming" && (v.live === "live" || v.dur > SHORTS_MAX));
   return (DATA.programs[p.list] = vids);
 }
@@ -170,7 +186,7 @@ function loading() { view.innerHTML = '<div class="loading"><div class="spin"></
 async function home() {
   setNav("home");
   if (!DATA.all.length) loading();
-  try { await loadChannel(); if (!home.fresh) { home.fresh = 1; await refreshRecent(); } } catch (e) {
+  try { await loadChannel(); } catch (e) {
     view.innerHTML = `<div class="msg">Não foi possível carregar os vídeos (${esc(e.message)}). <button class="btn" data-nav onclick="location.reload()">Tentar de novo</button></div>`;
     return;
   }
@@ -228,7 +244,8 @@ async function program(i) {
         <div class="chips"><span class="chip">Programa</span><span class="chip">${list.length} vídeos</span>${years ? `<span class="chip">${years}</span>` : ""}${latest ? `<span class="chip">Último: ${fmtDate(latest.pub)}</span>` : ""}</div>
         <p class="desc" id="pdesc">${esc(p.desc)}</p>
         <div class="btns"><button class="btn" data-nav id="pplay"><i class="ico pi" style="--ico:url(img/ic_play.png)"></i>${cont ? "Continuar assistindo" : "Assistir o mais recente"}</button>
-        <button class="btn ghost" data-nav id="psort">Ordem: ${desc ? "mais recentes" : "mais antigos"}</button></div></div></div>
+        <button class="btn ghost" data-nav id="psort">Ordem: ${desc ? "mais recentes" : "mais antigos"}</button>
+        <button class="btn ghost" data-nav id="pshare">Compartilhar</button></div></div></div>
     <div class="tabs">Vídeos</div>
     <div class="grid" id="grid"></div><div class="more" id="more"></div>`;
 
@@ -251,6 +268,7 @@ async function program(i) {
   });
   $("#pplay").onclick = () => { const v = cont || latest; if (v) play(v.id, list); };
   $("#psort").onclick = () => { store.set("sortDesc", !desc); program(i); };
+  $("#pshare").onclick = () => share(p.name + " | W2TV", SITE + "#/programa/" + i);
   focusEl($("#pplay"), true);
 }
 
@@ -390,6 +408,17 @@ function restoreFocus() {
   return false;
 }
 
+/* ---------- compartilhar ---------- */
+const SITE = location.origin + location.pathname.replace(/index\.html$/, "");
+async function share(title, url) {
+  try {
+    if (navigator.share) { await navigator.share({ title, text: title + " — assista na W2TV", url }); return; }
+  } catch (e) { if (e && e.name === "AbortError") return; }
+  try { await navigator.clipboard.writeText(url); toast("Link copiado! É só colar no WhatsApp."); }
+  catch (e) { prompt("Copie o link:", url); }
+}
+const videoLink = (id) => SITE + "#/v/" + id;
+
 /* ---------- rotas ---------- */
 function setNav(w) {
   $("#nav-home").classList.toggle("on", w === "home");
@@ -398,7 +427,14 @@ function setNav(w) {
 function route() {
   const h = location.hash || "#/";
   const m = /^#\/programa\/(\d+)/.exec(h);
+  const v = /^#\/v\/([A-Za-z0-9_-]{11})/.exec(h);
   window.scrollTo(0, 0);
+  if (v) {
+    // link direto de um vídeo: abre a capa por trás e já toca o vídeo
+    history.replaceState(null, "", "#/");
+    home().then(() => { const x = DATA.byId[v[1]]; play(v[1], x ? [x] : [{ id: v[1], title: "" }]); });
+    return;
+  }
   if (m) program(+m[1]);
   else if (h.startsWith("#/busca")) search();
   else home();
@@ -431,16 +467,12 @@ window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); if (
 if (!IS_ANDROID) $("#install").onclick = async () => { if (!installEvt) return; installEvt.prompt(); await installEvt.userChoice; installEvt = null; $("#install").hidden = true; };
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 
-// a cada 5 min confere só os 50 vídeos mais novos (barato na cota) para ver se a live começou
+// a cada 5 min pega o data.json de novo (o GitHub atualiza a cada 20 min) para ver se a live começou
 async function refreshRecent() {
   const had = !!liveNow();
-  const fresh = await details(await listIds(UPLOADS, 50));
-  const ids = new Set(fresh.map((v) => v.id));
-  setAll([...fresh, ...DATA.all.filter((v) => !ids.has(v.id))]);
-  const c = store.get("cache", null); if (c) store.set("cache", { t: c.t, v: DATA.all });
+  useData(await fetchData());
   if (!had && liveNow()) toast("A W2TV está AO VIVO agora!");
 }
 setInterval(() => { refreshRecent().catch(() => {}); }, 300000);
 
-if (!KEY) view.innerHTML = '<div class="msg">Chave da API ausente no build.</div>';
-else route();
+route();
