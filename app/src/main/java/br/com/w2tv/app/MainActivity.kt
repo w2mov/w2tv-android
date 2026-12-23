@@ -178,13 +178,13 @@ class MainActivity : Activity() {
 
         val (liveRow, liveCards) = makeRow(R.drawable.ic_live, "Ao Vivo", "Acompanhe nossa programação em tempo real")
         liveRowCards = liveCards
-        liveCards.addView(buildLiveCard(), cardLp(u(480), u(120)))
+        liveCards.addView(buildLiveCard(), cardLp(u(502), u(126))) // formato da arte (4:1)
         content.addView(liveRow, lp(MATCH, WRAP))
 
         val (programsRow, programCards) = makeRow(R.drawable.ic_programs, "Programas", "Nossos programas, podcasts e entrevistas exclusivas")
         for ((name, id) in Config.PLAYLISTS) {
             if (id.isBlank()) continue
-            programCards.addView(buildProgramCard(name, id), cardLp(u(288), u(118)))
+            programCards.addView(buildProgramCard(name, id), cardLp(u(300), u(126))) // mesmo formato das artes (2,38:1), sem cortar
         }
         content.addView(programsRow, lp(MATCH, WRAP))
 
