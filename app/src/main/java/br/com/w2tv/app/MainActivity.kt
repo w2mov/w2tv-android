@@ -199,9 +199,9 @@ class MainActivity : Activity() {
         showVideosMessage("Carregando vídeos...")
         content.addView(videosWrap, lp(MATCH, WRAP))
 
-        val (topWrap, topCards) = makeRow(R.drawable.ic_play, "Top 10 • Mais Vistos", "Os vídeos mais assistidos do canal W2TV")
+        val (topWrap, topCards) = makeRow(R.drawable.ic_play, "Top 10 do mês", "Os vídeos mais vistos publicados nos últimos 30 dias")
         topRow = topCards
-        showTopMessage("Carregando Top 10...")
+        showTopMessage("Carregando Top 10 do mês...")
         content.addView(topWrap, lp(MATCH, WRAP))
 
         // Minha Lista: só aparece depois que o primeiro programa é salvo (botão + na tela do programa)
@@ -875,7 +875,7 @@ class MainActivity : Activity() {
         topRow.addView(t)
         if (retry) {
             val b = retryButton {
-                showTopMessage("Carregando Top 10...")
+                showTopMessage("Carregando Top 10 do mês...")
                 loadTop()
             }
             val bl = LinearLayout.LayoutParams(WRAP, WRAP)
@@ -896,7 +896,7 @@ class MainActivity : Activity() {
         if (loadingTop) return
         loadingTop = true
         if (topAll.isEmpty()) {
-            val cached = VideoCache.load("top")
+            val cached = VideoCache.load("topm")
             if (cached.isNotEmpty()) renderTop(cached)
         }
         Thread {
@@ -932,7 +932,7 @@ class MainActivity : Activity() {
                     if (topAll.isEmpty()) showTopMessage("Top 10 indisponível no momento.", true)
                 } else {
                     topLoaded = true
-                    VideoCache.save("top", list.take(10))
+                    VideoCache.save("topm", list.take(10))
                     if (!sameIds(topAll, list.take(10))) renderTop(list)
                 }
             }
@@ -942,13 +942,13 @@ class MainActivity : Activity() {
     private fun readTopCache(): List<Video> {
         return try {
             val sp = getSharedPreferences("w2tv", MODE_PRIVATE)
-            val t = sp.getLong("top_time", 0L)
-            val raw = sp.getString("top_json", null) ?: return emptyList()
+            val t = sp.getLong("topm_time", 0L)
+            val raw = sp.getString("topm_json", null) ?: return emptyList()
             if (System.currentTimeMillis() - t > Config.TOP_CACHE_HOURS * 3_600_000L) return emptyList()
             val arr = org.json.JSONArray(raw)
             (0 until arr.length()).map {
                 val o = arr.getJSONObject(it)
-                Video(o.getString("id"), o.getString("title"), "", o.optLong("views"), o.optString("vt"))
+                Video(o.getString("id"), o.getString("title"), o.optString("pub"), o.optLong("views"), o.optString("vt"))
             }
         } catch (e: Exception) {
             emptyList()
@@ -959,10 +959,10 @@ class MainActivity : Activity() {
         try {
             val arr = org.json.JSONArray()
             for (v in list) {
-                arr.put(org.json.JSONObject().put("id", v.id).put("title", v.title).put("views", v.views).put("vt", v.viewsText))
+                arr.put(org.json.JSONObject().put("id", v.id).put("title", v.title).put("views", v.views).put("vt", v.viewsText).put("pub", v.published))
             }
             getSharedPreferences("w2tv", MODE_PRIVATE).edit()
-                .putString("top_json", arr.toString()).putLong("top_time", System.currentTimeMillis()).apply()
+                .putString("topm_json", arr.toString()).putLong("topm_time", System.currentTimeMillis()).apply()
         } catch (e: Exception) {
             // sem cache, sem problema
         }
@@ -1123,7 +1123,7 @@ class MainActivity : Activity() {
             recentAll = emptyList()
             topAll = emptyList()
             showVideosMessage("Carregando vídeos...")
-            showTopMessage("Carregando Top 10...")
+            showTopMessage("Carregando Top 10 do mês...")
         }
         refreshContinue()
         refreshMyList()

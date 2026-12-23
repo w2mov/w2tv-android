@@ -101,7 +101,12 @@ function setAll(v) {
 }
 const playable = () => DATA.all.filter((v) => v.live !== "upcoming" && (v.live === "live" || v.dur > SHORTS_MAX));
 const recent = () => playable().filter((v) => v.live === "none").sort((a, b) => new Date(b.pub) - new Date(a.pub));
-const top10 = () => recent().slice().sort((a, b) => b.views - a.views).slice(0, 10);
+// Top 10 do mês: vídeos publicados nos últimos 30 dias, ordenados por visualizações (se não houver, usa todos)
+const top10 = () => {
+  const since = Date.now() - 30 * 86400000;
+  const month = recent().filter((v) => new Date(v.pub) >= since);
+  return (month.length ? month : recent()).slice().sort((a, b) => b.views - a.views).slice(0, 10);
+};
 const liveNow = () => DATA.all.find((v) => v.live === "live");
 const upcoming = () => DATA.all.filter((v) => v.live === "upcoming").sort((a, b) => new Date(a.start) - new Date(b.start));
 
@@ -196,7 +201,7 @@ async function home() {
         PROGRAMS.filter((p) => p.list).map((p, i) => `<a class="card prog" data-nav href="#/programa/${i}" tabindex="0"><img src="${p.img}" alt="${esc(p.name)}"></a>`).join(""))}
       ${cont.length ? row("play", "Continuar assistindo", "Retome de onde você parou", cont.map((v) => videoCard(v, "cont")).join("")) : ""}
       ${row("clapper", "Últimos Vídeos", "Assista aos conteúdos mais recentes da W2TV", rec.slice(0, 40).map((v) => videoCard(v, "rec")).join(""))}
-      ${row("play", "Top 10 • Mais Vistos", "Os vídeos mais assistidos do canal W2TV", top.map(topCard).join(""), "toprow")}
+      ${row("play", "Top 10 do mês", "Os vídeos mais vistos publicados nos últimos 30 dias", top.map(topCard).join(""), "toprow")}
       ${mine.length ? row("play", "Minha Lista", "Os vídeos que você salvou", mine.map((v) => videoCard(v, "mine")).join("")) : ""}
     </div>`;
   wireRows();

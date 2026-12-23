@@ -213,7 +213,7 @@ class SettingsActivity : Activity() {
                 Thumbs.clear()
                 VideoCache.clear()
                 Catalog.reset()
-                getSharedPreferences("w2tv", MODE_PRIVATE).edit().remove("top_json").remove("top_time").apply()
+                getSharedPreferences("w2tv", MODE_PRIVATE).edit().remove("topm_json").remove("topm_time").apply()
                 Settings.refreshRequested = true
                 Toast.makeText(this, "Atualizando...", Toast.LENGTH_SHORT).show()
                 finish()
