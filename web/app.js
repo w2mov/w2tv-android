@@ -156,7 +156,7 @@ function topCard(v, i) {
 }
 function row(icon, title, sub, inner, cls = "") {
   return `<section class="row ${cls}">
-    <div class="rowhead"><h2><i>${icon}</i>${title}</h2><p>${sub}</p></div>
+    <div class="rowhead"><h2><i class="ico" style="--ico:url(img/ic_${icon}.png)"></i>${title}</h2><p>${sub}</p></div>
     <div class="track"><button class="arrow l" tabindex="-1">‹</button>
       <div class="scroller">${inner}</div>
       <button class="arrow r" tabindex="-1">›</button></div>
@@ -191,13 +191,13 @@ async function home() {
       <button class="livebtn" data-nav data-live id="livebtn">▶ ASSISTIR AO VIVO</button>
       <span class="tag">${lv ? "Ao vivo agora: " + esc(lv.title) : "Sinal ao vivo da W2TV"}</span></div></div>
     <div class="rows">
-      ${row("📡", "Ao Vivo", "Acompanhe nossa programação em tempo real", liveInner)}
-      ${row("▣", "Programas", "Nossos programas, podcasts e entrevistas exclusivas",
+      ${row("live", "Ao Vivo", "Acompanhe nossa programação em tempo real", liveInner)}
+      ${row("programs", "Programas", "Nossos programas, podcasts e entrevistas exclusivas",
         PROGRAMS.filter((p) => p.list).map((p, i) => `<a class="card prog" data-nav href="#/programa/${i}" tabindex="0"><img src="${p.img}" alt="${esc(p.name)}"></a>`).join(""))}
-      ${cont.length ? row("⏵", "Continuar assistindo", "De onde você parou", cont.map((v) => videoCard(v, "cont")).join("")) : ""}
-      ${row("🎬", "Últimos Vídeos", "Os conteúdos mais recentes da W2TV", rec.slice(0, 40).map((v) => videoCard(v, "rec")).join(""))}
-      ${row("▶", "Top 10 • Mais Vistos", "Os vídeos mais assistidos do canal W2TV", top.map(topCard).join(""), "toprow")}
-      ${mine.length ? row("+", "Minha Lista", "Os vídeos que você salvou", mine.map((v) => videoCard(v, "mine")).join("")) : ""}
+      ${cont.length ? row("play", "Continuar assistindo", "Retome de onde você parou", cont.map((v) => videoCard(v, "cont")).join("")) : ""}
+      ${row("clapper", "Últimos Vídeos", "Assista aos conteúdos mais recentes da W2TV", rec.slice(0, 40).map((v) => videoCard(v, "rec")).join(""))}
+      ${row("play", "Top 10 • Mais Vistos", "Os vídeos mais assistidos do canal W2TV", top.map(topCard).join(""), "toprow")}
+      ${mine.length ? row("play", "Minha Lista", "Os vídeos que você salvou", mine.map((v) => videoCard(v, "mine")).join("")) : ""}
     </div>`;
   wireRows();
   restoreFocus() || focusEl($("#livebtn"), true);
