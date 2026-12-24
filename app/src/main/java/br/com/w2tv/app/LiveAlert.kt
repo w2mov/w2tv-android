@@ -22,9 +22,27 @@ object LiveAlert {
     private const val KEY_NOTIFIED = "notified"
     private const val KEY_ASKED = "asked_permission"
 
+    /** Alarme a cada ~5 min: o aviso de live chega bem mais rápido que o job de 15 min do Android. */
+    private fun alarmIntent(c: Context): PendingIntent = PendingIntent.getBroadcast(
+        c.applicationContext, 4203, Intent(c, LiveAlarmReceiver::class.java),
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+    )
+
+    private fun scheduleAlarm(c: Context) {
+        try {
+            val am = c.getSystemService(Context.ALARM_SERVICE) as android.app.AlarmManager
+            am.setInexactRepeating(
+                android.app.AlarmManager.ELAPSED_REALTIME, android.os.SystemClock.elapsedRealtime() + Config.LIVE_ALARM_MS,
+                Config.LIVE_ALARM_MS, alarmIntent(c)
+            )
+        } catch (e: Exception) {
+        }
+    }
+
     /** Agenda a checagem periódica (uma vez; sobrevive a reinício da TV). */
     fun schedule(context: Context) {
         if (!Settings.notifications) return
+        scheduleAlarm(context)
         try {
             val js = context.getSystemService(Context.JOB_SCHEDULER_SERVICE) as JobScheduler
             if (js.allPendingJobs.any { it.id == JOB_ID }) return
@@ -48,6 +66,10 @@ object LiveAlert {
                 (context.getSystemService(Context.JOB_SCHEDULER_SERVICE) as JobScheduler).cancel(JOB_ID)
             } catch (e: Exception) {
                 // nada a cancelar
+            }
+            try {
+                (context.getSystemService(Context.ALARM_SERVICE) as android.app.AlarmManager).cancel(alarmIntent(context))
+            } catch (e: Exception) {
             }
         }
     }
@@ -128,4 +150,15 @@ class LiveJobService : JobService() {
     }
 
     override fun onStopJob(params: JobParameters): Boolean = false
+}
+
+/** Disparado pelo alarme de ~5 min: confere se a W2TV entrou ao vivo. */
+class LiveAlarmReceiver : android.content.BroadcastReceiver() {
+    override fun onReceive(c: Context, intent: Intent) {
+        val pr = goAsync()
+        Thread {
+            try { LiveAlert.check(c.applicationContext) } catch (e: Exception) {}
+            pr.finish()
+        }.start()
+    }
 }

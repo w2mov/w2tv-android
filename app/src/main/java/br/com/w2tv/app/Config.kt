@@ -18,6 +18,7 @@ object Config {
     // Notificação em segundo plano. O Android só deixa checar a cada 15 min ou mais.
     const val LIVE_NOTIFICATIONS = true
     const val LIVE_JOB_INTERVAL_MS = 15 * 60 * 1000L
+    const val LIVE_ALARM_MS = 5 * 60 * 1000L // aviso de live em segundo plano a cada ~5 min
 
     /** Chave da YouTube Data API (vem do segredo YT_API_KEY no build). Vazia = usa o plano B. */
     val YT_API_KEY: String get() = BuildConfig.YT_API_KEY

@@ -113,5 +113,6 @@ class BootReceiver : BroadcastReceiver() {
     override fun onReceive(c: Context, intent: Intent) {
         if (intent.action != Intent.ACTION_BOOT_COMPLETED && intent.action != "android.intent.action.QUICKBOOT_POWERON") return
         try { Reminders.restore(c) } catch (e: Exception) {}
+        try { LiveAlert.schedule(c) } catch (e: Exception) {}
     }
 }

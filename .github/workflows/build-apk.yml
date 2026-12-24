@@ -39,6 +39,28 @@ jobs:
           NAME=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)
           printf 'versionCode=%s\nversionName=%s\n' "$CODE" "$NAME" > release-body.txt
           cat release-body.txt
+      # ---- versão oficial para a Play Store (só roda quando os segredos da chave privada existem)
+      - name: Build release (Play Store)
+        env:
+          RELEASE_KEYSTORE_B64: ${{ secrets.RELEASE_KEYSTORE_B64 }}
+          RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+        run: |
+          if [ -z "$RELEASE_KEYSTORE_B64" ]; then echo "Sem a chave da Play Store ainda: pulando."; exit 0; fi
+          echo "$RELEASE_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.p12"
+          export RELEASE_KEYSTORE_FILE="$RUNNER_TEMP/release.p12"
+          gradle --no-daemon bundleRelease assembleRelease
+          mkdir -p playstore
+          cp app/build/outputs/bundle/release/app-release.aab playstore/W2TV-playstore.aab
+          cp app/build/outputs/apk/release/app-release.apk playstore/W2TV-release.apk
+          rm -f "$RUNNER_TEMP/release.p12"
+      - name: Upload versão Play Store (aba Actions, privada)
+        if: hashFiles('playstore/W2TV-playstore.aab') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: W2TV-PlayStore
+          path: playstore/
       - name: Publish in Releases
         uses: softprops/action-gh-release@v2
         with:

@@ -96,6 +96,9 @@
             </intent-filter>
         </receiver>
         <receiver
+            android:name=".LiveAlarmReceiver"
+            android:exported="false" />
+        <receiver
             android:name=".InstallReceiver"
             android:exported="false" />
         <receiver

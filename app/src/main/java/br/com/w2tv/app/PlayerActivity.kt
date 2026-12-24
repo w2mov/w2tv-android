@@ -684,6 +684,25 @@ class PlayerActivity : Activity() {
         seekBar = SeekBarView(this, yellow)
         seekBar.setOnFocusChangeListener { _, f -> if (!f) cancelScrub() }
         seekBar.setOnClickListener { commitScrub() }
+        // celular/tablet: arrastar a bolinha com o dedo e soltar para ir ao ponto
+        seekBar.setOnTouchListener { v, e ->
+            if (curDur <= 0 || curLive) return@setOnTouchListener false
+            val frac = (e.x / v.width).coerceIn(0f, 1f)
+            when (e.actionMasked) {
+                android.view.MotionEvent.ACTION_DOWN, android.view.MotionEvent.ACTION_MOVE -> {
+                    v.parent?.requestDisallowInterceptTouchEvent(true)
+                    handler.removeCallbacks(hideSeekToastR)
+                    scrubT = frac * curDur
+                    seekToast.text = fmt(scrubT) + " / " + fmt(curDur)
+                    seekToast.visibility = View.VISIBLE
+                    refreshOverlay()
+                    showControls(null)
+                }
+                android.view.MotionEvent.ACTION_UP -> commitScrub()
+                android.view.MotionEvent.ACTION_CANCEL -> cancelScrub()
+            }
+            true
+        }
         liveBtn = btn("● AO VIVO", 22) { goLive() }
         val bottomBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
