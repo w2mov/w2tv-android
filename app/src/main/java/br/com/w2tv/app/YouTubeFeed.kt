@@ -378,7 +378,14 @@ object YouTubeFeed {
      * lives agendadas. Se a API falhar ou estiver sem chave, usa a leitura da página /live.
      */
     fun liveStatus(): LiveInfo {
-        var upcoming: List<Video> = emptyList()
+        var upcoming: List<Video> = try { DataFeed.upcoming() } catch (e: Exception) { emptyList() }
+        // live: checagem direta na página /live do canal (na hora e sem gastar a cota)
+        if (Config.YT_API_KEY.isBlank()) {
+            val live = try { isLiveNow() } catch (e: Exception) { false }
+            val id = if (live) try { liveVideoIdScrape() } catch (e: Exception) { null } else null
+            val v = id?.let { DataFeed.find(it)?.copy(status = "live") ?: Video(it, "", "", status = "live") }
+            return LiveInfo(live, v, upcoming)
+        }
         if (Config.YT_API_KEY.isNotBlank()) {
             try {
                 val recent = fetchRecentUploadsApi(Config.YT_API_KEY, 25)
@@ -425,7 +432,25 @@ object YouTubeFeed {
 }
 
 object Thumbs {
-    private val cache = LruCache<String, Bitmap>(80)
+    // memória das imagens medida em bytes (1/8 do que o app pode usar), não em quantidade:
+    // em TVs mais simples evita o app fechar por falta de memória
+    private val cache = object : LruCache<String, Bitmap>((Runtime.getRuntime().maxMemory() / 8 / 1024).toInt()) {
+        override fun sizeOf(key: String, value: Bitmap): Int = value.byteCount / 1024
+    }
+
+    /** Decodifica no tamanho certo: no máx. 1280 px de largura e com cores em 16 bits (metade da memória). */
+    private fun decode(bytes: ByteArray?, path: String?): Bitmap? {
+        val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        if (bytes != null) BitmapFactory.decodeByteArray(bytes, 0, bytes.size, o) else BitmapFactory.decodeFile(path, o)
+        if (o.outWidth <= 0) return null
+        var sample = 1
+        while (o.outWidth / (sample * 2) >= 1280) sample *= 2
+        val opts = BitmapFactory.Options().apply {
+            inSampleSize = sample
+            inPreferredConfig = android.graphics.Bitmap.Config.RGB_565
+        }
+        return if (bytes != null) BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts) else BitmapFactory.decodeFile(path, opts)
+    }
     private var dir: File? = null
 
     /** Pasta de miniaturas guardadas no aparelho (sobrevive ao fechar o app). */
@@ -463,7 +488,7 @@ object Thumbs {
         val f = fileFor(url)
         try {
             if (f != null && f.exists() && f.length() > 0) {
-                val b = BitmapFactory.decodeFile(f.path)
+                val b = decode(null, f.path)
                 if (b != null) return b
                 f.delete()
             }
@@ -484,7 +509,7 @@ object Thumbs {
                         } catch (e: Exception) {
                         }
                     }
-                    BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                    decode(bytes, null)
                 }
             } finally {
                 conn.disconnect()

@@ -900,9 +900,12 @@ class MainActivity : Activity() {
             if (cached.isNotEmpty()) renderTop(cached)
         }
         Thread {
-            var list: List<Video> = emptyList()
+            // 0) lista pronta do site (w2tv.com.br/data.json): rápida e sem gastar a cota
+            var list: List<Video> = try {
+                DataFeed.top(10).map { it.copy(viewsText = formatViews(it.views)) }
+            } catch (e: Exception) { emptyList() }
             // 1) API oficial (se a chave estiver no app), com cache para poupar a cota
-            if (Config.YT_API_KEY.isNotBlank()) {
+            if (list.size < 3 && Config.YT_API_KEY.isNotBlank()) {
                 list = readTopCache()
                 if (list.isEmpty()) {
                     list = try {
@@ -1303,8 +1306,8 @@ class MainActivity : Activity() {
             if (cached.isNotEmpty()) renderVideos(cached)
         }
         Thread {
-            var api: List<Video> = emptyList()
-            if (Config.YT_API_KEY.isNotBlank()) {
+            var api: List<Video> = try { DataFeed.recent(Config.RECENT_FETCH) } catch (e: Exception) { emptyList() }
+            if (api.isEmpty() && Config.YT_API_KEY.isNotBlank()) {
                 api = try {
                     YouTubeFeed.fetchRecentUploadsApi(Config.YT_API_KEY, Config.RECENT_FETCH)
                         .filter { it.status == "none" && (it.durationSec == 0 || it.durationSec > Config.SHORTS_MAX_SEC) }
@@ -1318,6 +1321,11 @@ class MainActivity : Activity() {
                 YouTubeFeed.fetchChannelVideos()
             } catch (e: Exception) {
                 null
+            }
+            // fileira "W2TV" na tela inicial da TV (live + últimos vídeos)
+            if (!result.isNullOrEmpty()) {
+                val live = try { DataFeed.get()?.videos?.firstOrNull { it.status == "live" } } catch (e: Exception) { null }
+                TvHome.syncChannel(applicationContext, live, result)
             }
             runOnUiThread {
                 loadingVideos = false

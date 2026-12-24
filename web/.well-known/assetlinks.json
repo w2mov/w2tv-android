@@ -1,0 +1,8 @@
+[{
+  "relation": ["delegate_permission/common.handle_all_urls"],
+  "target": {
+    "namespace": "android_app",
+    "package_name": "br.com.w2tv.app",
+    "sha256_cert_fingerprints": ["30:13:25:50:B5:3E:37:40:C2:1F:66:B0:62:45:2C:DA:8A:AD:C1:EB:A8:9F:B4:6A:A2:E0:94:13:1C:83:37:7E"]
+  }
+}]

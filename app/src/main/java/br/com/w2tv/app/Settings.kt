@@ -13,6 +13,7 @@ class W2App : Application() {
         super.onCreate()
         Settings.init(this)
         ErrorLog.init(this)
+        DataFeed.init(this)
         VideoCache.init(this)
         MyList.init(this)
         Thumbs.init(this)

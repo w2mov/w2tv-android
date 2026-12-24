@@ -1617,6 +1617,12 @@ class PlayerActivity : Activity() {
     override fun onPause() {
         super.onPause()
         webView.onPause()
+        // "Continuar assistindo" da tela inicial da TV
+        if (!curLive && curId.isNotEmpty()) {
+            val id = curId; val title = curTitle; val t = curT; val d = curDur
+            val app = applicationContext
+            Thread { TvHome.updateWatchNext(app, id, title, t, d) }.start()
+        }
     }
 
     override fun onResume() {

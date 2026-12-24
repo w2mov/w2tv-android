@@ -35,7 +35,7 @@ object Reminders {
                 am.cancel(pending(c, v.id, v.title))
             } catch (e: Exception) {
             }
-            prefs(c).edit().remove(v.id).apply()
+            prefs(c).edit().remove(v.id).remove("t_" + v.id).apply()
             return "Lembrete removido"
         }
         val start = YouTubeFeed.parseIso(v.startTime)
@@ -45,7 +45,7 @@ object Reminders {
         val trigger = Math.max(start - LEAD_MS, now + 5_000L)
         return try {
             am.set(AlarmManager.RTC_WAKEUP, trigger, pending(c, v.id, v.title))
-            prefs(c).edit().putLong(v.id, trigger).apply()
+            prefs(c).edit().putLong(v.id, trigger).putString("t_" + v.id, v.title).apply()
             "Lembrete ligado: avisamos uns 10 min antes"
         } catch (e: Exception) {
             ErrorLog.log("Lembrete", e)
@@ -53,8 +53,23 @@ object Reminders {
         }
     }
 
+    /** Reagenda os lembretes guardados (depois que a TV liga). */
+    fun restore(c: Context) {
+        val am = c.applicationContext.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val now = System.currentTimeMillis()
+        for ((id, value) in prefs(c).all) {
+            if (id.startsWith("t_") || value !is Long) continue
+            val title = prefs(c).getString("t_$id", "") ?: ""
+            when {
+                value > now -> am.set(AlarmManager.RTC_WAKEUP, value, pending(c, id, title))
+                now - value < 30 * 60_000L -> fire(c, id, title) // perdeu o horário há pouco: avisa já
+                else -> prefs(c).edit().remove(id).remove("t_$id").apply()
+            }
+        }
+    }
+
     fun fire(c: Context, id: String, title: String) {
-        prefs(c).edit().remove(id).apply()
+        prefs(c).edit().remove(id).remove("t_$id").apply()
         val nm = c.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         if (Build.VERSION.SDK_INT >= 26) {
             val ch = NotificationChannel(CHANNEL, "Lembretes de live", NotificationManager.IMPORTANCE_HIGH)
@@ -90,5 +105,13 @@ class ReminderReceiver : BroadcastReceiver() {
         } catch (e: Exception) {
             ErrorLog.log("Lembrete", e)
         }
+    }
+}
+
+/** Ao ligar a TV: reagenda os lembretes de live (o Android apaga os alarmes ao desligar). */
+class BootReceiver : BroadcastReceiver() {
+    override fun onReceive(c: Context, intent: Intent) {
+        if (intent.action != Intent.ACTION_BOOT_COMPLETED && intent.action != "android.intent.action.QUICKBOOT_POWERON") return
+        try { Reminders.restore(c) } catch (e: Exception) {}
     }
 }

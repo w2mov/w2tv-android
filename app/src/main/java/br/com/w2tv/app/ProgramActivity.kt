@@ -503,13 +503,12 @@ class ProgramActivity : Activity() {
         }
         val quick = Catalog.playlist(playlistId)
         val hasKey = Config.YT_API_KEY.isNotBlank()
-        if (quick != null) {
-            render(quick) // mostra já o que o app conhece (feed, até 15 vídeos)
-            if (!hasKey) return
-        }
+        if (quick != null) render(quick) // mostra já o que o app conhece
         Thread {
-            var list: List<Video> = emptyList()
-            if (hasKey) {
+            // lista pronta do site (todos os vídeos da playlist, sem gastar a cota)
+            var list: List<Video> = try { DataFeed.playlist(playlistId) } catch (e: Exception) { emptyList() }
+            if (list.isNotEmpty()) apiCache[playlistId] = list
+            if (list.isEmpty() && hasKey) {
                 try {
                     list = YouTubeFeed.fetchPlaylistApi(Config.YT_API_KEY, playlistId, 200)
                     if (list.isNotEmpty()) apiCache[playlistId] = list

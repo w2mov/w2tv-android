@@ -36,7 +36,20 @@ object Catalog {
         }
         // API oficial: todos os vídeos do canal (a busca acha qualquer vídeo, não só os recentes)
         var apiOk = false
-        if (Config.YT_API_KEY.isNotBlank()) {
+        // lista pronta do site: todos os vídeos do canal e as playlists dos programas
+        try {
+            val all = DataFeed.all()
+            for (v in all) map[v.id] = v
+            for ((_, id) in Config.PLAYLISTS) {
+                if (id.isBlank()) continue
+                val pl = DataFeed.playlist(id)
+                if (pl.isNotEmpty()) byPlaylist[id] = pl
+            }
+            apiOk = all.isNotEmpty()
+        } catch (e: Exception) {
+            // segue com os feeds
+        }
+        if (!apiOk && Config.YT_API_KEY.isNotBlank()) {
             try {
                 val all = YouTubeFeed.fetchAllUploadsApi(Config.YT_API_KEY)
                 for (v in all) {

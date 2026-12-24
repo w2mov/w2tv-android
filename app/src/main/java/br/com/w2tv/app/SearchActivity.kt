@@ -67,6 +67,13 @@ class SearchActivity : Activity() {
         ensureCatalog()
         runSearch("")
         refreshHistory()
+        // veio da busca por voz / busca do sistema da TV
+        val q = intent.getStringExtra("query")
+        if (!q.isNullOrBlank()) {
+            input.setText(q)
+            input.setSelection(input.text.length)
+            saveHistory(q)
+        }
     }
 
     private fun buildUi(): View {
