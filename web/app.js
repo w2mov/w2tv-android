@@ -15,7 +15,7 @@ const PROGRAMS = [
   { name: "Entrevistas", list: "PLX_YZKICimhatqa4HZ05o1CkqtsZ3i74g", img: "img/prog_entrevistas.jpg",
     desc: "As entrevistas exclusivas do canal W2TV." },
 ];
-const SHORTS_MAX = 60;
+const SHORTS_MAX = 180; // até 3 min = Short
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -120,6 +120,7 @@ const recent = () => playable().filter((v) => v.live === "none" && !v.x).sort((a
 const top10 = () => recent().slice().sort((a, b) => b.views - a.views).slice(0, 10);
 // LIVE: resultado da checagem direta no YouTube (undefined = ainda não checou; null = não está ao vivo)
 let LIVE;
+const shorts = () => DATA.all.filter((v) => v.live === "none" && !v.x && v.dur > 0 && v.dur <= SHORTS_MAX).sort((a, b) => new Date(b.pub) - new Date(a.pub)).slice(0, 20);
 const liveNow = () => (LIVE !== undefined ? LIVE : DATA.all.find((v) => v.live === "live" && !v.x));
 const upcoming = () => DATA.all.filter((v) => v.live === "upcoming").sort((a, b) => new Date(a.start) - new Date(b.start));
 
@@ -172,6 +173,26 @@ function topCard(v, i) {
       <div class="meta"><b>${esc(v.title)}</b><span>${fmtDate(v.pub)}</span></div></div>
   </div>`;
 }
+function shortAgo(iso) {
+  const d = (Date.now() - new Date(iso)) / 86400000;
+  if (!(d >= 1)) return "Novo";
+  if (d < 7) return Math.floor(d) + " d";
+  if (d < 30) return Math.floor(d / 7) + " sem";
+  if (d < 365) return Math.floor(d / 30) + " m";
+  return Math.floor(d / 365) + " a";
+}
+function fmtViews(n) {
+  if (n >= 1e6) return (n / 1e6).toFixed(1).replace(".", ",") + " mi";
+  if (n >= 1e3) return Math.floor(n / 1e3) + " mil";
+  return String(n);
+}
+function shortCard(v) {
+  return `<div class="card short" data-nav data-vid="${v.id}" data-q="shorts" tabindex="0">
+    <img loading="lazy" src="https://i.ytimg.com/vi/${v.id}/oar2.jpg" onerror="this.onerror=null;this.src='${thumb(v.id)}'" alt="">
+    <div class="shade"></div><div class="play"></div>
+    <div class="smeta"><b>${esc(v.title)}</b><span><i class="ico pi" style="--ico:url(img/ic_play.png)"></i>${fmtViews(v.views)} · ${shortAgo(v.pub)}</span></div>
+  </div>`;
+}
 function row(icon, title, sub, inner, cls = "") {
   return `<section class="row ${cls}">
     <div class="rowhead"><h2><i class="ico" style="--ico:url(img/ic_${icon}.png)"></i>${title}</h2><p>${sub}</p></div>
@@ -195,7 +216,8 @@ async function home() {
   const lv = liveNow(), up = upcoming().slice(0, 4), rec = recent(), top = top10();
   const cont = Object.values(watch()).sort((a, b) => b.ts - a.ts).slice(0, 12).map((w) => DATA.byId[w.id] || { id: w.id, title: w.title, pub: "", dur: w.dur, live: "none" });
   const mine = myList().map((m) => DATA.byId[m.id] || { ...m, live: "none" });
-  QUEUES = { rec, top, cont, mine, live: lv ? [lv] : [] };
+  const sh = shorts();
+  QUEUES = { rec, top, cont, mine, shorts: sh, live: lv ? [lv] : [] };
 
   let liveInner = `<div class="card live" data-nav data-live tabindex="0"><img src="img/live_card.jpg" alt="">
       ${lv ? '<span class="badge live">AO VIVO AGORA</span>' : ""}<div class="play"></div>
@@ -215,6 +237,7 @@ async function home() {
       ${cont.length ? row("play", "Continuar assistindo", "Retome de onde você parou", cont.map((v) => videoCard(v, "cont")).join("")) : ""}
       ${row("clapper", "Últimos Vídeos", "Assista aos conteúdos mais recentes da W2TV", rec.slice(0, 40).map((v) => videoCard(v, "rec")).join(""))}
       ${row("play", "Top 10 • Mais Vistos", "Os vídeos mais assistidos do canal W2TV", top.map(topCard).join(""), "toprow")}
+      ${sh.length ? row("play", "Shorts", "Vídeos curtos da W2TV", sh.map(shortCard).join(""), "toprow shortsrow") : ""}
       ${mine.length ? row("play", "Minha Lista", "Os vídeos que você salvou", mine.map((v) => videoCard(v, "mine")).join("")) : ""}
     </div>`;
   wireRows();
@@ -328,8 +351,7 @@ function wireRows() {
     $(".arrow.l", t).onclick = () => sc.scrollBy({ left: -sc.clientWidth * 0.8, behavior: "smooth" });
     $(".arrow.r", t).onclick = () => sc.scrollBy({ left: sc.clientWidth * 0.8, behavior: "smooth" });
   });
-  const tr = $(".toprow .scroller");
-  if (tr) {
+  $$(".toprow .scroller").forEach((tr) => {
     const cards = $$(".card", tr);
     const set = (c) => {
       const i = cards.indexOf(c);
@@ -339,7 +361,7 @@ function wireRows() {
     };
     tr.addEventListener("focusin", (e) => { const c = e.target.closest(".card"); if (c) set(c); });
     tr.addEventListener("focusout", () => setTimeout(() => { if (!tr.contains(document.activeElement)) tr.classList.remove("carousel"); }, 50));
-  }
+  });
 }
 
 /* o player fica em player.js */
@@ -368,7 +390,7 @@ function focusEl(el, quiet) {
   const r = el.getBoundingClientRect();
   if (r.top < 90 || r.bottom > innerHeight - 20) el.scrollIntoView({ block: "center", behavior: "smooth" });
   const sc = el.closest(".scroller");
-  if (sc && !sc.parentElement.closest(".toprow")) {
+  if (sc && !sc.closest(".toprow")) {
     const a = el.offsetLeft - sc.scrollLeft;
     if (a < 0 || a + el.offsetWidth > sc.clientWidth) sc.scrollTo({ left: el.offsetLeft - 40, behavior: "smooth" });
   }

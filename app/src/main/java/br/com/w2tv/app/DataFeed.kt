@@ -98,6 +98,11 @@ object DataFeed {
         (get()?.videos ?: emptyList()).filter { it.status == "none" && playable(it) }
             .sortedByDescending { YouTubeFeed.parseIso(it.published) }.take(n)
 
+    /** Shorts (até 3 min), do mais novo para o mais antigo. */
+    fun shorts(n: Int): List<Video> =
+        (get()?.videos ?: emptyList()).filter { it.status == "none" && it.durationSec in 1..Config.SHORTS_MAX_SEC }
+            .sortedByDescending { YouTubeFeed.parseIso(it.published) }.take(n)
+
     /** Mais vistos do canal. */
     fun top(n: Int): List<Video> =
         (get()?.videos ?: emptyList()).filter { it.status == "none" && playable(it) }
