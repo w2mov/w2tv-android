@@ -218,7 +218,8 @@ async function home() {
       ${mine.length ? row("play", "Minha Lista", "Os vídeos que você salvou", mine.map((v) => videoCard(v, "mine")).join("")) : ""}
     </div>`;
   wireRows();
-  restoreFocus() || focusEl($("#livebtn"), true);
+  // no celular (toque) não deixa o botão já selecionado com contorno
+  restoreFocus() || (matchMedia("(hover: hover)").matches && focusEl($("#livebtn"), true));
 }
 
 async function program(i) {

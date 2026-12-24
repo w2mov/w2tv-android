@@ -203,8 +203,8 @@ img{display:block}
   #nav{height:58px;justify-content:space-between}
   body{padding-bottom:calc(66px + env(safe-area-inset-bottom))}
   .hero .tag{display:none}
-  .livebtn{height:48px;padding:0 22px;font-size:15px;gap:10px}
-  .livebtn .pi{width:16px;height:16px}
+  .hero .livebtn{height:46px;padding:0 22px;font-size:15px;gap:10px;letter-spacing:.3px}
+  .hero .livebtn .pi{width:16px;height:16px}
   .hero .act{bottom:-24px}
   #tabs{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:30;height:calc(64px + env(safe-area-inset-bottom));padding-bottom:env(safe-area-inset-bottom);background:rgba(16,18,28,.97);backdrop-filter:blur(8px);border-top:1px solid #ffffff14}
   #tabs a{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:11px;font-weight:700;color:#b0bacb}
