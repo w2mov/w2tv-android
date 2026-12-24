@@ -27,6 +27,7 @@ async function play(id, queue, liveRaw) {
   P.raw = !!liveRaw;
   const pl = $("#player");
   pl.hidden = false;
+  document.body.classList.add("playing");
   document.body.style.overflow = "hidden";
   history.pushState({ player: 1 }, "");
   closeMenu();
@@ -178,6 +179,7 @@ function closePlayer(fromPop) {
   $("#yt").innerHTML = "";
   closeMenu();
   $("#player").hidden = true;
+  document.body.classList.remove("playing");
   document.body.style.overflow = "";
   if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
   if (!fromPop) history.back();
@@ -254,7 +256,10 @@ function menuOpts() {
 function done(msg, focusSel) { closeMenu(); updateBar(); toast(msg); focusEl($(focusSel)); }
 function fullscreen() {
   if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
-  else $("#player").requestFullscreen().catch(() => {});
+  else $("#player").requestFullscreen().then(() => {
+    // no celular: gira para deitado em tela cheia
+    try { screen.orientation && screen.orientation.lock && screen.orientation.lock("landscape").catch(() => {}); } catch (e) {}
+  }).catch(() => {});
 }
 
 /* ---------- botões e mouse ---------- */

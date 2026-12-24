@@ -436,7 +436,7 @@ class PlayerActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        s = (resources.displayMetrics.heightPixels / 941f).coerceAtLeast(0.5f)
+        s = (Math.min(resources.displayMetrics.heightPixels, resources.displayMetrics.widthPixels) / 941f).coerceAtLeast(0.5f)
         hideSystemUi()
 
         webView = WebView(this)

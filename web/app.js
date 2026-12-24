@@ -118,7 +118,9 @@ function setAll(v) {
 const playable = () => DATA.all.filter((v) => v.live !== "upcoming" && (v.live === "live" || v.dur > SHORTS_MAX));
 const recent = () => playable().filter((v) => v.live === "none" && !v.x).sort((a, b) => new Date(b.pub) - new Date(a.pub));
 const top10 = () => recent().slice().sort((a, b) => b.views - a.views).slice(0, 10);
-const liveNow = () => DATA.all.find((v) => v.live === "live" && !v.x);
+// LIVE: resultado da checagem direta no YouTube (undefined = ainda não checou; null = não está ao vivo)
+let LIVE;
+const liveNow = () => (LIVE !== undefined ? LIVE : DATA.all.find((v) => v.live === "live" && !v.x));
 const upcoming = () => DATA.all.filter((v) => v.live === "upcoming").sort((a, b) => new Date(a.start) - new Date(b.start));
 
 async function programVideos(p) {
@@ -272,6 +274,18 @@ async function program(i) {
   focusEl($("#pplay"), true);
 }
 
+function myListPage() {
+  setNav("list");
+  const mine = myList().map((m) => DATA.byId[m.id] || { ...m, live: "none" });
+  const cont = Object.values(watch()).sort((a, b) => b.ts - a.ts).map((w) => DATA.byId[w.id] || { id: w.id, title: w.title, pub: "", dur: w.dur, live: "none" });
+  QUEUES = { mine, cont };
+  const grid = (list, q) => list.map((v) => `<div class="gcard" data-nav tabindex="0" data-vid="${v.id}" data-q="${q}">${videoCard(v, q).replace('data-nav', "").replace('tabindex="0"', "")}
+      <h3>${esc(v.title)}</h3><small>${v.pub ? fmtDate(v.pub) : ""}</small></div>`).join("");
+  view.innerHTML = `<div class="search"><h2 class="ptitle2">Minha Lista</h2></div>
+    ${mine.length ? `<div class="grid">${grid(mine, "mine")}</div>` : '<div class="msg">Você ainda não salvou vídeos. No player, toque em <b>+ Minha Lista</b>.</div>'}
+    ${cont.length ? `<div class="search"><h2 class="ptitle2">Continuar assistindo</h2></div><div class="grid">${grid(cont, "cont")}</div>` : ""}`;
+}
+
 function search() {
   setNav("search");
   view.innerHTML = `<div class="search"><input id="q" data-nav placeholder="Buscar vídeos da W2TV…" autocomplete="off">
@@ -421,6 +435,7 @@ const videoLink = (id) => SITE + "#/v/" + id;
 
 /* ---------- rotas ---------- */
 function setNav(w) {
+  ["home", "search", "list"].forEach((k) => { const t = $("#tab-" + k); if (t) t.classList.toggle("on", w === k); });
   $("#nav-home").classList.toggle("on", w === "home");
   $("#nav-search").classList.toggle("on", w === "search");
 }
@@ -435,6 +450,7 @@ function route() {
     home().then(() => { const x = DATA.byId[v[1]]; play(v[1], x ? [x] : [{ id: v[1], title: "" }]); });
     return;
   }
+  if (h.startsWith("#/lista")) { myListPage(); return; }
   if (m) program(+m[1]);
   else if (h.startsWith("#/busca")) search();
   else home();
@@ -467,11 +483,61 @@ window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); if (
 if (!IS_ANDROID) $("#install").onclick = async () => { if (!installEvt) return; installEvt.prompt(); await installEvt.userChoice; installEvt = null; $("#install").hidden = true; };
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 
+/* Live na hora: abre (escondido e sem som) o player "ao vivo do canal" do YouTube e vê se tem
+   transmissão agora. Não gasta a cota da API. Roda ao abrir o site e a cada 2 minutos. */
+function checkLiveNow() {
+  return loadYT().then(() => new Promise((res) => {
+    const box = document.createElement("div");
+    box.style.cssText = "position:fixed;left:-10000px;top:0;width:320px;height:180px;opacity:0;pointer-events:none";
+    const ifr = document.createElement("iframe");
+    ifr.src = `https://www.youtube.com/embed/live_stream?channel=${CHANNEL}&enablejsapi=1&mute=1&autoplay=0&origin=${encodeURIComponent(location.origin)}`;
+    ifr.allow = "autoplay; encrypted-media";
+    box.appendChild(ifr); document.body.appendChild(box);
+    let done = false, pl = null;
+    const fin = (v) => { if (done) return; done = true; try { pl && pl.destroy(); } catch (e) {} box.remove(); res(v); };
+    try {
+      pl = new YT.Player(ifr, { events: {
+        onReady: () => {
+          let d = {}; try { d = pl.getVideoData() || {}; } catch (e) {}
+          const id = d.video_id;
+          const known = id && DATA.byId[id];
+          const isLive = !!id && (d.isLive === true || (d.isLive === undefined && !(known && known.live === "upcoming")));
+          fin(isLive ? { id, title: d.title || (known && known.title) || "W2TV ao vivo", live: "live", pub: "", dur: 0 } : null);
+        },
+        onError: () => fin(null),
+      } });
+    } catch (e) { fin(undefined); }
+    setTimeout(() => fin(undefined), 15000); // sem resposta: mantém o que o data.json diz
+  }));
+}
+async function refreshLive() {
+  const had = !!liveNow();
+  const r = await checkLiveNow();
+  if (r === undefined) return;
+  LIVE = r;
+  if (r && !DATA.byId[r.id]) DATA.byId[r.id] = r;
+  updateLiveUI();
+  if (!had && r) toast("A W2TV está AO VIVO agora!");
+}
+function updateLiveUI() {
+  const lv = liveNow();
+  const tag = $(".hero .tag");
+  if (tag) tag.textContent = lv ? "Ao vivo agora: " + lv.title : "Sinal ao vivo da W2TV";
+  const card = $(".card.live[data-live]");
+  if (card) {
+    const b = $(".badge.live", card);
+    if (lv && !b) card.insertAdjacentHTML("afterbegin", '<span class="badge live">AO VIVO AGORA</span>');
+    if (!lv && b) b.remove();
+    const t = $(".ttl", card); if (t) t.textContent = lv ? lv.title : "Sinal ao vivo da W2TV";
+  }
+}
+setTimeout(() => refreshLive().catch(() => {}), 1500);
+setInterval(() => { if ($("#player").hidden) refreshLive().catch(() => {}); }, 120000);
+
 // a cada 5 min pega o data.json de novo (o GitHub atualiza a cada 20 min) para ver se a live começou
 async function refreshRecent() {
   const had = !!liveNow();
   useData(await fetchData());
-  if (!had && liveNow()) toast("A W2TV está AO VIVO agora!");
 }
 setInterval(() => { refreshRecent().catch(() => {}); }, 300000);
 

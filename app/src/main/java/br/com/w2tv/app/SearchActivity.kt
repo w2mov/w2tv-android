@@ -60,7 +60,7 @@ class SearchActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        s = (resources.displayMetrics.heightPixels / 941f).coerceAtLeast(0.5f)
+        s = (Math.min(resources.displayMetrics.heightPixels, resources.displayMetrics.widthPixels) / 941f).coerceAtLeast(0.5f)
         hideSystemUi()
         setContentView(buildUi())
         input.requestFocus()

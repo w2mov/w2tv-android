@@ -115,7 +115,7 @@ class IntroView(context: Context, private val onFinished: () -> Unit) : View(con
 
     private fun drawLogo(canvas: Canvas, cx: Float, cy: Float, h: Float, scale: Float, alpha: Float) {
         if (scale <= 0.001f || alpha <= 0f) return
-        val lw = 0.52f * h * scale
+        val lw = 0.52f * Math.min(h, width * 9f / 16f) * scale // em pé: cabe na largura
         val lh = lw * logo.height / logo.width
         logoPaint.alpha = (255f * clamp01(alpha)).toInt()
         rect.set(cx - lw / 2f, cy - lh / 2f, cx + lw / 2f, cy + lh / 2f)

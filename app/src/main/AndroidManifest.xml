@@ -24,7 +24,7 @@
         android:usesCleartextTraffic="false">
         <activity
             android:name=".SplashActivity"
-            android:screenOrientation="landscape"
+            android:screenOrientation="fullUser"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -34,28 +34,28 @@
         </activity>
         <activity
             android:name=".MainActivity"
-            android:screenOrientation="landscape"
+            android:screenOrientation="fullUser"
             android:exported="false" />
         <activity
             android:name=".ProgramActivity"
-            android:screenOrientation="landscape"
+            android:screenOrientation="fullUser"
             android:exported="false" />
         <activity
             android:name=".SettingsActivity"
-            android:screenOrientation="landscape"
+            android:screenOrientation="fullUser"
             android:exported="false" />
         <activity
             android:name=".ErrorsActivity"
-            android:screenOrientation="landscape"
+            android:screenOrientation="fullUser"
             android:exported="false" />
         <activity
             android:name=".SearchActivity"
-            android:screenOrientation="landscape"
+            android:screenOrientation="fullUser"
             android:windowSoftInputMode="adjustResize"
             android:exported="false" />
         <activity
             android:name=".PlayerActivity"
-            android:screenOrientation="landscape"
+            android:screenOrientation="sensorLandscape"
             android:configChanges="orientation|screenSize|keyboardHidden|keyboard|uiMode"
             android:hardwareAccelerated="true"
             android:exported="false" />

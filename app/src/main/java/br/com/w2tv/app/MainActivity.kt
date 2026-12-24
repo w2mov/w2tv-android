@@ -99,9 +99,13 @@ class MainActivity : Activity() {
         return p
     }
 
+    /** Celular/tablet em pé: fileiras com o título em cima e capa no tamanho da largura. */
+    private var portrait = false
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        s = (resources.displayMetrics.heightPixels / REF_H).coerceAtLeast(0.5f)
+        s = (Math.min(resources.displayMetrics.heightPixels, resources.displayMetrics.widthPixels) / REF_H).coerceAtLeast(0.5f)
+        portrait = resources.displayMetrics.heightPixels > resources.displayMetrics.widthPixels
         hideSystemUi()
         setContentView(buildUi())
         liveButton.requestFocus()
@@ -174,7 +178,7 @@ class MainActivity : Activity() {
             setPadding(0, 0, 0, u(10))
         }
         content.addView(buildNav(), lp(MATCH, u(88)))
-        content.addView(buildHero(), lp(MATCH, u(352)))
+        content.addView(buildHero(), lp(MATCH, if (portrait) heroImgH() + u(96) else u(352)))
 
         val (liveRow, liveCards) = makeRow(R.drawable.ic_live, "Ao Vivo", "Acompanhe nossa programação em tempo real")
         liveRowCards = liveCards
@@ -494,13 +498,17 @@ class MainActivity : Activity() {
         }
         return FrameLayout(this).apply {
             clipChildren = false
-            addView(img, FrameLayout.LayoutParams(MATCH, u(262)))
+            val ih = if (portrait) heroImgH() else u(262)
+            addView(img, FrameLayout.LayoutParams(MATCH, ih))
             val al = FrameLayout.LayoutParams(WRAP, WRAP, Gravity.TOP or Gravity.START)
-            al.leftMargin = u(62)
-            al.topMargin = u(251)
+            al.leftMargin = if (portrait) u(36) else u(62)
+            al.topMargin = ih - u(11)
             addView(actions, al)
         }
     }
+
+    /** Em pé: a arte do topo inteira na largura da tela (formato 6,85:1). */
+    private fun heroImgH(): Int = (resources.displayMetrics.widthPixels / 6.85f).toInt()
 
     private fun liveButtonBg(): StateListDrawable {
         fun box(stroke: Int, w: Int): GradientDrawable = GradientDrawable().apply {
@@ -569,10 +577,11 @@ class MainActivity : Activity() {
             tl.leftMargin = u(28)
             addView(texts, tl)
         }
+        if (portrait) subView.maxLines = 1
         val label = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(u(57), 0, u(16), 0)
+            if (portrait) setPadding(u(36), u(22), u(24), u(4)) else setPadding(u(57), 0, u(16), 0)
             addView(block, lp(MATCH, WRAP))
         }
         val cards = LinearLayout(this).apply {
@@ -589,10 +598,18 @@ class MainActivity : Activity() {
             clipToPadding = false
             addView(cards, FrameLayout.LayoutParams(WRAP, WRAP))
         }
+        // deitado: título à esquerda e vídeos à direita; em pé: título em cima e vídeos embaixo
         val row = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            addView(label, lp(u(427), MATCH))
-            addView(scroller, lp(0, WRAP).also { it.weight = 1f })
+            if (portrait) {
+                orientation = LinearLayout.VERTICAL
+                addView(label, lp(MATCH, WRAP))
+                addView(scroller, lp(MATCH, WRAP))
+                cards.setPadding(u(26), u(10), u(40), u(18))
+            } else {
+                orientation = LinearLayout.HORIZONTAL
+                addView(label, lp(u(427), MATCH))
+                addView(scroller, lp(0, WRAP).also { it.weight = 1f })
+            }
         }
         val divider = View(this).apply { setBackgroundColor(Color.rgb(28, 35, 52)) }
         val wrap = LinearLayout(this).apply {

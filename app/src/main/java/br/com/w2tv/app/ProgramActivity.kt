@@ -36,7 +36,7 @@ class ProgramActivity : Activity() {
     companion object {
         const val EXTRA_NAME = "name"
         const val EXTRA_PLAYLIST_ID = "playlist_id"
-        private const val COLS = 4
+        private const val COLS_LAND = 4
         private const val PAGE = 12
         private const val GRID_H = 332 // altura da área da grade = exatamente UMA fileira de vídeos
         private val apiCache = java.util.concurrent.ConcurrentHashMap<String, List<Video>>()
@@ -84,7 +84,7 @@ class ProgramActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        s = (resources.displayMetrics.heightPixels / 941f).coerceAtLeast(0.5f)
+        s = (Math.min(resources.displayMetrics.heightPixels, resources.displayMetrics.widthPixels) / 941f).coerceAtLeast(0.5f)
         name = intent.getStringExtra(EXTRA_NAME) ?: "Programa"
         playlistId = intent.getStringExtra(EXTRA_PLAYLIST_ID) ?: ""
         sortDesc = getSharedPreferences("w2tv", MODE_PRIVATE).getBoolean("prog_sort_desc", true)
@@ -114,13 +114,18 @@ class ProgramActivity : Activity() {
     }
 
     // ---------- layout
+    /** Celular/tablet em pé: 2 colunas e a capa do programa em cima, com a grade rolando embaixo. */
+    private val portrait get() = resources.displayMetrics.heightPixels > resources.displayMetrics.widthPixels
+    private val cols get() = if (portrait) 2 else COLS_LAND
+
     private fun buildUi(): View {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(bg)
         }
         // topo FIXO (capa, título, botões) e só a grade de vídeos rola embaixo
-        root.addView(buildHero(), LinearLayout.LayoutParams(MATCH, 0, 1f))
+        if (portrait) root.addView(buildHero(), LinearLayout.LayoutParams(MATCH, (resources.displayMetrics.heightPixels * 0.42f).toInt()))
+        else root.addView(buildHero(), LinearLayout.LayoutParams(MATCH, 0, 1f))
         root.addView(buildTabHeader(), lp(MATCH, WRAP))
         scroll = object : ScrollView(this) {
             // quem rola a tela é a gente (scrollToRow): a linha focada sobe até o topo da grade
@@ -133,7 +138,8 @@ class ProgramActivity : Activity() {
             clipChildren = false
             addView(buildCardsRow())
         }
-        root.addView(scroll, LinearLayout.LayoutParams(MATCH, u(GRID_H)))
+        if (portrait) root.addView(scroll, LinearLayout.LayoutParams(MATCH, 0, 1f))
+        else root.addView(scroll, LinearLayout.LayoutParams(MATCH, u(GRID_H)))
         return root
     }
 
@@ -307,17 +313,17 @@ class ProgramActivity : Activity() {
             // capa como na referência: metade direita da tela, altura toda do topo,
             // com um degradê largo e suave na emenda com o texto
             val sw = resources.displayMetrics.widthPixels
-            val imgW = (sw * 0.56f).toInt()
+            val imgW = if (portrait) sw else (sw * 0.56f).toInt()
             val coverBox = object : FrameLayout(this@ProgramActivity) {
                 // degradês desenhados por cima da imagem, sempre do tamanho do quadro
                 override fun dispatchDraw(canvas: android.graphics.Canvas) {
                     super.dispatchDraw(canvas)
                     val w = width
                     val h = height
-                    val fw = (w * 0.55f).toInt()
+                    val fw = (w * (if (portrait) 0.3f else 0.55f)).toInt()
                     sideFade.background.setBounds(0, 0, fw, h)
                     sideFade.background.draw(canvas)
-                    val bh = u(120)
+                    val bh = if (portrait) (h * 0.7f).toInt() else u(120)
                     bottomFade.background.setBounds(0, h - bh, w, h)
                     bottomFade.background.draw(canvas)
                     val th = u(80)
@@ -331,7 +337,7 @@ class ProgramActivity : Activity() {
             bp.leftMargin = u(34)
             bp.topMargin = u(30)
             addView(backIcon, bp)
-            val tp = FrameLayout.LayoutParams((resources.displayMetrics.widthPixels * 0.58f).toInt(), WRAP, Gravity.BOTTOM or Gravity.START)
+            val tp = FrameLayout.LayoutParams((resources.displayMetrics.widthPixels * (if (portrait) 0.92f else 0.58f)).toInt(), WRAP, Gravity.BOTTOM or Gravity.START)
             tp.leftMargin = u(48)
             tp.bottomMargin = u(30)
             addView(texts, tp)
@@ -606,10 +612,10 @@ class ProgramActivity : Activity() {
         val count = if (hasMore) shown - 1 else total
         val slots = if (hasMore) shown else total
         val gap = u(18)
-        val cw = (resources.displayMetrics.widthPixels - 2 * u(52) - (COLS - 1) * gap) / COLS
+        val cw = (resources.displayMetrics.widthPixels - 2 * u(52) - (cols - 1) * gap) / cols
         var row: LinearLayout? = null
         for (i in 0 until slots) {
-            if (i % COLS == 0) {
+            if (i % cols == 0) {
                 val r = LinearLayout(this).apply {
                     orientation = LinearLayout.HORIZONTAL
                     clipChildren = false
@@ -620,7 +626,7 @@ class ProgramActivity : Activity() {
                 row = r
             }
             val l = lp(cw, WRAP)
-            if (i % COLS != COLS - 1) l.rightMargin = gap
+            if (i % cols != cols - 1) l.rightMargin = gap
             if (i < count) {
                 row?.addView(buildCard(ordered[i], cw, watched[ordered[i].id]), l)
             } else {
