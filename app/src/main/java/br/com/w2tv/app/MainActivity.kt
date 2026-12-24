@@ -208,14 +208,6 @@ class MainActivity : Activity() {
         showTopMessage("Carregando Top 10...")
         content.addView(topWrap, lp(MATCH, WRAP))
 
-        // Shorts (capas em pé), logo abaixo do Top 10; some se o canal não tiver Shorts
-        val (sWrap, sCards) = makeRow(R.drawable.ic_play, "Shorts", "Vídeos curtos da W2TV")
-        shortsWrap = sWrap
-        shortsRow = sCards
-        sWrap.visibility = View.GONE
-        content.addView(sWrap, lp(MATCH, WRAP))
-        loadShorts()
-
         // Minha Lista: só aparece depois que o primeiro programa é salvo (botão + na tela do programa)
         val (listWrap, listCards) = makeRow(R.drawable.ic_play, "Minha Lista", "Os vídeos que você salvou")
         myListWrap = listWrap
@@ -844,13 +836,11 @@ class MainActivity : Activity() {
      * Animação de carrossel do Top 10: o vídeo selecionado fica em destaque (maior e aceso)
      * numa posição fixa à esquerda, e os vizinhos diminuem e escurecem conforme a distância.
      */
-    private fun topCarousel(focused: View) = carousel(topRow, focused)
-
-    private fun carousel(row: LinearLayout, focused: View) {
-        val i = row.indexOfChild(focused)
+    private fun topCarousel(focused: View) {
+        val i = topRow.indexOfChild(focused)
         if (i < 0) return
-        for (j in 0 until row.childCount) {
-            val c = row.getChildAt(j)
+        for (j in 0 until topRow.childCount) {
+            val c = topRow.getChildAt(j)
             val d = Math.abs(j - i)
             val sc = when (d) { 0 -> 1.08f; 1 -> 0.92f; else -> 0.86f }
             val a = when (d) { 0 -> 1f; 1 -> 0.7f; else -> 0.45f }
@@ -858,105 +848,14 @@ class MainActivity : Activity() {
                 .setInterpolator(android.view.animation.DecelerateInterpolator())
                 .setDuration(260).start()
         }
-        val sc = row.parent as? HorizontalScrollView ?: return
+        val sc = topRow.parent as? HorizontalScrollView ?: return
         sc.post { sc.smoothScrollTo(Math.max(0, focused.left - u(70)), 0) }
     }
 
     /** Seletor saiu do Top 10: todos os vídeos voltam ao normal. */
-    private fun topCarouselReset() = carouselReset(topRow)
-
-    private fun carouselReset(row: LinearLayout) {
-        for (j in 0 until row.childCount) {
-            row.getChildAt(j).animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(220).start()
-        }
-    }
-
-    // ---- Shorts: fileira com capas em pé (9:16) e o mesmo efeito de carrossel do Top 10
-    private lateinit var shortsWrap: View
-    private lateinit var shortsRow: LinearLayout
-    private var shortsAll: List<Video> = emptyList()
-
-    private fun loadShorts() {
-        Thread {
-            val list = try { DataFeed.shorts(20) } catch (e: Exception) { emptyList() }
-            runOnUiThread {
-                if (isFinishing) return@runOnUiThread
-                shortsAll = list
-                shortsRow.removeAllViews()
-                shortsWrap.visibility = if (list.isEmpty()) View.GONE else View.VISIBLE
-                for (v in list) shortsRow.addView(buildShortCard(v), cardLp(u(176), u(313)))
-            }
-        }.start()
-    }
-
-    private fun buildShortCard(v: Video): View {
-        val img = ImageView(this).apply {
-            scaleType = ImageView.ScaleType.CENTER_CROP
-            setBackgroundColor(Color.rgb(25, 30, 42))
-        }
-        val shade = View(this).apply {
-            background = GradientDrawable(
-                GradientDrawable.Orientation.TOP_BOTTOM,
-                intArrayOf(Color.argb(0, 0, 0, 0), Color.argb(200, 0, 0, 0))
-            )
-        }
-        val title = TextView(this).apply {
-            text = v.title
-            setTextColor(Color.WHITE)
-            typeface = Typeface.DEFAULT_BOLD
-            px(17)
-            maxLines = 3
-            ellipsize = TextUtils.TruncateAt.END
-            setShadowLayer(6f, 0f, 1f, Color.BLACK)
-        }
-        val meta = TextView(this).apply {
-            text = "\u25B6\uFE0E " + formatViews(v.views).replace(" de visualizações", "").replace(" visualizações", "") + " • " + ago(v.published)
-            setTextColor(Color.WHITE)
-            typeface = Typeface.DEFAULT_BOLD
-            px(15)
-            maxLines = 1
-            setShadowLayer(6f, 0f, 1f, Color.BLACK)
-        }
-        val bottom = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(u(12), 0, u(12), u(12))
-            addView(title, lp(MATCH, WRAP))
-            val ml = lp(MATCH, WRAP); ml.topMargin = u(6)
-            addView(meta, ml)
-        }
-        val playOverlay = FrameLayout(this).apply {
-            setBackgroundColor(Color.argb(60, 0, 0, 0))
-            alpha = 0f
-            addView(PlayTriangleView(this@MainActivity), FrameLayout.LayoutParams(u(44), u(50), Gravity.CENTER))
-        }
-        val card = makeCard(u(14), { openPlayer(v.id, shortsAll) }) { f ->
-            playOverlay.animate().alpha(if (f) 1f else 0f).setDuration(150).start()
-        }
-        card.addView(img, FrameLayout.LayoutParams(MATCH, MATCH))
-        card.addView(shade, FrameLayout.LayoutParams(MATCH, u(150), Gravity.BOTTOM))
-        card.addView(playOverlay, FrameLayout.LayoutParams(MATCH, MATCH))
-        card.addView(bottom, FrameLayout.LayoutParams(MATCH, WRAP, Gravity.BOTTOM))
-        // capa em pé do Short; se não existir, usa a capa normal (cortada no meio)
-        Thumbs.loadUrl("https://i.ytimg.com/vi/${v.id}/oar2.jpg", "https://i.ytimg.com/vi/${v.id}/hqdefault.jpg") { bmp -> img.setImageBitmap(bmp) }
-        val prev = card.onFocusChangeListener
-        card.setOnFocusChangeListener { view, f ->
-            prev?.onFocusChange(view, f)
-            if (f) carousel(shortsRow, view) else shortsRow.postDelayed({ if (shortsRow.findFocus() == null) carouselReset(shortsRow) }, 60)
-        }
-        return card
-    }
-
-    /** "há 2 d", "há 3 sem" (como no YouTube). */
-    private fun ago(iso: String): String {
-        val ms = System.currentTimeMillis() - YouTubeFeed.parseIso(iso)
-        if (ms <= 0 || ms > 50L * 365 * 86_400_000L) return "Novo"
-        val d = ms / 86_400_000L
-        return when {
-            d < 1 -> "Novo"
-            d < 7 -> "$d d"
-            d < 30 -> "${d / 7} sem"
-            d < 365 -> "${d / 30} m"
-            else -> "${d / 365} a"
+    private fun topCarouselReset() {
+        for (j in 0 until topRow.childCount) {
+            topRow.getChildAt(j).animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(220).start()
         }
     }
 

@@ -27,7 +27,7 @@ object Config {
     const val TOP_CACHE_HOURS = 6L
 
     /** Vídeos com até esta duração (segundos) são tratados como Shorts e saem das listas (só com a API). */
-    const val SHORTS_MAX_SEC = 180 // até 3 min = Short (vai para a fileira Shorts, não para os Últimos vídeos)
+    const val SHORTS_MAX_SEC = 60
 
     /** "Últimos Vídeos": quantos vídeos aparecem de cada vez (a seta ">" carrega mais). */
     const val RECENT_PAGE = 10

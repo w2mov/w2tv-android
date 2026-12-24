@@ -87,18 +87,6 @@ img{display:block}
 .carousel .card.top.cur{opacity:1;transform:scale(1.08);box-shadow:0 0 0 3px var(--y),0 0 0 6px #fff;z-index:2}
 .carousel .card.top.cur .play{opacity:1}
 
-/* Shorts: capas em pé (9:16) */
-.card.short{width:176px;height:auto;aspect-ratio:9/16}
-.card.short .shade{position:absolute;left:0;right:0;bottom:0;height:55%;background:linear-gradient(transparent,#000d)}
-.card.short .smeta{position:absolute;left:10px;right:10px;bottom:10px;display:flex;flex-direction:column;gap:6px}
-.card.short .smeta b{font-size:14px;line-height:1.2;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;text-shadow:0 1px 4px #000}
-.card.short .smeta span{display:flex;align-items:center;gap:5px;font-size:13px;font-weight:700}
-.card.short .smeta .pi{width:13px;height:13px;background:#fff}
-.carousel .card.short{opacity:.45;transform:scale(.86)}
-.carousel .card.short.near{opacity:.7;transform:scale(.92)}
-.carousel .card.short.cur{opacity:1;transform:scale(1.08);box-shadow:0 0 0 3px var(--y),0 0 0 6px #fff;z-index:2}
-.carousel .card.short.cur .play{opacity:1}
-
 /* tela do programa */
 .phero{position:relative;height:min(58vh,520px);overflow:hidden}
 .phero .img{position:absolute;right:0;top:0;bottom:0;width:56%;background:#000 center/cover no-repeat;transition:background-image .3s}
@@ -233,7 +221,6 @@ img{display:block}
   .card{width:62vw;height:auto;aspect-ratio:16/9}
   .card.top{width:70vw;height:auto;aspect-ratio:300/210}
   .card.top .num{font-size:60px}
-  .card.short{width:40vw;aspect-ratio:9/16}
   .arrow{display:none}
   .grid{grid-template-columns:1fr 1fr;gap:16px 12px;padding:16px 4vw 40px}
   .gcard h3{font-size:14px}
