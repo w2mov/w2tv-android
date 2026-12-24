@@ -69,9 +69,17 @@ object TvHome {
             val ch = channelId(c)
             if (ch <= 0) return
             val cr = c.contentResolver
-            // apaga os programas antigos do canal e coloca a lista nova
-            cr.delete(TvContract.PreviewPrograms.CONTENT_URI,
-                TvContract.PreviewPrograms.COLUMN_CHANNEL_ID + "=?", arrayOf(ch.toString()))
+            // apaga os programas antigos do canal, um por um (a TV não deixa apagar "em lote" com filtro)
+            val old = ArrayList<Long>()
+            try {
+                cr.query(TvContract.buildPreviewProgramsUriForChannel(ch), arrayOf(TvContract.PreviewPrograms._ID), null, null, null)?.use {
+                    while (it.moveToNext()) old.add(it.getLong(0))
+                }
+            } catch (e: Exception) {
+            }
+            for (pid in old) {
+                try { cr.delete(TvContract.buildPreviewProgramUri(pid), null, null) } catch (e: Exception) {}
+            }
             val items = ArrayList<Video>()
             if (live != null && live.id.isNotEmpty()) items.add(live)
             items.addAll(recent.filter { it.id != live?.id }.take(14))
