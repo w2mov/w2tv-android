@@ -383,6 +383,10 @@ class PlayerActivity : Activity() {
 
     private val hideOverlayR = Runnable { hideOverlay() }
     private val hideSeekToastR = Runnable { seekToast.visibility = View.GONE }
+    private lateinit var msgView: TextView
+    private val hideMsgR = Runnable {
+        msgView.animate().alpha(0f).setDuration(250).withEndAction { msgView.visibility = View.GONE }.start()
+    }
     private val hideMaskR = Runnable { if (!maskPaused) setMasks(View.GONE) }
     private val hideSplashR = Runnable { hideSplash() }
     private val applySeekR = Runnable { applySeek() }
@@ -466,7 +470,7 @@ class PlayerActivity : Activity() {
         }
 
         if (Settings.shouldShowPlayerHint()) {
-            Toast.makeText(this, "OK: pausa e botões  •  ← →: pular  •  CH ∧ ∨: próximo/anterior  •  ≡: opções", Toast.LENGTH_LONG).show()
+            handler.postDelayed({ toast("OK: pausa e botões  •  ← →: pular  •  CH ∧ ∨: próximo/anterior", 4500) }, 300)
         }
         handler.postDelayed(hideSplashR, 25_000L)
 
@@ -597,15 +601,11 @@ class PlayerActivity : Activity() {
             addView(listIcon, FrameLayout.LayoutParams(u(30), u(30), Gravity.CENTER))
             setOnClickListener {
                 if (curId.isEmpty()) {
-                    Toast.makeText(this@PlayerActivity, "Aguarde o vídeo carregar", Toast.LENGTH_SHORT).show()
+                    toast("Aguarde o vídeo carregar")
                 } else {
                     val added = MyList.toggle(curId, if (curTitle.isNotEmpty()) curTitle else "Vídeo")
                     listIcon.checked = added
-                    Toast.makeText(
-                        this@PlayerActivity,
-                        if (added) "Adicionado à Minha Lista" else "Removido da Minha Lista",
-                        Toast.LENGTH_SHORT
-                    ).show()
+                    toast(if (added) "Adicionado à Minha Lista" else "Removido da Minha Lista")
                 }
                 scheduleHide()
             }
@@ -761,6 +761,23 @@ class PlayerActivity : Activity() {
             visibility = View.GONE
         }
         root.addView(seekToast, FrameLayout.LayoutParams(WRAP_P, WRAP_P, Gravity.CENTER))
+
+        // ---- avisos (Próximo vídeo, Minha Lista...) com a marca do W2TV
+        msgView = TextView(this).apply {
+            setTextColor(Color.WHITE)
+            typeface = Typeface.DEFAULT_BOLD
+            px(26)
+            gravity = Gravity.CENTER
+            setPadding(u(30), u(14), u(30), u(14))
+            background = GradientDrawable().apply {
+                setColor(Color.argb(215, 12, 12, 12))
+                cornerRadius = u(40).toFloat()
+                setStroke(u(3), yellow)
+            }
+            elevation = u(8).toFloat()
+            visibility = View.GONE
+        }
+        root.addView(msgView, FrameLayout.LayoutParams(WRAP_P, WRAP_P, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = u(48) })
 
         // ---- menu Opções
         val menuTitle = TextView(this).apply {
@@ -1011,7 +1028,19 @@ class PlayerActivity : Activity() {
         if (controlsVisible) refreshOverlay()
     }
 
-    private fun toast(msg: String) = Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
+    /** Aviso próprio do W2TV (sem o ícone do Android que o aviso do sistema mostra). */
+    private fun toast(msg: String, ms: Long = 2000) {
+        if (!::msgView.isInitialized) return
+        msgView.text = msg
+        msgView.animate().cancel()
+        if (msgView.visibility != View.VISIBLE) {
+            msgView.alpha = 0f
+            msgView.visibility = View.VISIBLE
+        }
+        msgView.animate().alpha(1f).setDuration(150).start()
+        handler.removeCallbacks(hideMsgR)
+        handler.postDelayed(hideMsgR, ms)
+    }
 
     /**
      * CH ∧ (dir = 1): próximo vídeo; CH ∨ (dir = -1): anterior.
@@ -1214,7 +1243,7 @@ class PlayerActivity : Activity() {
 
     private fun toggleCaptions() {
         setCaptions(!ccOn)
-        Toast.makeText(this, if (ccOn) "Legendas ligadas" else "Legendas desligadas", Toast.LENGTH_SHORT).show()
+        toast(if (ccOn) "Legendas ligadas" else "Legendas desligadas")
     }
 
     private fun cycleRate() {
@@ -1335,7 +1364,7 @@ class PlayerActivity : Activity() {
     private fun loadPlayer() {
         val r = resumeFor(videoId, playlistId)
         if (r > 0) {
-            Toast.makeText(this, String.format("Continuando de %d:%02d", r / 60, r % 60), Toast.LENGTH_SHORT).show()
+            toast(String.format("Continuando de %d:%02d", r / 60, r % 60))
         }
         val origin = "https://" + packageName
         webView.loadDataWithBaseURL(origin, buildHtml(videoId, playlistId, origin), "text/html", "UTF-8", null)
@@ -1473,7 +1502,7 @@ class PlayerActivity : Activity() {
             (isPlaylist() && plLen > 1) || (hasQueue() && queueIndex + 1 < queueIds.size))
         if (canSkip) {
             skipCount++
-            Toast.makeText(this, "Este vídeo não pode tocar aqui. Indo para o próximo...", Toast.LENGTH_SHORT).show()
+            toast("Este vídeo não pode tocar aqui. Indo para o próximo...")
             if (isPlaylist()) webView.evaluateJavascript("nextV()", null) else playQueue(queueIndex + 1)
             return
         }
@@ -1504,7 +1533,7 @@ class PlayerActivity : Activity() {
             }
         }
         val msg = if (opened) "Abrindo no app do YouTube..." else "Instale o app YouTube na TV para assistir."
-        Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
+        Toast.makeText(this, msg, Toast.LENGTH_LONG).show() // a tela fecha logo em seguida
         finish()
     }
 
@@ -1654,7 +1683,7 @@ class PlayerActivity : Activity() {
             KeyEvent.KEYCODE_CAPTIONS -> {
                 if (first) {
                     setCaptions(!ccOn)
-                    Toast.makeText(this, if (ccOn) "Legendas ligadas" else "Legendas desligadas", Toast.LENGTH_SHORT).show()
+                    toast(if (ccOn) "Legendas ligadas" else "Legendas desligadas")
                 }
                 return true
             }
