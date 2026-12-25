@@ -84,6 +84,7 @@ class ProgramActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        PlayerWarmup.start(this, null)
         s = (Math.min(resources.displayMetrics.heightPixels, resources.displayMetrics.widthPixels) / 941f).coerceAtLeast(0.5f)
         name = intent.getStringExtra(EXTRA_NAME) ?: "Programa"
         playlistId = intent.getStringExtra(EXTRA_PLAYLIST_ID) ?: ""

@@ -1403,6 +1403,7 @@ class MainActivity : Activity() {
             runOnUiThread {
                 loadingVideos = false
                 if (isFinishing) return@runOnUiThread
+                PlayerWarmup.start(this, result?.firstOrNull()?.id)
                 if (result == null) {
                     ErrorLog.log("Rede", "Sem conexão ao carregar Últimos Vídeos")
                     if (recentAll.isEmpty()) {
