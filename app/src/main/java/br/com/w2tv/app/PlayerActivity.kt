@@ -1013,6 +1013,45 @@ class PlayerActivity : Activity() {
 
     private fun toast(msg: String) = Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
 
+    /**
+     * CH ∧ (dir = 1): próximo vídeo; CH ∨ (dir = -1): anterior.
+     * Se o vídeo foi aberto sozinho (sem fila), usa a lista do canal: próximo = o mais antigo seguinte.
+     */
+    private fun channelStep(dir: Int) {
+        if (isPlaylist()) {
+            if (dir > 0) nextAction() else prevAction()
+            toast(if (dir > 0) "Próximo vídeo" else "Vídeo anterior")
+            return
+        }
+        if (hasQueue()) {
+            val n = queueIndex + dir
+            if (n in queueIds.indices) {
+                playQueue(n)
+                toast(if (dir > 0) "Próximo vídeo" else "Vídeo anterior")
+            } else toast(if (dir > 0) "Este é o último vídeo da lista" else "Este é o primeiro vídeo da lista")
+            return
+        }
+        val id = curId
+        Thread {
+            val list = try { DataFeed.recent(400) } catch (e: Exception) { emptyList() }
+            runOnUiThread {
+                if (isFinishing) return@runOnUiThread
+                val i = list.indexOfFirst { it.id == id }
+                val n = if (i < 0) (if (dir > 0) 0 else -1) else i + dir
+                if (list.isEmpty() || n !in list.indices) {
+                    toast(if (dir > 0) "Não há próximo vídeo" else "Não há vídeo anterior")
+                    return@runOnUiThread
+                }
+                // vira uma fila com todos os vídeos do canal, para os próximos CH também funcionarem
+                queueIds = list.map { it.id }.toTypedArray()
+                queueTitles = list.map { it.title }.toTypedArray()
+                queueIndex = if (i < 0) 0 else i
+                playQueue(n)
+                toast(if (dir > 0) "Próximo vídeo" else "Vídeo anterior")
+            }
+        }.start()
+    }
+
     // ---------- fila e próximo vídeo automático
     private fun hasQueue(): Boolean = queueIds.isNotEmpty()
 
@@ -1509,11 +1548,11 @@ class PlayerActivity : Activity() {
         // Atalhos do controle da TV: CH ∧/∨ = próximo/anterior, ≡ = Opções, busca = Buscar
         when (code) {
             KeyEvent.KEYCODE_CHANNEL_UP, KeyEvent.KEYCODE_PAGE_UP -> {
-                if (first && !curLive) { nextAction(); toast("Próximo vídeo") }
+                if (first && !curLive) channelStep(1)
                 return true
             }
             KeyEvent.KEYCODE_CHANNEL_DOWN, KeyEvent.KEYCODE_PAGE_DOWN -> {
-                if (first && !curLive) { prevAction(); toast("Vídeo anterior") }
+                if (first && !curLive) channelStep(-1)
                 return true
             }
             KeyEvent.KEYCODE_MENU -> {
