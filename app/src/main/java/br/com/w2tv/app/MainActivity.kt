@@ -405,11 +405,14 @@ class MainActivity : Activity() {
             text = label
             setTextColor(Color.WHITE)
             px(28)
+            maxLines = 1
+            // em pé (celular) não cabe tudo: só o botão da tela atual mostra o nome
+            if (portrait && !selected) visibility = View.GONE
         }
         return LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(u(24), 0, u(28), 0)
+            if (portrait && !selected) setPadding(u(20), 0, u(20), 0) else setPadding(u(24), 0, u(28), 0)
             isFocusable = true
             isClickable = true
             background = navBg(selected)
@@ -417,6 +420,7 @@ class MainActivity : Activity() {
             val tl = lp(WRAP, WRAP)
             tl.leftMargin = u(12)
             addView(labelView, tl)
+            contentDescription = label
             setOnClickListener { onClick() }
             setOnFocusChangeListener { v, focused ->
                 labelView.setTextColor(if (focused) Color.BLACK else Color.WHITE)

@@ -13,8 +13,7 @@ if [ "$KIND" = "celular" ]; then adb shell settings put system accelerometer_rot
 adb shell am start -n $P/.SplashActivity
 shot 1-inicio 45
 # 2) tela inicial rolada (fileiras)
-for i in 1 2 3 4; do adb shell input keyevent KEYCODE_DPAD_DOWN; sleep 1; done
-if [ "$KIND" = "celular" ]; then adb shell input swipe 540 1800 540 700 600; fi
+if [ "$KIND" = "celular" ]; then adb shell input swipe 540 1900 540 900 800; sleep 2; else for i in 1 2 3 4; do adb shell input keyevent KEYCODE_DPAD_DOWN; sleep 1; done; fi
 shot 2-fileiras 6
 # 3) tela do programa W2CAST
 adb shell am start -a android.intent.action.VIEW -d "https://w2tv.com.br/#/programa/0" -n $P/.LinkActivity
@@ -24,6 +23,8 @@ shot 4-programa-grade 6
 # 5) busca
 adb shell am start -a android.intent.action.SEARCH -n $P/.LinkActivity --es query "W2CAST"
 shot 5-busca 15
+adb shell input keyevent KEYCODE_BACK; sleep 2
+shot 5b-busca-sem-teclado 3
 # 6) player (último vídeo do canal)
 adb shell am start -a android.intent.action.VIEW -d "https://w2tv.com.br/#/programa/1" -n $P/.LinkActivity
 sleep 15
