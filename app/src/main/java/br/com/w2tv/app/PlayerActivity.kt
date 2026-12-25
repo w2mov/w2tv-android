@@ -206,18 +206,15 @@ private class LoadingRingView(ctx: Context) : FrameLayout(ctx) {
         sparkSpinner.rotation = 0f
     }
 
+    /** Só a bolinha girando, sem piscar (arco fixo, volta a cada 1 s). */
     private fun begin() {
         cancelAll()
         resetState()
-        val total = (PERIOD * 1000f * CYCLES).toLong()
-        val lin = LinearInterpolator()
-        val s0 = Shape(0)
-        val s1 = Shape(1)
-        spinner.animate().rotation(360f * 1.4f * CYCLES).setDuration(total).setInterpolator(lin).start()
-        arc.animate().scaleX(1f).scaleY(1f).setDuration(total).setInterpolator(s0).start()
-        sparkSpinner.animate().rotation(360f * (PERIOD * CYCLES / 1.2f)).setDuration(total).setInterpolator(lin).start()
-        spark.animate().alpha(1f).setDuration(total).setInterpolator(s1).start()
-        ring.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(total).setInterpolator(s1).start()
+        arc.scaleX = 1f
+        arc.scaleY = 1f
+        val turns = 600f
+        spinner.animate().rotation(360f * turns).setDuration((turns * 1000f).toLong())
+            .setInterpolator(LinearInterpolator()).start()
     }
 
     private fun cancelAll() {
@@ -860,6 +857,12 @@ class PlayerActivity : Activity() {
             gravity = Gravity.CENTER
             setBackgroundColor(Color.BLACK)
             addView(loading, LinearLayout.LayoutParams(u(170), u(170)))
+            addView(TextView(this@PlayerActivity).apply {
+                text = "Carregando…"
+                setTextColor(Color.argb(220, 255, 255, 255))
+                px(28)
+                gravity = Gravity.CENTER
+            }, LinearLayout.LayoutParams(WRAP_P, WRAP_P).apply { topMargin = u(6) })
         }
         splash = sp
         root.addView(splash, FrameLayout.LayoutParams(MATCH_P, MATCH_P))
