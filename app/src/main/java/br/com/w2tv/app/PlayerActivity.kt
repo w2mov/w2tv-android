@@ -1049,15 +1049,15 @@ class PlayerActivity : Activity() {
     private fun channelStep(dir: Int) {
         if (isPlaylist()) {
             if (dir > 0) nextAction() else prevAction()
-            toast(if (dir > 0) "Próximo vídeo" else "Vídeo anterior")
+            chShow(dir)
             return
         }
         if (hasQueue()) {
             val n = queueIndex + dir
             if (n in queueIds.indices) {
                 playQueue(n)
-                toast(if (dir > 0) "Próximo vídeo" else "Vídeo anterior")
-            } else toast(if (dir > 0) "Este é o último vídeo da lista" else "Este é o primeiro vídeo da lista")
+                chShow(dir)
+            } else chShow(dir)
             return
         }
         val id = curId
@@ -1068,7 +1068,7 @@ class PlayerActivity : Activity() {
                 val i = list.indexOfFirst { it.id == id }
                 val n = if (i < 0) (if (dir > 0) 0 else -1) else i + dir
                 if (list.isEmpty() || n !in list.indices) {
-                    toast(if (dir > 0) "Não há próximo vídeo" else "Não há vídeo anterior")
+                    chShow(dir)
                     return@runOnUiThread
                 }
                 // vira uma fila com todos os vídeos do canal, para os próximos CH também funcionarem
@@ -1076,9 +1076,16 @@ class PlayerActivity : Activity() {
                 queueTitles = list.map { it.title }.toTypedArray()
                 queueIndex = if (i < 0) 0 else i
                 playQueue(n)
-                toast(if (dir > 0) "Próximo vídeo" else "Vídeo anterior")
+                chShow(dir)
             }
         }.start()
+    }
+
+    /** Depois do CH: mostra a barra do player com o seletor em Próximo/Anterior (sem aviso extra). */
+    private fun chShow(dir: Int) {
+        handler.postDelayed({
+            if (!isFinishing) showControls(if (dir > 0) nextBtn else prevBtn)
+        }, 150)
     }
 
     // ---------- fila e próximo vídeo automático
