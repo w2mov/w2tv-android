@@ -1643,6 +1643,21 @@ class PlayerActivity : Activity() {
             }
         }
 
+        // OK nos botões -10 s / +10 s: toque rápido pula; segurar avança/volta direto até soltar
+        val fc = currentFocus
+        if (controlsHasFocus() && (fc === fwdSeekBtn || fc === backSeekBtn) &&
+            (code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER)) {
+            val dir = if (fc === fwdSeekBtn) 1 else -1
+            if (down) {
+                if (event.repeatCount > 0 && curDur > 0) scrubMove(dir, event.repeatCount)
+                scheduleHide()
+            } else {
+                if (scrubT >= 0) commitScrub() else seekKey(dir, 0)
+                scheduleHide()
+            }
+            return true
+        }
+
         if (controlsHasFocus()) {
             when (code) {
                 KeyEvent.KEYCODE_BACK -> {
