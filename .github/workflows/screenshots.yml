@@ -1,0 +1,56 @@
+name: Capturas de tela (Play Store)
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - kind: tv
+            target: android-tv
+            arch: x86
+            api: 30
+            profile: tv_1080p
+          - kind: celular
+            target: google_apis
+            arch: x86_64
+            api: 30
+            profile: pixel_5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Liga a aceleração (KVM)
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Baixa o APK mais recente
+        run: curl -sL -o w2tv.apk https://github.com/w2mov/w2tv-android/releases/download/beta-latest/W2TV-beta.apk
+      - name: Emulador + capturas
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          target: ${{ matrix.target }}
+          arch: ${{ matrix.arch }}
+          profile: ${{ matrix.profile }}
+          disable-animations: false
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: bash scripts/screenshots.sh ${{ matrix.kind }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: capturas-${{ matrix.kind }}
+          path: shots/
+      - name: Salva no repositório
+        run: |
+          mkdir -p docs/play-store/capturas
+          cp shots/*.png docs/play-store/capturas/ || true
+          git config user.name "W2TV bot"; git config user.email "bot@w2tv.com.br"
+          git add docs/play-store/capturas
+          git commit -m "Capturas de tela (${{ matrix.kind }}) [skip ci]" || exit 0
+          for i in 1 2 3; do git pull --rebase -q && git push -q && break; sleep 5; done
