@@ -466,7 +466,7 @@ class PlayerActivity : Activity() {
         }
 
         if (Settings.shouldShowPlayerHint()) {
-            Toast.makeText(this, "OK: pausa e botões  •  ← →: pular  •  ↓ e depois →: barra de tempo", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "OK: pausa e botões  •  ← →: pular  •  CH ∧ ∨: próximo/anterior  •  ≡: opções", Toast.LENGTH_LONG).show()
         }
         handler.postDelayed(hideSplashR, 25_000L)
 
@@ -1011,6 +1011,8 @@ class PlayerActivity : Activity() {
         if (controlsVisible) refreshOverlay()
     }
 
+    private fun toast(msg: String) = Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
+
     // ---------- fila e próximo vídeo automático
     private fun hasQueue(): Boolean = queueIds.isNotEmpty()
 
@@ -1501,6 +1503,26 @@ class PlayerActivity : Activity() {
                     if (first) playQueue(queueIndex + 1)
                     return true
                 }
+            }
+        }
+
+        // Atalhos do controle da TV: CH ∧/∨ = próximo/anterior, ≡ = Opções, busca = Buscar
+        when (code) {
+            KeyEvent.KEYCODE_CHANNEL_UP, KeyEvent.KEYCODE_PAGE_UP -> {
+                if (first && !curLive) { nextAction(); toast("Próximo vídeo") }
+                return true
+            }
+            KeyEvent.KEYCODE_CHANNEL_DOWN, KeyEvent.KEYCODE_PAGE_DOWN -> {
+                if (first && !curLive) { prevAction(); toast("Vídeo anterior") }
+                return true
+            }
+            KeyEvent.KEYCODE_MENU -> {
+                if (first) openMenu()
+                return true
+            }
+            KeyEvent.KEYCODE_SEARCH -> {
+                if (first) startActivity(Intent(this, SearchActivity::class.java))
+                return true
             }
         }
 

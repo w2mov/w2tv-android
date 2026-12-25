@@ -102,6 +102,57 @@ class MainActivity : Activity() {
     /** Celular/tablet em pé: fileiras com o título em cima e capa no tamanho da largura. */
     private var portrait = false
 
+    /** Fileiras da tela inicial, na ordem (para o CH ∧/∨ pular de fileira). */
+    private val rowCards = ArrayList<LinearLayout>()
+
+    /** Atalhos do controle da TV: CH ∧/∨ pulam de fileira, ≡ abre Configurações, busca abre Buscar. */
+    override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
+        val first = event.action == android.view.KeyEvent.ACTION_DOWN && event.repeatCount == 0
+        when (event.keyCode) {
+            android.view.KeyEvent.KEYCODE_CHANNEL_UP, android.view.KeyEvent.KEYCODE_CHANNEL_DOWN,
+            android.view.KeyEvent.KEYCODE_PAGE_UP, android.view.KeyEvent.KEYCODE_PAGE_DOWN -> {
+                if (event.action == android.view.KeyEvent.ACTION_DOWN) {
+                    val up = event.keyCode == android.view.KeyEvent.KEYCODE_CHANNEL_UP || event.keyCode == android.view.KeyEvent.KEYCODE_PAGE_UP
+                    jumpRow(if (up) -1 else 1)
+                }
+                return true
+            }
+            android.view.KeyEvent.KEYCODE_MENU -> {
+                if (first) startActivity(Intent(this, SettingsActivity::class.java))
+                return true
+            }
+            android.view.KeyEvent.KEYCODE_SEARCH -> {
+                if (first) startActivity(Intent(this, SearchActivity::class.java))
+                return true
+            }
+        }
+        return super.dispatchKeyEvent(event)
+    }
+
+    private fun rowVisible(r: LinearLayout): Boolean {
+        if (r.childCount == 0) return false
+        var v: View? = r
+        while (v != null) {
+            if (v.visibility != View.VISIBLE) return false
+            v = v.parent as? View
+        }
+        return true
+    }
+
+    private fun jumpRow(dir: Int) {
+        val rows = rowCards.filter { rowVisible(it) }
+        if (rows.isEmpty()) return
+        val cur = rows.indexOfFirst { it.findFocus() != null }
+        val target = when {
+            cur < 0 -> if (dir > 0) 0 else rows.size - 1
+            else -> (cur + dir).coerceIn(0, rows.size - 1)
+        }
+        if (target == cur) return
+        val row = rows[target]
+        (0 until row.childCount).map { row.getChildAt(it) }.firstOrNull { it.isFocusable }?.requestFocus()
+            ?: row.getChildAt(0).requestFocus()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         s = (Math.min(resources.displayMetrics.heightPixels, resources.displayMetrics.widthPixels) / REF_H).coerceAtLeast(0.5f)
@@ -623,6 +674,7 @@ class MainActivity : Activity() {
             dl.leftMargin = u(40)
             addView(divider, dl)
         }
+        rowCards.add(cards)
         return Pair(wrap, cards)
     }
 
