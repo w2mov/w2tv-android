@@ -67,3 +67,10 @@ android {
         jvmTarget = "17"
     }
 }
+
+// Nome da versão na Play Store. A beta do GitHub continua com o versionName lá de cima.
+androidComponents {
+    onVariants(selector().withBuildType("release")) { variant ->
+        variant.outputs.forEach { it.versionName.set("1.0") }
+    }
+}

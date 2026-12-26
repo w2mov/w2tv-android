@@ -30,7 +30,7 @@ TAMBÉM NO CELULAR E TABLET
 
 W2TV. Sempre ligada. Sempre com você.
 
-**Categoria**: Entretenimento (ou Notícias e revistas)
+**Categoria**: Entretenimento. Não use "Notícias e revistas": app de streaming com vários programas, mesmo com jornalismo no meio, fica fora da política de notícias.
 **Tags/contato**: e-mail de contato do desenvolvedor (obrigatório no Play Console)
 **Política de privacidade**: https://w2tv.com.br/privacidade.html
 

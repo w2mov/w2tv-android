@@ -44,6 +44,8 @@ jobs:
           if grep -qE "REQUEST_INSTALL_PACKAGES|InstallReceiver" badging.txt manifest.txt; then
             echo "::error::O atualizador interno entrou na versão da Play Store"; exit 1; fi
           grep -q "targetSdkVersion:'36'" badging.txt || { echo "::error::targetSdk não é 36"; exit 1; }
+          if unzip -p app/build/outputs/bundle/release/app-release.aab base/manifest/AndroidManifest.xml | grep -aq "beta"; then
+            echo "::error::A versão da loja ainda está com nome de beta"; exit 1; fi
           "$BT/aapt2" dump badging app/build/outputs/apk/debug/app-debug.apk | grep -q REQUEST_INSTALL_PACKAGES \
             || { echo "::error::A versão beta perdeu o atualizador"; exit 1; }
       - name: Confere a assinatura
