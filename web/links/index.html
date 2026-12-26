@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>W2TV • Links</title>
+<meta name="description" content="Assista à W2TV e ao canal W2Cast no YouTube.">
+<meta name="theme-color" content="#080b12">
+<meta property="og:title" content="W2TV • Links">
+<meta property="og:description" content="Assista à W2TV e ao canal W2Cast no YouTube.">
+<meta property="og:image" content="https://w2tv.com.br/img/og.jpg">
+<meta property="og:url" content="https://w2tv.com.br/links/">
+<link rel="icon" href="../img/favicon.png">
+<style>
+  :root{--y:#ffc61a;--bg:#080b12;--card:#121724;--line:#232a3b}
+  *{box-sizing:border-box;margin:0;padding:0}
+  [hidden]{display:none!important}
+  body{min-height:100vh;background:radial-gradient(120% 60% at 50% 0%,#2a2208 0%,var(--bg) 60%) fixed,var(--bg);
+    color:#fff;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;
+    display:flex;justify-content:center;padding:max(40px,env(safe-area-inset-top)) 20px 40px}
+  main{width:100%;max-width:440px;display:flex;flex-direction:column;align-items:center}
+  .logo{width:190px;height:auto;margin:8px 0 14px}
+  .tag{color:#b9c0d0;font-size:15px;text-align:center;line-height:1.4;margin-bottom:26px}
+  a{color:inherit;text-decoration:none}
+  .btn{width:100%;display:flex;align-items:center;gap:14px;padding:16px 18px;border-radius:16px;
+    background:var(--card);border:1px solid var(--line);font-weight:700;font-size:17px;margin-bottom:12px;
+    transition:transform .15s,border-color .15s,background .15s}
+  .btn:hover,.btn:focus-visible{transform:translateY(-2px);border-color:var(--y);outline:none}
+  .btn:active{transform:scale(.98)}
+  .btn .ic{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;flex:none}
+  .btn .tx{display:flex;flex-direction:column;gap:3px;flex:1;min-width:0}
+  .btn small{font-weight:500;font-size:13px;color:#9aa3b6}
+  .btn .go{opacity:.5;flex:none}
+  .main{background:var(--y);color:#111;border-color:var(--y)}
+  .main small{color:#4a3d05}
+  .main .ic{background:#111}
+  .yt .ic{background:#ff0033}
+  .tv .ic{background:#1f2738}
+  .live{background:#e50914;border-color:#e50914}
+  .live small{color:#ffd9db}
+  .live .ic{background:rgba(0,0,0,.25)}
+  .dot{width:12px;height:12px;border-radius:50%;background:#fff;animation:p 1.4s infinite}
+  @keyframes p{50%{opacity:.25}}
+  .ep{width:100%;margin:10px 0 18px;border-radius:16px;overflow:hidden;background:var(--card);border:1px solid var(--line);display:block;transition:border-color .15s}
+  .ep:hover,.ep:focus-visible{border-color:var(--y);outline:none}
+  .ep .th{position:relative;aspect-ratio:16/9;background:#000}
+  .ep img{width:100%;height:100%;object-fit:cover;display:block}
+  .ep .pl{position:absolute;inset:0;margin:auto;width:58px;height:58px;border-radius:50%;background:rgba(0,0,0,.55);display:grid;place-items:center}
+  .ep .lb{padding:12px 14px 14px}
+  .ep .k{color:var(--y);font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase}
+  .ep .t{font-weight:700;font-size:15px;line-height:1.35;margin-top:4px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  footer{margin-top:22px;color:#5d667a;font-size:12px;text-align:center}
+</style>
+</head>
+<body>
+<main>
+  <img class="logo" src="../img/w2tv_logo.png" alt="W2TV">
+  <p class="tag">Entrevistas, debates e notícias do W2Cast.<br>Assista onde quiser.</p>
+
+  <a id="live" class="btn live" href="https://w2tv.com.br/" hidden>
+    <span class="ic"><span class="dot"></span></span>
+    <span class="tx">AO VIVO AGORA<small id="liveT">Assista na W2TV</small></span>
+    <svg class="go" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M9 6l6 6-6 6"/></svg>
+  </a>
+
+  <a class="btn main" href="https://w2tv.com.br/">
+    <span class="ic"><svg width="22" height="22" viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z" fill="#ffc61a"/></svg></span>
+    <span class="tx">Assistir na W2TV<small>Versão web: celular, PC e TV</small></span>
+    <svg class="go" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M9 6l6 6-6 6"/></svg>
+  </a>
+
+  <a class="btn yt" href="https://www.youtube.com/@W2Cast?sub_confirmation=1" target="_blank" rel="noopener">
+    <span class="ic"><svg width="24" height="24" viewBox="0 0 24 24"><path d="M9.5 8.2v7.6l6.6-3.8z" fill="#fff"/></svg></span>
+    <span class="tx">Canal no YouTube<small>@W2Cast • inscreva-se</small></span>
+    <svg class="go" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M9 6l6 6-6 6"/></svg>
+  </a>
+
+  <a id="ep" class="ep" href="https://w2tv.com.br/" hidden>
+    <div class="th"><img id="epImg" alt=""><span class="pl"><svg width="24" height="24" viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z" fill="#fff"/></svg></span></div>
+    <div class="lb"><div class="k">Último episódio</div><div class="t" id="epT"></div></div>
+  </a>
+
+  <footer>© W2TV • w2tv.com.br</footer>
+</main>
+<script>
+// Mostra a live (se tiver) e o último episódio, usando o data.json do site.
+fetch("../data.json?t=" + Math.floor(Date.now() / 60000), { cache: "no-store" })
+  .then(function (r) { return r.json(); })
+  .then(function (j) {
+    var v = (j.videos || []).filter(function (x) { return !x.x; });
+    var lv = v.find(function (x) { return x.live === "live"; });
+    if (lv) {
+      var a = document.getElementById("live");
+      a.href = "https://w2tv.com.br/#/v/" + lv.id;
+      document.getElementById("liveT").textContent = lv.title;
+      a.hidden = false;
+    }
+    var last = v.filter(function (x) { return x.live === "none" && x.dur > 60; })
+      .sort(function (a, b) { return new Date(b.pub) - new Date(a.pub); })[0];
+    if (last) {
+      var e = document.getElementById("ep");
+      e.href = "https://w2tv.com.br/#/v/" + last.id;
+      document.getElementById("epImg").src = "https://i.ytimg.com/vi/" + last.id + "/hqdefault.jpg";
+      document.getElementById("epT").textContent = last.title;
+      e.hidden = false;
+    }
+  })
+  .catch(function () {});
+</script>
+</body>
+</html>
