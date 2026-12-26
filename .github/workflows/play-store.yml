@@ -17,21 +17,22 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.11.1'
-      # sem os segredos, compila do mesmo jeito (só para conferir), mas o AAB sai sem assinatura
-      - name: Compila o AAB
+      - name: Confere a chave
         env:
           RELEASE_KEYSTORE_B64: ${{ secrets.RELEASE_KEYSTORE_B64 }}
           RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
           RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
           RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
         run: |
-          if [ -n "$RELEASE_KEYSTORE_B64" ]; then
-            echo "$RELEASE_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.p12"
-            export RELEASE_KEYSTORE_FILE="$RUNNER_TEMP/release.p12"
-          fi
+          if [ -z "$RELEASE_KEYSTORE_B64" ]; then echo "Sem a chave ainda: o AAB sai sem assinatura."; exit 0; fi
+          echo "$RELEASE_KEYSTORE_B64" | base64 -di > "$RUNNER_TEMP/release.p12" || true
+          bash scripts/check-key.sh "$RUNNER_TEMP/release.p12" "$GITHUB_ENV"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+      # sem os segredos, compila do mesmo jeito (só para conferir), mas o AAB sai sem assinatura
+      - name: Compila o AAB
+        run: |
           gradle --no-daemon bundleRelease assembleRelease assembleDebug
           rm -f "$RUNNER_TEMP/release.p12"
       - name: Confere as regras da loja
