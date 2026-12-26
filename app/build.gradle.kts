@@ -5,12 +5,12 @@ plugins {
 
 android {
     namespace = "br.com.w2tv.app"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "br.com.w2tv.app"
         minSdk = 23
-        targetSdk = 35
+        targetSdk = 36
         versionCode = 88
         versionName = "0.88-beta"
         // Chave da YouTube Data API v3: vem do segredo YT_API_KEY do GitHub (vazia = sem API).

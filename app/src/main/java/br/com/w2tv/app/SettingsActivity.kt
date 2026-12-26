@@ -5,7 +5,6 @@ import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.StateListDrawable
-import android.os.Build
 import android.os.Bundle
 import android.util.TypedValue
 import android.view.Gravity
@@ -230,8 +229,11 @@ class SettingsActivity : Activity() {
                 }.start()
             })
 
-        updTv = row(content, "Atualização do app", "Procura versão nova no GitHub e instala por cima (OK verifica; OK de novo instala)",
-            { updText }, { onUpdateClick() })
+        // só na versão beta; na Play Store quem atualiza é a loja
+        if (Updater.ENABLED) {
+            updTv = row(content, "Atualização do app", "Procura versão nova no GitHub e instala por cima (OK verifica; OK de novo instala)",
+                { updText }, { onUpdateClick() })
+        }
         row(content, "Relatório de erros", "Mostra os últimos erros do app. Tire uma foto e me mande para eu corrigir",
             { if (ErrorLog.count() == 0) "nenhum" else ErrorLog.count().toString() }, {
                 startActivity(android.content.Intent(this, ErrorsActivity::class.java))
@@ -287,15 +289,11 @@ class SettingsActivity : Activity() {
     }
 
     private fun startInstall(info: Updater.Info) {
-        if (Build.VERSION.SDK_INT >= 26 && !packageManager.canRequestPackageInstalls()) {
+        if (!Updater.canInstall(this)) {
             // o Android exige liberar "instalar apps desta fonte" para o W2TV
             Toast.makeText(this, "Ative “Permitir desta fonte” para o W2TV e volte aqui", Toast.LENGTH_LONG).show()
             try {
-                val i = android.content.Intent(
-                    android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                    android.net.Uri.parse("package:" + packageName)
-                )
-                startActivity(i)
+                Updater.openInstallPermission(this)
             } catch (e: Exception) {
                 setUpd("Libere “fontes desconhecidas” para o W2TV nas configurações da TV")
             }

@@ -12,6 +12,8 @@ import java.net.URL
 
 /** Atualização pelo próprio app: confere a versão no Releases do GitHub e instala por cima. */
 object Updater {
+    const val ENABLED = true
+
     class Info(val code: Int, val name: String, val url: String)
 
     @Volatile
@@ -54,6 +56,19 @@ object Updater {
         } finally {
             conn.disconnect()
         }
+    }
+
+    /** O Android exige liberar "instalar apps desta fonte" para o W2TV. */
+    fun canInstall(c: Context): Boolean =
+        Build.VERSION.SDK_INT < 26 || c.packageManager.canRequestPackageInstalls()
+
+    fun openInstallPermission(c: Context) {
+        c.startActivity(
+            Intent(
+                android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                android.net.Uri.parse("package:" + c.packageName)
+            )
+        )
     }
 
     /** Bloqueante: baixa o APK e entrega ao instalador do Android. `say` recebe o andamento. */

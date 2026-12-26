@@ -52,8 +52,8 @@ Responder o questionário IARC. O conteúdo é jornalístico/entrevistas; sem vi
 Maiores de 13 anos (não é para crianças).
 
 ## ANTES DE ENVIAR (obrigatório)
-1. **Tirar o atualizador interno** (Updater, InstallReceiver e a permissão `REQUEST_INSTALL_PACKAGES`). A Play Store proíbe apps que se atualizam sozinhos fora da loja. Peça ao Claude: "prepare a versão da Play Store sem o atualizador".
-2. **Chave privada**: criar os 4 segredos do GitHub (veja o arquivo de instruções que você recebeu). Com eles, todo build gera `W2TV-playstore.aab` na aba Actions (artefato "W2TV-PlayStore").
+1. ~~Tirar o atualizador interno~~ **Feito**: a versão da loja sai sem o atualizador (a beta do GitHub continua com ele).
+2. **Chave privada**: criar os 4 segredos do GitHub `RELEASE_KEYSTORE_B64`, `RELEASE_STORE_PASSWORD`, `RELEASE_KEY_ALIAS` e `RELEASE_KEY_PASSWORD`. Com eles, o workflow "W2TV para a Play Store (AAB)" gera `W2TV-playstore.aab` na aba Actions (artefato "W2TV-PlayStore").
 3. **Assinatura pelo Google Play**: ao enviar o primeiro .aab, aceite o "Play App Signing". A sua chave vira só a "chave de envio"; se perder, o Google deixa trocar.
 4. **Conta de desenvolvedor**: play.google.com/console (taxa única de US$ 25). Contas pessoais novas precisam fazer um **teste fechado com pelo menos 12 testadores por 14 dias** antes de publicar.
 5. **Android TV**: na seção "Formatos" do Play Console, ativar Android TV e enviar as capturas de TV. O Google revisa o app na TV separadamente.

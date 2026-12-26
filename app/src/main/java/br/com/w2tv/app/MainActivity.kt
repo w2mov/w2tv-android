@@ -169,7 +169,7 @@ class MainActivity : Activity() {
 
     /** Uma vez por abertura: se há versão nova publicada, avisa com um aviso rápido. */
     private fun checkForUpdate() {
-        if (Updater.checkedOnce) return
+        if (!Updater.ENABLED || Updater.checkedOnce) return
         Updater.checkedOnce = true
         Thread {
             try {

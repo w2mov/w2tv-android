@@ -2,7 +2,6 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
-    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- fileira na tela inicial e "Continuar assistindo" do Android TV -->
     <uses-permission android:name="com.android.providers.tv.permission.READ_EPG_DATA" />
     <uses-permission android:name="com.android.providers.tv.permission.WRITE_EPG_DATA" />
@@ -17,6 +16,7 @@
     <application
         android:name=".W2App"
         android:allowBackup="true"
+        android:enableOnBackInvokedCallback="false"
         android:icon="@drawable/ic_launcher"
         android:banner="@drawable/tv_banner"
         android:label="W2TV"
@@ -97,9 +97,6 @@
         </receiver>
         <receiver
             android:name=".LiveAlarmReceiver"
-            android:exported="false" />
-        <receiver
-            android:name=".InstallReceiver"
             android:exported="false" />
         <receiver
             android:name=".ReminderReceiver"
