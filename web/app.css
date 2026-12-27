@@ -254,3 +254,20 @@ img{display:block}
   .card.prog{width:72vw}
   .card.live{width:88vw}
 }
+
+/* fileira de vídeos da lista dentro do player (aparece um pedaço; ↓ ou passar o mouse abre) */
+.prel{margin:14px -32px 0;max-height:92px;overflow:hidden;transition:max-height .25s ease}
+#player.relopen .prel,.prel:hover{max-height:320px}
+.prel h5{font-size:16px;font-weight:800;margin:0 32px 10px;color:#fffe}
+.prow{display:flex;gap:16px;overflow-x:auto;padding:6px 32px 14px;scroll-behavior:smooth;scrollbar-width:none}
+.prow::-webkit-scrollbar{display:none}
+.rc{flex:none;width:250px;text-align:left;background:none;border:0;color:#fff;padding:0;cursor:pointer;font:inherit}
+.rc .th{position:relative;aspect-ratio:16/9;border-radius:10px;overflow:hidden;background:#141824;outline:3px solid transparent;transition:transform .15s,outline-color .15s}
+.rc img{width:100%;height:100%;object-fit:cover;display:block}
+.rc.cur .th{outline-color:#fff8}
+.rc .now{position:absolute;left:8px;top:8px;background:var(--y);color:#000;font-size:11px;font-weight:800;padding:3px 7px;border-radius:5px}
+.rc .t{font-size:14px;line-height:1.3;margin-top:7px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.rc:hover .th,.rc:focus-visible .th,.rc.focus .th{outline-color:var(--y);transform:scale(1.04)}
+.rc:focus{outline:none}
+@media (max-width:700px){.prel{margin:10px -14px 0}.prel h5{margin:0 14px 8px}.prow{padding:4px 14px 10px;gap:10px}.rc{width:170px}.rc .t{font-size:12px}}
+#player.relopen .pside{opacity:0;pointer-events:none}

@@ -138,14 +138,58 @@ function updateBar() {
   $("#p-back10").textContent = "↺ " + S.skip;
   $("#p-fwd10").textContent = S.skip + " ↻";
   updatePlayBtn();
+  renderRel();
 }
+
+/* ---------- fileira "vídeos desta lista" ---------- */
+function relSource() {
+  const v = P.queue[P.i] || {};
+  if (P.queue.length > 1) return { list: P.queue, own: true, label: "Vídeos desta lista" };
+  return { list: recent(), own: false, label: "Últimos vídeos" };
+}
+function renderRel() {
+  const box = $("#p-rel"); if (!box) return;
+  const v = P.queue[P.i] || {};
+  const src = relSource();
+  const sig = (src.own ? "q" : "r") + src.list.length + "|" + v.id;
+  if (box.dataset.sig === sig) return;
+  box.dataset.sig = sig;
+  const cur = src.list.findIndex((x) => x.id === v.id);
+  if (src.list.length < 2) { box.hidden = true; return; }
+  const from = Math.max(0, cur - 3), to = Math.min(src.list.length, from + 60);
+  $("#p-rel-t").textContent = src.label;
+  let h = "";
+  for (let i = from; i < to; i++) {
+    const x = src.list[i];
+    h += `<button class="rc${i === cur ? " cur" : ""}" data-nav data-pnav data-ri="${i}"><div class="th"><img loading="lazy" src="${thumb(x.id)}" alt="">${i === cur ? '<span class="now">ASSISTINDO</span>' : ""}</div><div class="t">${esc(x.title || "")}</div></button>`;
+  }
+  $("#p-relrow").innerHTML = h;
+  box.hidden = false;
+  const c = $(".rc.cur", box);
+  requestAnimationFrame(() => { if (c) $("#p-relrow").scrollLeft = Math.max(0, c.offsetLeft - 32); });
+}
+function relPlay(i) {
+  const src = relSource();
+  if (!src.own) { P.queue = src.list.slice(); P.i = -1; }
+  $("#player").classList.remove("relopen");
+  goTo(i);
+  focusEl($("#p-play"));
+}
+$("#p-relrow").addEventListener("click", (e) => { const b = e.target.closest(".rc"); if (b) { e.stopPropagation(); relPlay(+b.dataset.ri); } });
+$("#p-rel").addEventListener("focusin", (e) => {
+  $("#player").classList.add("relopen");
+  const b = e.target.closest(".rc"); if (b) b.scrollIntoView({ inline: "nearest", block: "nearest" });
+});
+$("#p-rel").addEventListener("focusout", () => setTimeout(() => {
+  if (!document.activeElement || !document.activeElement.closest("#p-rel")) $("#player").classList.remove("relopen");
+}, 0));
 function updatePlayBtn() {
   const playing = P.yt && P.ready && P.yt.getPlayerState && P.yt.getPlayerState() === 1;
   $("#p-play").innerHTML = playing ? '<i class="pause"></i>' : '<i class="ico pi" style="--ico:url(img/ic_play.png)"></i>';
 }
 
-function step(d) {
-  const n = P.i + d;
+function step(d) { goTo(P.i + d); }
+function goTo(n) {
   if (n < 0 || n >= P.queue.length || !P.yt) return;
   const v = P.queue[P.i]; if (v && P.ready) saveWatch(v, P.cur, P.dur);
   P.i = n;
@@ -346,6 +390,9 @@ function playerKey(e) {
     e.preventDefault(); P.scrub = -1; track.classList.remove("scrub"); tick(); return;
   }
 
+  if ((k === "Escape" || k === "Backspace" || k === "BrowserBack") && ae && ae.closest && ae.closest("#p-rel")) {
+    e.preventDefault(); focusEl($("#p-play")); show(true); return;
+  }
   if (k === "Escape" || k === "Backspace" || k === "BrowserBack") {
     e.preventDefault();
     closePlayer(); return;
@@ -360,6 +407,15 @@ function playerKey(e) {
     if (k === "ArrowDown") { e.preventDefault(); show(true); focusEl($("#p-play")); return; }
     if (k === "Enter") { e.preventDefault(); toggle(); return; }
     return;
+  }
+  // fileira de vídeos: ↓ dos botões de baixo entra no vídeo atual; ↑ volta ao Play
+  const inRel = ae.closest("#p-rel");
+  if (k === "ArrowDown" && !inRel && ae.closest(".pctl") && !$("#p-rel").hidden) {
+    e.preventDefault(); document.body.dataset.kbd = "1";
+    focusEl($("#p-rel .rc.cur") || $("#p-rel .rc")); show(true); return;
+  }
+  if (inRel && (k === "ArrowUp" || k === "ArrowDown")) {
+    e.preventDefault(); if (k === "ArrowUp") focusEl($("#p-play")); show(true); return;
   }
   // controles visíveis: setas andam entre os botões
   if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(k)) {
