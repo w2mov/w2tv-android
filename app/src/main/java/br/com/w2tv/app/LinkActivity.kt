@@ -34,7 +34,8 @@ class LinkActivity : Activity() {
         var program = -1
         if (uri != null) {
             if (uri.scheme == "w2tv" && uri.host == "video") {
-                videoId = uri.lastPathSegment
+                // só aceita um ID de vídeo do YouTube de verdade (11 letras/números)
+                videoId = uri.lastPathSegment?.takeIf { Regex("^[A-Za-z0-9_-]{11}$").matches(it) }
             } else {
                 // site: o caminho vem depois do # (fragment)
                 val frag = uri.fragment ?: ""

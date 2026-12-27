@@ -448,13 +448,19 @@ class PlayerActivity : Activity() {
         webView.settings.cacheMode = android.webkit.WebSettings.LOAD_DEFAULT
         webView.setLayerType(View.LAYER_TYPE_HARDWARE, null)
         webView.webChromeClient = WebChromeClient()
-        webView.webViewClient = WebViewClient()
+        webView.webViewClient = object : WebViewClient() {
+            // o player nunca sai da página dele (links do YouTube não abrem dentro do app)
+            override fun shouldOverrideUrlLoading(view: WebView, request: android.webkit.WebResourceRequest): Boolean =
+                request.isForMainFrame
+            @Deprecated("Android 6")
+            override fun shouldOverrideUrlLoading(view: WebView, url: String): Boolean = true
+        }
         webView.isFocusable = false
         webView.isFocusableInTouchMode = false
         webView.addJavascriptInterface(Bridge(), "W2TV")
         setContentView(buildUi())
 
-        videoId = intent.getStringExtra(EXTRA_VIDEO_ID)
+        videoId = intent.getStringExtra(EXTRA_VIDEO_ID)?.takeIf { safeId(it) }
         playlistId = intent.getStringExtra(EXTRA_PLAYLIST_ID)
         queueIds = intent.getStringArrayExtra(EXTRA_QUEUE_IDS) ?: emptyArray()
         queueTitles = intent.getStringArrayExtra(EXTRA_QUEUE_TITLES) ?: emptyArray()
@@ -1130,6 +1136,7 @@ class PlayerActivity : Activity() {
         curT = 0.0
         endedHandled = false
         val start = if (Settings.resume) Settings.getResume(id) else 0
+        if (!safeId(id)) return
         webView.evaluateJavascript("loadId('$id', $start)", null)
         endCover.visibility = View.GONE
         maskTop(5000)
@@ -1382,7 +1389,12 @@ class PlayerActivity : Activity() {
 
     private fun isPlaylist(): Boolean = !playlistId.isNullOrEmpty()
 
-    private fun buildHtml(videoId: String?, playlistId: String?, origin: String): String {
+    /** IDs de vídeo/playlist do YouTube: só letras, números, - e _ (evita código estranho no player). */
+    private fun safeId(s: String?): Boolean = s != null && Regex("^[A-Za-z0-9_-]{1,64}$").matches(s)
+
+    private fun buildHtml(videoId0: String?, playlistId0: String?, origin: String): String {
+        val videoId = videoId0?.takeIf { safeId(it) }
+        val playlistId = playlistId0?.takeIf { safeId(it) }
         val cc = if (Settings.captions) "&cc_load_policy=1&cc_lang_pref=pt&hl=pt" else ""
         val params = "autoplay=1&playsinline=1&rel=0&enablejsapi=1&fs=0&modestbranding=1&iv_load_policy=3&controls=0&disablekb=1&origin=$origin$cc"
         val resume = resumeFor(videoId, playlistId)

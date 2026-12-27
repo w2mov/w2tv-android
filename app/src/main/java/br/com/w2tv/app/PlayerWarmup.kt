@@ -24,7 +24,12 @@ object PlayerWarmup {
                 it.settings.javaScriptEnabled = true
                 it.settings.domStorageEnabled = true
                 it.settings.mediaPlaybackRequiresUserGesture = true // nunca toca sozinho
-                it.webViewClient = WebViewClient()
+                it.webViewClient = object : WebViewClient() {
+                    override fun shouldOverrideUrlLoading(view: WebView, request: android.webkit.WebResourceRequest): Boolean =
+                        request.isForMainFrame
+                    @Deprecated("Android 6")
+                    override fun shouldOverrideUrlLoading(view: WebView, url: String): Boolean = true
+                }
             }
             val origin = "https://" + a.packageName
             val params = "autoplay=0&mute=1&playsinline=1&rel=0&enablejsapi=1&controls=0&origin=$origin"
