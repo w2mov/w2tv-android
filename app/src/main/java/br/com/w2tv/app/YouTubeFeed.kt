@@ -105,14 +105,32 @@ object YouTubeFeed {
      * Método sem API key; o YouTube pode mudar o HTML, então o botão
      * "ASSISTIR AO VIVO" continua funcionando mesmo se a detecção falhar.
      */
-    fun isLiveNow(): Boolean {
-        val conn = open("https://www.youtube.com/channel/${Config.CHANNEL_ID}/live")
-        return try {
-            val html = conn.inputStream.bufferedReader().use { it.readText() }
-            html.contains("\"isLiveNow\":true")
-        } finally {
-            conn.disconnect()
+    fun isLiveNow(): Boolean = scrapeLive().first
+
+    /**
+     * Lê a página /live do canal e diz se há live no ar (e o ID do vídeo).
+     * Tenta como computador (com aceite de cookies) e depois como celular, e aceita
+     * os vários jeitos que o YouTube marca uma live na página.
+     */
+    fun scrapeLive(): Pair<Boolean, String?> {
+        var lastErr: Exception? = null
+        for (ua in listOf(UA_DESKTOP, UA)) {
+            try {
+                val conn = open("https://www.youtube.com/channel/${Config.CHANNEL_ID}/live", ua)
+                conn.setRequestProperty("Cookie", "CONSENT=YES+1; SOCS=CAI")
+                val html = try { conn.inputStream.bufferedReader().use { it.readText() } } finally { conn.disconnect() }
+                val live = html.contains("\"isLiveNow\":true") ||
+                    html.contains("\"isLive\":true")
+                if (!live) continue
+                val m = Regex("rel=\"canonical\" href=\"https://(?:www|m)\\.youtube\\.com/watch\\?v=([A-Za-z0-9_-]{11})")
+                    .find(html) ?: Regex("\"videoId\":\"([A-Za-z0-9_-]{11})\"").find(html)
+                return Pair(true, m?.groupValues?.get(1))
+            } catch (e: Exception) {
+                lastErr = e
+            }
         }
+        if (lastErr != null) ErrorLog.log("Live", "Não leu a página da live: " + (lastErr.message ?: lastErr.javaClass.simpleName))
+        return Pair(false, null)
     }
 
     /**
@@ -381,8 +399,11 @@ object YouTubeFeed {
         var upcoming: List<Video> = try { DataFeed.upcoming() } catch (e: Exception) { emptyList() }
         // live: checagem direta na página /live do canal (na hora e sem gastar a cota)
         if (Config.YT_API_KEY.isBlank()) {
-            val live = try { isLiveNow() } catch (e: Exception) { false }
-            val id = if (live) try { liveVideoIdScrape() } catch (e: Exception) { null } else null
+            val (scraped, sid) = try { scrapeLive() } catch (e: Exception) { Pair(false, null) }
+            // se a página não confirmar, vale o que o data.json (montado pelo GitHub) diz
+            val dl = if (scraped) null else try { DataFeed.liveNow() } catch (e: Exception) { null }
+            val live = scraped || dl != null
+            val id = sid ?: dl?.id
             val v = id?.let { DataFeed.find(it)?.copy(status = "live") ?: Video(it, "", "", status = "live") }
             return LiveInfo(live, v, upcoming)
         }
@@ -416,19 +437,7 @@ object YouTubeFeed {
         return liveVideoIdScrape()
     }
 
-    private fun liveVideoIdScrape(): String? {
-        val conn = open("https://www.youtube.com/channel/${Config.CHANNEL_ID}/live")
-        return try {
-            val html = conn.inputStream.bufferedReader().use { it.readText() }
-            if (!html.contains("\"isLiveNow\":true")) return null
-            val m = Regex("rel=\"canonical\" href=\"https://www\\.youtube\\.com/watch\\?v=([A-Za-z0-9_-]{11})")
-                .find(html)
-                ?: Regex("\"videoId\":\"([A-Za-z0-9_-]{11})\"").find(html)
-            m?.groupValues?.get(1)
-        } finally {
-            conn.disconnect()
-        }
-    }
+    private fun liveVideoIdScrape(): String? = scrapeLive().second ?: DataFeed.liveNow()?.id
 }
 
 object Thumbs {

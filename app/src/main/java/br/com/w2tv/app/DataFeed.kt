@@ -122,4 +122,12 @@ object DataFeed {
     }
 
     fun find(id: String): Video? = data?.byId?.get(id)
+
+    /** Live marcada como "no ar" no data.json, se a lista for recente (até 45 min). */
+    fun liveNow(): Video? {
+        val d = get() ?: return null
+        val t = if (d.t in 1 until 100_000_000_000L) d.t * 1000 else d.t
+        if (t > 0 && System.currentTimeMillis() - t > 45 * 60_000L) return null
+        return d.videos.firstOrNull { it.status == "live" && !d.extra.contains(it.id) }
+    }
 }
