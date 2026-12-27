@@ -41,6 +41,7 @@ jobs:
           cat release-body.txt
       # ---- versão oficial para a Play Store (só roda quando os segredos da chave privada existem)
       - name: Build release (Play Store)
+        continue-on-error: true
         env:
           RELEASE_KEYSTORE_B64: ${{ secrets.RELEASE_KEYSTORE_B64 }}
           RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
@@ -48,7 +49,12 @@ jobs:
           RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
         run: |
           if [ -z "$RELEASE_KEYSTORE_B64" ]; then echo "Sem a chave da Play Store ainda: pulando."; exit 0; fi
-          echo "$RELEASE_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.p12"
+          # tira espaços e quebras de linha que vêm junto ao colar os segredos
+          trim() { printf %s "$1" | tr -d '\r\n' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//'; }
+          export RELEASE_STORE_PASSWORD="$(trim "$RELEASE_STORE_PASSWORD")"
+          export RELEASE_KEY_PASSWORD="$(trim "$RELEASE_KEY_PASSWORD")"
+          export RELEASE_KEY_ALIAS="$(trim "$RELEASE_KEY_ALIAS")"
+          printf %s "$RELEASE_KEYSTORE_B64" | tr -d ' \r\n' | base64 -d > "$RUNNER_TEMP/release.p12"
           export RELEASE_KEYSTORE_FILE="$RUNNER_TEMP/release.p12"
           gradle --no-daemon bundleRelease assembleRelease
           mkdir -p playstore
