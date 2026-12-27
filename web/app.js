@@ -120,7 +120,9 @@ const recent = () => playable().filter((v) => v.live === "none" && !v.x).sort((a
 const top10 = () => recent().slice().sort((a, b) => b.views - a.views).slice(0, 10);
 // LIVE: resultado da checagem direta no YouTube (undefined = ainda não checou; null = não está ao vivo)
 let LIVE;
-const liveNow = () => (LIVE !== undefined ? LIVE : DATA.all.find((v) => v.live === "live" && !v.x));
+// live: o que o player do YouTube confirmou; se ele não confirmou, vale o data.json (se for recente)
+const dataLive = () => (Date.now() - (DATA.t || 0) < 45 * 60000 ? DATA.all.find((v) => v.live === "live" && !v.x) : null);
+const liveNow = () => LIVE || dataLive();
 const upcoming = () => DATA.all.filter((v) => v.live === "upcoming").sort((a, b) => new Date(a.start) - new Date(b.start));
 
 async function programVideos(p) {
@@ -197,7 +199,7 @@ async function home() {
   const mine = myList().map((m) => DATA.byId[m.id] || { ...m, live: "none" });
   QUEUES = { rec, top, cont, mine, live: lv ? [lv] : [] };
 
-  let liveInner = `<div class="card live" data-nav data-live tabindex="0"><img src="img/live_card.jpg" alt="">
+  let liveInner = `<div class="card live" data-nav data-live tabindex="0"><img src="${lv ? thumb(lv.id, true) : "img/live_card.jpg"}" alt="" onerror="this.onerror=null;this.src='${lv ? thumb(lv.id) : "img/live_card.jpg"}'">
       ${lv ? '<span class="badge live">AO VIVO AGORA</span>' : ""}<div class="play"></div>
       <div class="ttl">${lv ? esc(lv.title) : "Sinal ao vivo da W2TV"}</div></div>`;
   up.forEach((v) => (liveInner += `<div class="card" data-nav tabindex="0" data-upcoming="${v.id}"><img loading="lazy" src="${thumb(v.id)}" alt="">
@@ -496,15 +498,24 @@ function checkLiveNow() {
     box.appendChild(ifr); document.body.appendChild(box);
     let done = false, pl = null;
     const fin = (v) => { if (done) return; done = true; try { pl && pl.destroy(); } catch (e) {} box.remove(); res(v); };
+    // lê os dados do vídeo; se o ID ainda não veio, dá play (sem som e escondido) para o YouTube carregar a live
+    const judge = (final) => {
+      let d = {}; try { d = pl.getVideoData() || {}; } catch (e) {}
+      const id = d.video_id;
+      if (!id) { if (final) fin(null); return false; }
+      const known = DATA.byId[id];
+      const isLive = d.isLive === true || (d.isLive === undefined && !(known && known.live !== "live"));
+      fin(isLive ? { id, title: d.title || (known && known.title) || "W2TV ao vivo", live: "live", pub: "", dur: 0 } : null);
+      return true;
+    };
     try {
       pl = new YT.Player(ifr, { events: {
         onReady: () => {
-          let d = {}; try { d = pl.getVideoData() || {}; } catch (e) {}
-          const id = d.video_id;
-          const known = id && DATA.byId[id];
-          const isLive = !!id && (d.isLive === true || (d.isLive === undefined && !(known && known.live === "upcoming")));
-          fin(isLive ? { id, title: d.title || (known && known.title) || "W2TV ao vivo", live: "live", pub: "", dur: 0 } : null);
+          if (judge(false)) return;
+          try { pl.mute(); pl.playVideo(); } catch (e) {}
+          setTimeout(() => judge(true), 8000);
         },
+        onStateChange: (ev) => { if (ev.data === 1 || ev.data === 3) { try { pl.pauseVideo(); } catch (e) {} judge(false); } },
         onError: () => fin(null),
       } });
     } catch (e) { fin(undefined); }
@@ -530,15 +541,25 @@ function updateLiveUI() {
     if (lv && !b) card.insertAdjacentHTML("afterbegin", '<span class="badge live">AO VIVO AGORA</span>');
     if (!lv && b) b.remove();
     const t = $(".ttl", card); if (t) t.textContent = lv ? lv.title : "Sinal ao vivo da W2TV";
+    const img = $("img", card);
+    if (img) {
+      const want = lv ? thumb(lv.id, true) : "img/live_card.jpg";
+      if (img.dataset.src !== want) {
+        img.dataset.src = want;
+        img.onerror = lv ? () => { img.onerror = null; img.src = thumb(lv.id); } : null;
+        img.src = want;
+      }
+    }
   }
+  if (QUEUES) QUEUES.live = lv ? [lv] : [];
 }
 setTimeout(() => refreshLive().catch(() => {}), 1500);
 setInterval(() => { if ($("#player").hidden) refreshLive().catch(() => {}); }, 120000);
 
 // a cada 5 min pega o data.json de novo (o GitHub atualiza a cada 20 min) para ver se a live começou
 async function refreshRecent() {
-  const had = !!liveNow();
   useData(await fetchData());
+  updateLiveUI();
 }
 setInterval(() => { refreshRecent().catch(() => {}); }, 300000);
 
