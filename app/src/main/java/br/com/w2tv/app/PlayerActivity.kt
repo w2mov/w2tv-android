@@ -381,6 +381,22 @@ class PlayerActivity : Activity() {
     private val hideOverlayR = Runnable { hideOverlay() }
     private val hideSeekToastR = Runnable { seekToast.visibility = View.GONE }
     private lateinit var msgView: TextView
+
+    // ---- fileira "vídeos desta lista" embaixo do player (aparece um pedaço com os botões; ↓ abre)
+    private lateinit var bottomBarV: LinearLayout
+    private lateinit var bottomWrap: LinearLayout
+    private lateinit var relBox: LinearLayout
+    private lateinit var relRow: LinearLayout
+    private lateinit var relScroll: android.widget.HorizontalScrollView
+    private lateinit var relLabel: TextView
+    private var relMode = 0 // 1 = fila, 2 = playlist do programa, 3 = últimos vídeos do canal
+    private var relIds = arrayOf<String>()
+    private var relTitles = arrayOf<String>()
+    private var relKey = ""
+    private var relExpanded = false
+    private var relSig = ""
+    private var relCurPos = 0
+    private val relPeek get() = u(112)
     private val hideMsgR = Runnable {
         msgView.animate().alpha(0f).setDuration(250).withEndAction { msgView.visibility = View.GONE }.start()
     }
@@ -745,7 +761,45 @@ class PlayerActivity : Activity() {
         np.rightMargin = u(64)
         np.bottomMargin = u(190)
         c.addView(nextBtn, np)
-        c.addView(bottomBar, FrameLayout.LayoutParams(MATCH_P, WRAP_P, Gravity.BOTTOM))
+        bottomBarV = bottomBar
+        relLabel = TextView(this).apply {
+            setTextColor(Color.argb(235, 255, 255, 255))
+            typeface = Typeface.DEFAULT_BOLD
+            px(22)
+        }
+        relRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(u(64), u(10), u(64), u(10))
+            clipChildren = false
+            clipToPadding = false
+        }
+        relScroll = android.widget.HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            isFillViewport = false
+            clipChildren = false
+            clipToPadding = false
+            addView(relRow)
+        }
+        relBox = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(Color.argb(215, 0, 0, 0))
+            setPadding(0, 0, 0, u(30))
+            clipChildren = false
+            clipToPadding = false
+            val ll = LinearLayout.LayoutParams(WRAP_P, WRAP_P)
+            ll.leftMargin = u(64)
+            addView(relLabel, ll)
+            addView(relScroll, LinearLayout.LayoutParams(MATCH_P, WRAP_P))
+            visibility = View.GONE
+        }
+        bottomWrap = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            clipChildren = false
+            addView(bottomBar, LinearLayout.LayoutParams(MATCH_P, WRAP_P))
+            addView(relBox, LinearLayout.LayoutParams(MATCH_P, WRAP_P))
+        }
+        c.clipChildren = false
+        c.addView(bottomWrap, FrameLayout.LayoutParams(MATCH_P, WRAP_P, Gravity.BOTTOM))
         controls = c
         controls.visibility = View.GONE
         root.addView(controls, FrameLayout.LayoutParams(MATCH_P, MATCH_P))
@@ -915,6 +969,7 @@ class PlayerActivity : Activity() {
         controls.visibility = View.VISIBLE
         controlsVisible = true
         refreshOverlay()
+        refreshRelated()
         if (focusOn != null) focusOn.requestFocus()
         scheduleHide()
     }
@@ -931,10 +986,182 @@ class PlayerActivity : Activity() {
         controls.animate().alpha(0f).setDuration(250).withEndAction {
             controls.visibility = View.GONE
             controlsVisible = false
+            setRelExpanded(false, false)
         }.start()
     }
 
+    // ================= fileira de vídeos da lista =================
+
+    /** Monta a fileira com os vídeos da mesma lista (fila, programa ou últimos do canal). */
+    private fun refreshRelated() {
+        if (!::relBox.isInitialized) return
+        val pl = playlistId
+        val mode = when { hasQueue() -> 1; !pl.isNullOrEmpty() -> 2; else -> 3 }
+        if (mode == 1) {
+            fillRelated(1, queueIds, queueTitles)
+            return
+        }
+        val key = "$mode|$pl|$curId"
+        if (relMode == mode && relKey.startsWith("$mode|$pl|") && relIds.isNotEmpty()) {
+            fillRelated(mode, relIds, relTitles)
+            return
+        }
+        Thread {
+            val list = try {
+                if (mode == 2) DataFeed.playlist(pl!!) else DataFeed.recent(400)
+            } catch (e: Exception) { emptyList() }
+            runOnUiThread {
+                if (isFinishing) return@runOnUiThread
+                relKey = key
+                fillRelated(mode, list.map { it.id }.toTypedArray(), list.map { it.title }.toTypedArray())
+            }
+        }.start()
+    }
+
+    private fun fillRelated(mode: Int, ids: Array<String>, titles: Array<String>) {
+        val cur = ids.indexOf(curId)
+        val sig = "$mode|${playlistId}|$curId|${ids.size}"
+        if (sig == relSig && relRow.childCount > 0) return
+        relSig = sig
+        relMode = mode
+        relIds = ids
+        relTitles = titles
+        relKey = "$mode|${playlistId}|$curId"
+        if (ids.size < 2) {
+            relBox.visibility = View.GONE
+            applyRelPosition(false)
+            return
+        }
+        relLabel.text = when (mode) {
+            1 -> "Vídeos desta lista"
+            2 -> "Mais deste programa"
+            else -> "Últimos vídeos"
+        }
+        relRow.removeAllViews()
+        // mostra até 60 vídeos, começando um pouco antes do atual
+        val from = if (cur < 0) 0 else Math.max(0, cur - 3)
+        val to = Math.min(ids.size, from + 60)
+        relCurPos = if (cur < 0) 0 else cur - from
+        for (i in from until to) relRow.addView(relCard(i, ids[i], titles.getOrNull(i) ?: "", i == cur))
+        relBox.visibility = View.VISIBLE
+        relBox.post {
+            applyRelPosition(false)
+            val cv = relRow.getChildAt(Math.max(0, cur - from))
+            if (cv != null) relScroll.scrollTo(Math.max(0, cv.left - u(64)), 0)
+        }
+    }
+
+    private fun relCard(i: Int, id: String, title: String, current: Boolean): View {
+        val w = u(300)
+        val h = u(169)
+        val img = ImageView(this).apply {
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            setBackgroundColor(Color.rgb(20, 24, 36))
+        }
+        val frame = FrameLayout(this).apply {
+            isDuplicateParentStateEnabled = true
+            clipToOutline = true
+            outlineProvider = object : android.view.ViewOutlineProvider() {
+                override fun getOutline(v: View, o: android.graphics.Outline) {
+                    o.setRoundRect(0, 0, v.width, v.height, u(12).toFloat())
+                }
+            }
+            addView(img, FrameLayout.LayoutParams(MATCH_P, MATCH_P))
+            foreground = StateListDrawable().apply {
+                addState(intArrayOf(android.R.attr.state_focused), GradientDrawable().apply {
+                    cornerRadius = u(12).toFloat(); setStroke(u(5), yellow)
+                })
+                addState(intArrayOf(), GradientDrawable().apply {
+                    cornerRadius = u(12).toFloat()
+                    setStroke(if (current) u(3) else 0, Color.argb(200, 255, 255, 255))
+                })
+            }
+            if (current) addView(TextView(this@PlayerActivity).apply {
+                text = "ASSISTINDO"
+                setTextColor(Color.BLACK)
+                typeface = Typeface.DEFAULT_BOLD
+                px(16)
+                setPadding(u(10), u(4), u(10), u(4))
+                background = GradientDrawable().apply { setColor(yellow); cornerRadius = u(6).toFloat() }
+            }, FrameLayout.LayoutParams(WRAP_P, WRAP_P, Gravity.TOP or Gravity.START).apply {
+                leftMargin = u(10); topMargin = u(10)
+            })
+        }
+        val t = TextView(this).apply {
+            text = title
+            setTextColor(Color.WHITE)
+            px(19)
+            maxLines = 2
+            ellipsize = TextUtils.TruncateAt.END
+        }
+        val col = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            isFocusable = true
+            isClickable = true
+            addView(frame, LinearLayout.LayoutParams(w, h))
+            addView(t, LinearLayout.LayoutParams(w, WRAP_P).apply { topMargin = u(8) })
+            setOnFocusChangeListener { v, f ->
+                v.animate().scaleX(if (f) 1.06f else 1f).scaleY(if (f) 1.06f else 1f).setDuration(120).start()
+                if (f) {
+                    setRelExpanded(true, true)
+                    scheduleHide()
+                } else v.post {
+                    if (currentFocus?.parent !== relRow) setRelExpanded(false, true)
+                }
+            }
+            setOnClickListener { relPlay(i) }
+        }
+        col.pivotY = 0f
+        Thumbs.loadUrl("https://i.ytimg.com/vi/$id/mqdefault.jpg", "https://i.ytimg.com/vi/$id/hqdefault.jpg") { img.setImageBitmap(it) }
+        val lp = LinearLayout.LayoutParams(w, WRAP_P)
+        lp.rightMargin = u(22)
+        col.layoutParams = lp
+        return col
+    }
+
+    /** Toca o vídeo escolhido na fileira. */
+    private fun relPlay(i: Int) {
+        if (i !in relIds.indices) return
+        if (relMode != 1) {
+            // vira a fila do player (Próximo/Anterior e CH passam a seguir esta lista)
+            queueIds = relIds
+            queueTitles = relTitles
+            playlistId = null
+        }
+        setRelExpanded(false, true)
+        playQueue(i)
+        relKey = ""
+        showControls(playBtn)
+    }
+
+    private fun setRelExpanded(on: Boolean, anim: Boolean) {
+        if (!::relBox.isInitialized) return
+        if (relExpanded == on) return
+        relExpanded = on
+        applyRelPosition(anim)
+    }
+
+    /** Fechada: só um pedaço da fileira aparece embaixo. Aberta: sobe tudo. */
+    private fun applyRelPosition(anim: Boolean) {
+        val vis = relBox.visibility == View.VISIBLE
+        val relH = if (vis) relBox.height else 0
+        val off = if (!vis || relH == 0) relH.toFloat() else if (relExpanded) 0f else (relH - relPeek).coerceAtLeast(0).toFloat()
+        val sideY = -(relH - off)
+        val sideA = if (relExpanded) 0f else 1f
+        if (anim) {
+            bottomWrap.animate().translationY(off).setDuration(200).start()
+            prevBtn.animate().translationY(sideY).alpha(sideA).setDuration(200).start()
+            nextBtn.animate().translationY(sideY).alpha(sideA).setDuration(200).start()
+        } else {
+            bottomWrap.animate().cancel()
+            bottomWrap.translationY = off
+            prevBtn.translationY = sideY; prevBtn.alpha = sideA
+            nextBtn.translationY = sideY; nextBtn.alpha = sideA
+        }
+    }
+
     private fun hideControlsNow() {
+        if (::relBox.isInitialized) setRelExpanded(false, false)
         cancelScrub()
         handler.removeCallbacks(hideOverlayR)
         controls.animate().cancel()
@@ -1653,6 +1880,28 @@ class PlayerActivity : Activity() {
                     return super.dispatchKeyEvent(event)
                 }
             }
+        }
+
+        // ↓ nos botões de baixo abre a fileira de vídeos; ↑ (ou Voltar) dentro dela volta ao Play
+        if (controlsHasFocus() && ::relBox.isInitialized && relBox.visibility == View.VISIBLE) {
+            val fcs = currentFocus
+            val inRel = fcs?.parent === relRow
+            if (!inRel && code == KeyEvent.KEYCODE_DPAD_DOWN && fcs?.parent === bottomBarV) {
+                if (down) {
+                    relRow.getChildAt(relCurPos.coerceIn(0, Math.max(0, relRow.childCount - 1)))?.requestFocus()
+                    scheduleHide()
+                }
+                return true
+            }
+            if (inRel && (code == KeyEvent.KEYCODE_DPAD_UP || code == KeyEvent.KEYCODE_BACK)) {
+                if (down && event.repeatCount == 0) {
+                    setRelExpanded(false, true)
+                    playBtn.requestFocus()
+                    scheduleHide()
+                }
+                return true
+            }
+            if (inRel && code == KeyEvent.KEYCODE_DPAD_DOWN) return true
         }
 
         if (controlsHasFocus()) {
