@@ -143,7 +143,7 @@ class MainActivity : Activity() {
                 return true
             }
             android.view.KeyEvent.KEYCODE_MENU -> {
-                if (first) openDrawer(!drawerOpen())
+                if (first) { if (portrait) openDrawer(!drawerOpen()) else sideFirst?.requestFocus() }
                 return true
             }
             android.view.KeyEvent.KEYCODE_SEARCH -> {
@@ -253,10 +253,16 @@ class MainActivity : Activity() {
             setBackgroundColor(bg)
             setPadding(0, 0, 0, u(10))
         }
-        content.addView(buildNav(), lp(MATCH, u(74)))
-        content.addView(buildHero(), lp(MATCH, if (portrait) heroImgH16() + u(250) else u(470)))
+        if (portrait) {
+            content.addView(buildNav(), lp(MATCH, u(74)))
+            content.addView(buildHero(), lp(MATCH, heroImgH16() + u(250)))
+        } else {
+            // TV: destaque grande (texto à esquerda, imagem à direita) + linha "Ao vivo agora" e "Programas"
+            content.addView(buildHeroTv(), lp(MATCH, u(600)))
+            content.addView(buildLiveProgramsRow(), lp(MATCH, WRAP))
+        }
 
-        val (liveRow, liveCards) = makeRow(R.drawable.ic_live, "Em breve", "As próximas lives da W2TV")
+        val (liveRow, liveCards) = makeRow(R.drawable.ic_live, if (portrait) "Em breve" else "Próximas lives", "As próximas lives da W2TV")
         liveRowCards = liveCards
         buildLiveCard() // o card antigo do Ao Vivo virou a capa; a fileira fica só para as lives "Em breve"
         liveRowWrap = liveRow
@@ -268,7 +274,7 @@ class MainActivity : Activity() {
             if (id.isBlank()) continue
             programCards.addView(buildProgramCard(name, id), cardLp(u(300), u(126))) // mesmo formato das artes (2,38:1), sem cortar
         }
-        content.addView(programsRow, lp(MATCH, WRAP))
+        if (portrait) content.addView(programsRow, lp(MATCH, WRAP)) // na TV os programas ficam ao lado do "Ao vivo agora"
 
         val (contWrap, contCards) = makeRow(R.drawable.ic_play, "Continuar assistindo", "Retome de onde você parou")
         continueWrap = contWrap
@@ -276,7 +282,7 @@ class MainActivity : Activity() {
         contWrap.visibility = View.GONE
         content.addView(contWrap, lp(MATCH, WRAP))
 
-        val (videosWrap, cards) = makeRow(R.drawable.ic_clapper, "Últimos Vídeos", "Assista aos conteúdos mais recentes da W2TV")
+        val (videosWrap, cards) = makeRow(R.drawable.ic_clapper, if (portrait) "Últimos Vídeos" else "Novos episódios", "Assista aos conteúdos mais recentes da W2TV")
         videosRow = cards
         showVideosMessage("Carregando vídeos...")
         content.addView(videosWrap, lp(MATCH, WRAP))
@@ -302,6 +308,19 @@ class MainActivity : Activity() {
         }
         val banner = buildAlertBanner()
         homeContent = scroll
+        homeScroll = scroll
+        if (!portrait) {
+            // TV: menu fixo à esquerda + busca, patrocinador e relógio no canto de cima
+            return FrameLayout(this).apply {
+                setBackgroundColor(bg)
+                addView(scroll, FrameLayout.LayoutParams(MATCH, MATCH))
+                addView(buildTopRight(), FrameLayout.LayoutParams(WRAP, WRAP, Gravity.TOP or Gravity.END).also { it.topMargin = u(46); it.rightMargin = u(64) })
+                addView(buildSidebar(), FrameLayout.LayoutParams(u(270), MATCH, Gravity.START))
+                val bp = FrameLayout.LayoutParams(WRAP, WRAP, Gravity.TOP or Gravity.CENTER_HORIZONTAL)
+                bp.topMargin = u(40)
+                addView(banner, bp)
+            }
+        }
         val dw = buildDrawer()
         drawer = dw
         return FrameLayout(this).apply {
@@ -902,6 +921,7 @@ class MainActivity : Activity() {
     /** Botão da capa: "AO VIVO AGORA" (vermelho, piscando) na live; fora dela, "ASSISTIR W2TV 24H". */
     private var liveBtnState = -1
     private fun updateLiveButton() {
+        if (!portrait) return // na TV o destaque novo cuida do botão (fillHeroTv)
         val label = heroLiveLabel ?: return
         val st = when { curLiveOn -> 0; tv24Now != null -> 1; else -> 2 }
         if (st == liveBtnState) return
@@ -934,11 +954,21 @@ class MainActivity : Activity() {
             val now = if (cfg.tv24On) try { Tv24.now(cfg) } catch (e: Exception) { null } else null
             val heroId = if (curLiveOn) liveVideoId else now?.current?.id
             val pi = try { progIndexOf(heroId) } catch (e: Exception) { -1 }
+            // TV: o destaque mostra a live, a live agendada (até 2 h antes) ou o episódio mais novo
+            val latest = if (portrait) null else try {
+                DataFeed.recent(40).firstOrNull { it.status != "live" && it.status != "upcoming" && it.durationSec > Config.SHORTS_MAX_SEC }
+            } catch (e: Exception) { null }
+            val soon = upcomingList.filter { val st = YouTubeFeed.parseIso(it.startTime); st > System.currentTimeMillis() - 10 * 60_000L && st - System.currentTimeMillis() < 2 * 3600_000L }
+                .minByOrNull { YouTubeFeed.parseIso(it.startTime) }
+            val heroV = if (curLiveOn) liveVideo else soon ?: latest
+            val hpi = try { progIndexOf(heroV?.id) } catch (e: Exception) { -1 }
+            val npi = try { progIndexOf(now?.current?.id) } catch (e: Exception) { -1 }
             runOnUiThread {
                 if (isFinishing) return@runOnUiThread
                 tv24Now = now
                 updateLiveButton()
                 fillHero(now, pi)
+                if (!portrait) fillHeroTv(now, npi, latest, soon, hpi)
                 if (now == null || curLiveOn) { tv24Box.visibility = View.GONE; return@runOnUiThread }
                 tv24Title.text = now.current.title
                 (tv24Bar.layoutParams as? FrameLayout.LayoutParams)?.let {
@@ -1114,6 +1144,405 @@ class MainActivity : Activity() {
         }
     }
 
+    // =====================================================================
+    // LAYOUT DA TV: menu lateral + destaque + "Ao vivo agora" e "Programas"
+    // =====================================================================
+    private var homeScroll: ScrollView? = null
+    private var sideFirst: View? = null
+    private var sideLiveDot: View? = null
+    private var upcomingList: List<Video> = emptyList()
+    private var firstProgCard: View? = null
+
+    private lateinit var tvImg: ImageView
+    private lateinit var tvKick: TextView
+    private lateinit var tvTitle: TextView
+    private lateinit var tvSoon: LinearLayout
+    private lateinit var tvSoonTxt: TextView
+    private lateinit var tvMeta: TextView
+    private lateinit var tvBtn1Icon: ImageView
+    private lateinit var tvBtn1Label: TextView
+    private lateinit var tvBtn2: LinearLayout
+    private lateinit var tvBtn2Icon: ImageView
+    private lateinit var tvBtn2Label: TextView
+    private lateinit var tvBtn3: LinearLayout
+    private var tvAction1: () -> Unit = { openTv24() }
+    private var tvAction2: () -> Unit = {}
+    private var tvHeroVideo: Video? = null
+    private var tvHeroProg = -1
+    private var tvImgId: String? = null
+
+    private lateinit var lvImg: ImageView
+    private lateinit var lvBadge: TextView
+    private lateinit var lvTitle: TextView
+    private lateinit var lvSub: TextView
+    private lateinit var lvBar: View
+    private lateinit var lvBarW: FrameLayout
+    private var lvImgId: String? = null
+
+    private val tvTxt = Color.rgb(242, 244, 248)
+    private val tvMuted = Color.rgb(174, 181, 195)
+    private val liveRed = Color.rgb(229, 36, 43)
+
+    private fun ring(fill: Int, radius: Int, stroke: Int = Color.WHITE): StateListDrawable = StateListDrawable().apply {
+        addState(intArrayOf(android.R.attr.state_focused), GradientDrawable().apply {
+            setColor(fill); cornerRadius = radius.toFloat(); setStroke(Math.max(2, u(3)), stroke)
+        })
+        addState(intArrayOf(), GradientDrawable().apply { setColor(fill); cornerRadius = radius.toFloat() })
+    }
+
+    /** Menu fixo à esquerda (Início com degradê amarelo). */
+    private fun buildSidebar(): View {
+        val col = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(u(22), u(50), u(22), u(40))
+            background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+                intArrayOf(Color.rgb(7, 9, 14), Color.argb(242, 7, 9, 14), Color.argb(200, 7, 9, 14), Color.TRANSPARENT))
+        }
+        col.addView(ImageView(this).apply {
+            setImageResource(R.drawable.w2tv_logo); setColorFilter(Color.WHITE)
+            scaleType = ImageView.ScaleType.FIT_START
+        }, lp(u(140), u(44)).also { it.leftMargin = u(18); it.bottomMargin = u(56) })
+        fun item(icon: Int, label: String, current: Boolean = false, red: Boolean = false, onClick: () -> Unit): LinearLayout {
+            val idle = when { current -> Color.rgb(11, 13, 18); red -> Color.rgb(255, 111, 111); else -> tvMuted }
+            val iv = ImageView(this).apply { setImageResource(icon); setColorFilter(idle) }
+            val tv = TextView(this).apply {
+                text = label; px(20); setTextColor(idle)
+                typeface = if (current) Typeface.DEFAULT_BOLD else Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            }
+            return LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                isFocusable = true
+                isClickable = true
+                setPadding(u(18), 0, u(14), 0)
+                val r = u(12).toFloat()
+                val grad = { GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(
+                    yellow, yellow, Color.argb(217, 255, 201, 40), Color.argb(153, 255, 201, 40), Color.argb(60, 255, 201, 40), Color.TRANSPARENT)).apply { cornerRadius = r } }
+                background = StateListDrawable().apply {
+                    addState(intArrayOf(android.R.attr.state_focused),
+                        if (current) android.graphics.drawable.LayerDrawable(arrayOf(grad(), GradientDrawable().apply { cornerRadius = r; setStroke(Math.max(2, u(3)), Color.WHITE) }))
+                        else GradientDrawable().apply { setColor(Color.argb(36, 255, 255, 255)); cornerRadius = r; setStroke(Math.max(2, u(2)), yellow) })
+                    addState(intArrayOf(), if (current) grad() else ColorDrawable(Color.TRANSPARENT))
+                }
+                addView(iv, lp(u(24), u(24)))
+                addView(tv, LinearLayout.LayoutParams(0, WRAP, 1f).also { it.leftMargin = u(16) })
+                setOnFocusChangeListener { _, f ->
+                    if (!current) { val c = if (f) Color.WHITE else idle; tv.setTextColor(c); iv.setColorFilter(c) }
+                }
+                setOnClickListener { onClick() }
+            }
+        }
+        val home = item(R.drawable.ic_m_home, "Início", current = true) { homeScroll?.smoothScrollTo(0, 0); liveButton.requestFocus() }
+        sideFirst = home
+        col.addView(home, lp(MATCH, u(56)).also { it.bottomMargin = u(4) })
+        val live = item(R.drawable.ic_m_live, "Ao Vivo", red = true) { if (curLiveOn) openPlayer(liveVideoId) else openTv24() }
+        sideLiveDot = View(this).apply {
+            background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(liveRed); setStroke(u(4), Color.argb(70, 229, 36, 43)) }
+            visibility = View.GONE
+        }
+        live.addView(sideLiveDot, lp(u(16), u(16)))
+        col.addView(live, lp(MATCH, u(56)).also { it.bottomMargin = u(4) })
+        col.addView(item(R.drawable.ic_m_programs, "Programas") { firstProgCard?.requestFocus() }, lp(MATCH, u(56)).also { it.bottomMargin = u(4) })
+        col.addView(item(R.drawable.ic_m_list, "Minha Lista") {
+            if (myListWrap.visibility == View.VISIBLE) jumpToRow(myListRow)
+            else Toast.makeText(this, "Sua lista está vazia. Use o + para salvar vídeos.", Toast.LENGTH_SHORT).show()
+        }, lp(MATCH, u(56)).also { it.bottomMargin = u(4) })
+        col.addView(item(R.drawable.ic_m_search, "Buscar") { startActivity(Intent(this, SearchActivity::class.java)) }, lp(MATCH, u(56)))
+        col.addView(View(this), LinearLayout.LayoutParams(1, 0, 1f))
+        col.addView(item(R.drawable.ic_m_gear, "Configurações") { startActivity(Intent(this, SettingsActivity::class.java)) }, lp(MATCH, u(56)))
+        return col
+    }
+
+    /** Canto de cima: patrocinador, busca e relógio. */
+    private fun buildTopRight(): View {
+        navSponsor = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(u(11), u(5), u(9), u(5))
+            background = GradientDrawable().apply {
+                setColor(Color.argb(170, 12, 14, 22)); cornerRadius = u(9).toFloat()
+                setStroke(Math.max(1, u(1)), Color.argb(50, 255, 255, 255))
+            }
+            visibility = View.GONE
+        }
+        val search = ImageView(this).apply {
+            setImageResource(R.drawable.ic_m_search); setColorFilter(Color.rgb(217, 221, 230))
+            setPadding(u(10), u(10), u(10), u(10))
+            isFocusable = true; isClickable = true
+            background = StateListDrawable().apply {
+                addState(intArrayOf(android.R.attr.state_focused), GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.argb(40, 255, 255, 255)); setStroke(Math.max(2, u(2)), yellow) })
+                addState(intArrayOf(), ColorDrawable(Color.TRANSPARENT))
+            }
+            setOnClickListener { startActivity(Intent(this@MainActivity, SearchActivity::class.java)) }
+        }
+        val clock = TextClock(this).apply {
+            format24Hour = "HH:mm"; format12Hour = "HH:mm"
+            setTextColor(Color.rgb(217, 221, 230)); typeface = Typeface.DEFAULT_BOLD; px(26)
+            setShadowLayer(u(8).toFloat(), 0f, 0f, Color.argb(160, 0, 0, 0))
+        }
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            addView(navSponsor, lp(WRAP, WRAP).also { it.rightMargin = u(24) })
+            addView(search, lp(u(50), u(50)).also { it.rightMargin = u(20) })
+            addView(clock)
+        }
+    }
+
+    private fun tvButton(icon: Int, label: String, primary: Boolean, onClick: () -> Unit): Triple<LinearLayout, ImageView, TextView> {
+        val fg = if (primary) Color.rgb(11, 13, 18) else tvTxt
+        val iv = ImageView(this).apply { setImageResource(icon); setColorFilter(fg) }
+        val tv = TextView(this).apply { text = label; setTextColor(fg); typeface = Typeface.DEFAULT_BOLD; px(19) }
+        val b = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            isFocusable = true
+            isClickable = true
+            setPadding(u(24), 0, u(28), 0)
+            background = ring(if (primary) yellow else Color.argb(36, 255, 255, 255), u(12))
+            addView(iv, lp(u(20), u(20)))
+            addView(tv, lp(WRAP, WRAP).also { it.leftMargin = u(12) })
+            setOnClickListener { onClick() }
+            setOnFocusChangeListener { v, f -> val sc = if (f) 1.05f else 1f; v.animate().scaleX(sc).scaleY(sc).setDuration(120).start() }
+        }
+        return Triple(b, iv, tv)
+    }
+
+    /** Destaque da TV: texto à esquerda, imagem à direita. */
+    private fun buildHeroTv(): View {
+        val sw = resources.displayMetrics.widthPixels
+        val dark = bg
+        val box = FrameLayout(this).apply { clipChildren = false; clipToPadding = false }
+        tvImg = ImageView(this).apply { scaleType = ImageView.ScaleType.CENTER_CROP; setImageResource(R.drawable.live_card) }
+        val imgW = (sw * 0.50f).toInt()
+        box.addView(tvImg, FrameLayout.LayoutParams(imgW, MATCH, Gravity.END))
+        val a = { al: Int -> Color.argb(al, Color.red(dark), Color.green(dark), Color.blue(dark)) }
+        box.addView(View(this).apply { background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(a(255), a(200), a(70), a(0), a(0))) },
+            FrameLayout.LayoutParams(imgW, MATCH, Gravity.END))
+        box.addView(View(this).apply { background = GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP, intArrayOf(a(255), a(90), a(0), a(0))) },
+            FrameLayout.LayoutParams(MATCH, MATCH))
+        box.addView(View(this).apply { background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(a(180), a(0), a(0), a(0), a(0))) },
+            FrameLayout.LayoutParams(MATCH, MATCH))
+
+        tvKick = TextView(this).apply { setTextColor(yellow); typeface = Typeface.DEFAULT_BOLD; px(16); letterSpacing = 0.16f; isAllCaps = true }
+        val kickRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            addView(View(this@MainActivity).apply { setBackgroundColor(yellow) }, lp(u(28), Math.max(2, u(2))))
+            addView(tvKick, lp(WRAP, WRAP).also { it.leftMargin = u(12) })
+        }
+        tvTitle = TextView(this).apply {
+            setTextColor(tvTxt); typeface = Typeface.DEFAULT_BOLD; px(70); maxLines = 2
+            ellipsize = TextUtils.TruncateAt.END; setLineSpacing(0f, 0.92f); letterSpacing = -0.02f
+        }
+        tvSoonTxt = TextView(this).apply { setTextColor(Color.rgb(255, 179, 179)); px(19) }
+        tvSoon = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            setPadding(u(16), u(9), u(18), u(9))
+            background = GradientDrawable().apply { setColor(Color.argb(32, 229, 36, 43)); cornerRadius = u(10).toFloat(); setStroke(Math.max(2, u(2)), Color.argb(102, 229, 36, 43)) }
+            addView(View(this@MainActivity).apply { background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(liveRed); setStroke(u(4), Color.argb(64, 229, 36, 43)) } }, lp(u(18), u(18)))
+            addView(tvSoonTxt, lp(WRAP, WRAP).also { it.leftMargin = u(12) })
+            visibility = View.GONE
+        }
+        tvMeta = TextView(this).apply { setTextColor(Color.rgb(196, 202, 214)); px(20); maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
+
+        val (b1, b1i, b1t) = tvButton(R.drawable.ic_m_playfill, "Assistir agora", true) { tvAction1() }
+        liveButton = b1; tvBtn1Icon = b1i; tvBtn1Label = b1t
+        val (b2, b2i, b2t) = tvButton(R.drawable.ic_m_plus, "Minha Lista", false) { tvAction2() }
+        tvBtn2 = b2; tvBtn2Icon = b2i; tvBtn2Label = b2t
+        val (b3, _, _) = tvButton(R.drawable.ic_m_info, "Detalhes", false) {
+            val i = tvHeroProg
+            if (i >= 0) { val (n, id) = Config.PLAYLISTS[i]; openProgram(n, id) }
+            else Toast.makeText(this, "Esse vídeo não está em nenhum programa.", Toast.LENGTH_SHORT).show()
+        }
+        tvBtn3 = b3
+        val btns = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; clipChildren = false
+            addView(b1, lp(WRAP, u(58)))
+            addView(b2, lp(WRAP, u(58)).also { it.leftMargin = u(14) })
+            addView(b3, lp(WRAP, u(58)).also { it.leftMargin = u(14) })
+        }
+        val col = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; clipChildren = false; clipToPadding = false
+            addView(kickRow, lp(WRAP, WRAP))
+            addView(tvTitle, lp(MATCH, WRAP).also { it.topMargin = u(16) })
+            addView(tvSoon, lp(WRAP, WRAP).also { it.topMargin = u(20) })
+            addView(tvMeta, lp(MATCH, WRAP).also { it.topMargin = u(18) })
+            addView(btns, lp(WRAP, WRAP).also { it.topMargin = u(32) })
+        }
+        box.addView(col, FrameLayout.LayoutParams(u(820), WRAP, Gravity.BOTTOM or Gravity.START).also { it.leftMargin = u(340); it.bottomMargin = u(40) })
+        tvKick.text = "W2TV"; tvTitle.text = "Carregando…"
+        return box
+    }
+
+    /** Linha "Ao vivo agora" (card do W2TV 24h / live) + "Programas". */
+    private fun buildLiveProgramsRow(): View {
+        fun title(s: String) = TextView(this).apply { text = s; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD; px(26) }
+        // card ao vivo
+        val card = makeCard(u(14), { if (curLiveOn) openPlayer(liveVideoId) else openTv24() })
+        card.background = GradientDrawable().apply { setColor(Color.rgb(17, 20, 28)); cornerRadius = u(14).toFloat(); setStroke(Math.max(2, u(2)), Color.argb(90, 229, 36, 43)) }
+        lvImg = ImageView(this).apply { scaleType = ImageView.ScaleType.CENTER_CROP; alpha = 0.5f }
+        card.addView(lvImg, FrameLayout.LayoutParams(MATCH, MATCH))
+        card.addView(View(this).apply { background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(Color.rgb(13, 16, 24), Color.argb(200, 13, 16, 24), Color.argb(0, 13, 16, 24))) },
+            FrameLayout.LayoutParams(MATCH, MATCH))
+        lvBadge = TextView(this).apply {
+            text = "● W2TV 24H"; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD; px(14); letterSpacing = 0.08f
+            setPadding(u(10), u(3), u(10), u(3))
+            background = GradientDrawable().apply { setColor(liveRed); cornerRadius = u(6).toFloat() }
+        }
+        lvTitle = TextView(this).apply { setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD; px(22); maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
+        lvSub = TextView(this).apply { setTextColor(Color.rgb(182, 188, 201)); px(16); maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
+        lvBarW = FrameLayout(this).apply { background = GradientDrawable().apply { setColor(Color.argb(64, 255, 255, 255)); cornerRadius = u(2).toFloat() } }
+        lvBar = View(this).apply { background = GradientDrawable().apply { setColor(liveRed); cornerRadius = u(2).toFloat() } }
+        lvBarW.addView(lvBar, FrameLayout.LayoutParams(u(4), MATCH))
+        card.addView(LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(u(22), u(18), u(22), u(18))
+            addView(lvBadge, lp(WRAP, WRAP))
+            addView(lvTitle, lp(MATCH, WRAP).also { it.topMargin = u(10) })
+            addView(lvSub, lp(MATCH, WRAP).also { it.topMargin = u(4) })
+            addView(View(this@MainActivity), LinearLayout.LayoutParams(1, 0, 1f))
+            addView(lvBarW, lp(MATCH, u(4)))
+        }, FrameLayout.LayoutParams(MATCH, MATCH))
+        lvTitle.text = "Carregando…"
+
+        val liveCol = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; clipChildren = false; clipToPadding = false
+            addView(title("Ao vivo agora"), lp(WRAP, WRAP).also { it.bottomMargin = u(14) })
+            addView(card, lp(u(420), u(150)))
+        }
+        val progs = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; clipChildren = false; clipToPadding = false }
+        for ((name, id) in Config.PLAYLISTS) {
+            if (id.isBlank()) continue
+            val c = buildProgramCard(name, id)
+            if (firstProgCard == null) firstProgCard = c
+            progs.addView(c, cardLp(u(357), u(150)))
+        }
+        val progCol = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; clipChildren = false; clipToPadding = false
+            addView(title("Programas"), lp(WRAP, WRAP).also { it.bottomMargin = u(14) })
+            addView(progs, lp(WRAP, WRAP))
+        }
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; clipChildren = false; clipToPadding = false
+            setPadding(u(340), u(10), u(52), u(18))
+            addView(liveCol, lp(WRAP, WRAP))
+            addView(progCol, lp(WRAP, WRAP).also { it.leftMargin = u(40) })
+        }
+        return HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false; overScrollMode = View.OVER_SCROLL_NEVER
+            clipChildren = false; clipToPadding = false
+            addView(row, FrameLayout.LayoutParams(WRAP, WRAP))
+        }
+    }
+
+    private fun shortTitle(raw: String): Pair<String, String?> {
+        val t = raw.trim()
+        val k = Math.max(t.lastIndexOf(" - "), t.lastIndexOf(" | "))
+        return if (k > 3) Pair(t.substring(0, k).trim(), t.substring(k + 3).trim()) else Pair(t, null)
+    }
+
+    private fun fmtDur(sec: Int): String {
+        if (sec <= 0) return ""
+        val h = sec / 3600; val m = (sec % 3600) / 60
+        return if (h > 0) "${h}h ${m}min" else "${m} min"
+    }
+
+    /** Preenche o destaque da TV e o card "Ao vivo agora". */
+    private fun fillHeroTv(now: Tv24.Now?, nowProg: Int, latest: Video?, soon: Video?, heroProg: Int) {
+        if (!::tvTitle.isInitialized) return
+        val fmt = java.text.SimpleDateFormat("HH:mm", java.util.Locale("pt", "BR"))
+        sideLiveDot?.visibility = if (curLiveOn) View.VISIBLE else View.GONE
+        val lv = if (curLiveOn) liveVideo else null
+        val v = lv ?: soon ?: latest
+        tvHeroVideo = v
+        tvHeroProg = heroProg
+        val progName = if (heroProg >= 0) Config.PLAYLISTS[heroProg].first else (v?.let { shortTitle(it.title).second } ?: "W2TV")
+        if (v == null) {
+            tvKick.text = "W2TV"; tvTitle.text = "Sinal ao vivo da W2TV"; tvSoon.visibility = View.GONE; tvMeta.text = ""
+            tvBtn1Label.text = "Assistir agora"; tvAction1 = { openTv24() }; tvBtn2.visibility = View.GONE
+        } else if (lv != null) {
+            tvKick.text = "● Ao vivo agora · $progName"
+            tvTitle.text = shortTitle(v.title).first
+            tvSoon.visibility = View.GONE
+            tvMeta.text = "Transmissão ao vivo no canal da W2TV"
+            tvBtn1Label.text = "Assistir agora"; tvBtn1Icon.setImageResource(R.drawable.ic_m_playfill)
+            tvAction1 = { openPlayer(liveVideoId) }
+        } else if (soon != null && v.id == soon.id) {
+            val st = YouTubeFeed.parseIso(soon.startTime)
+            val mins = Math.max(0L, (st - System.currentTimeMillis()) / 60_000L)
+            tvKick.text = "Live agendada · $progName"
+            tvTitle.text = shortTitle(v.title).first
+            tvSoonTxt.text = android.text.SpannableString(
+                (if (mins <= 0) "Começa " else "Começa em ") + (if (mins <= 0) "agora" else if (mins >= 60) "${mins / 60}h ${mins % 60}min" else "$mins min") + "   •   Hoje às " + fmt.format(java.util.Date(st))
+            ).apply {
+                val s = toString(); val a = s.indexOf(if (mins <= 0) "agora" else if (mins >= 60) "${mins / 60}h" else "$mins min")
+                if (a >= 0) { val e = s.indexOf("   •"); setSpan(android.text.style.StyleSpan(Typeface.BOLD), a, e, 0); setSpan(android.text.style.ForegroundColorSpan(Color.WHITE), a, e, 0) }
+            }
+            tvSoon.visibility = View.VISIBLE
+            tvMeta.text = "Ao vivo no canal da W2TV"
+            val set = Reminders.isSet(this, soon.id)
+            tvBtn1Icon.setImageResource(R.drawable.ic_m_bell)
+            tvBtn1Label.text = if (set) "Aviso ativado ✓" else "Me avise"
+            tvAction1 = {
+                Toast.makeText(this, Reminders.toggle(this, soon), Toast.LENGTH_SHORT).show()
+                tvBtn1Label.text = if (Reminders.isSet(this, soon.id)) "Aviso ativado ✓" else "Me avise"
+            }
+        } else {
+            val (t, _) = shortTitle(v.title)
+            tvKick.text = "Novo episódio · $progName"
+            tvTitle.text = t
+            tvSoon.visibility = View.GONE
+            val date = YouTubeFeed.parseIso(v.published).let { if (it > 0) java.text.SimpleDateFormat("dd/MM/yyyy", java.util.Locale("pt", "BR")).format(java.util.Date(it)) else "" }
+            tvMeta.text = listOf(progName, fmtDur(v.durationSec), date).filter { it.isNotBlank() }.joinToString("   •   ")
+            tvBtn1Icon.setImageResource(R.drawable.ic_m_playfill)
+            tvBtn1Label.text = "Assistir agora"
+            tvAction1 = { openPlayer(v.id) }
+        }
+        // 2º botão: Minha Lista (ou, na live agendada, o último episódio)
+        if (v != null) {
+            tvBtn2.visibility = View.VISIBLE
+            if (soon != null && v.id == soon.id && lv == null && latest != null) {
+                tvBtn2Icon.setImageResource(R.drawable.ic_m_playfill); tvBtn2Label.text = "Assistir o último episódio"
+                tvAction2 = { openPlayer(latest.id) }
+            } else {
+                val inL = MyList.has(v.id)
+                tvBtn2Icon.setImageResource(if (inL) R.drawable.ic_m_list else R.drawable.ic_m_plus)
+                tvBtn2Label.text = if (inL) "Na Minha Lista" else "Minha Lista"
+                tvAction2 = {
+                    val on = MyList.toggle(v.id, v.title)
+                    tvBtn2Icon.setImageResource(if (on) R.drawable.ic_m_list else R.drawable.ic_m_plus)
+                    tvBtn2Label.text = if (on) "Na Minha Lista" else "Minha Lista"
+                    Toast.makeText(this, if (on) "Adicionado à Minha Lista" else "Removido da Minha Lista", Toast.LENGTH_SHORT).show()
+                    refreshMyList()
+                }
+            }
+            if (v.id != tvImgId) {
+                tvImgId = v.id
+                Thumbs.loadUrl("https://i.ytimg.com/vi/${v.id}/maxresdefault.jpg", "https://i.ytimg.com/vi/${v.id}/hqdefault.jpg") { bmp -> tvImg.setImageBitmap(bmp) }
+            }
+        }
+        tvBtn3.visibility = if (heroProg >= 0) View.VISIBLE else View.GONE
+
+        // card "Ao vivo agora"
+        val cv = lv ?: now?.current
+        if (cv == null) { lvTitle.text = "Sinal ao vivo da W2TV"; lvSub.text = ""; lvBarW.visibility = View.INVISIBLE; return }
+        lvTitle.text = shortTitle(cv.title).first
+        if (lv != null) {
+            lvBadge.text = "● AO VIVO"; lvSub.text = "Agora no canal da W2TV"; lvBarW.visibility = View.INVISIBLE
+        } else if (now != null) {
+            lvBadge.text = "● " + DataFeed.cfg().tv24Name.uppercase()
+            val start = now.startsAt[0]; val end = start + now.current.durationSec * 1000L
+            val nx = now.list.getOrNull(1)
+            lvSub.text = fmt.format(java.util.Date(start)) + " – " + fmt.format(java.util.Date(end)) + (if (nx != null) "  •  A seguir: " + shortTitle(nx.title).first else "")
+            lvBarW.visibility = View.VISIBLE
+            (lvBar.layoutParams as? FrameLayout.LayoutParams)?.let { it.width = ((u(420) - u(44)) * now.progress()).toInt().coerceAtLeast(u(4)); lvBar.layoutParams = it }
+        }
+        if (cv.id != lvImgId) {
+            lvImgId = cv.id
+            Thumbs.loadUrl("https://i.ytimg.com/vi/${cv.id}/hqdefault.jpg", null) { bmp -> lvImg.setImageBitmap(bmp) }
+        }
+    }
+
     /** Preenche a capa com a live (se tiver) ou com o que está passando no W2TV 24h. */
     private fun fillHero(now: Tv24.Now?, progIdx: Int) {
         if (!::hxTitle.isInitialized) return
@@ -1235,12 +1664,12 @@ class MainActivity : Activity() {
             setTextColor(Color.WHITE)
             typeface = Typeface.DEFAULT_BOLD
             px(28)
-            setPadding(u(62), u(14), u(24), 0)
+            setPadding(if (portrait) u(62) else u(340), u(14), u(24), 0)
         }
         val cards = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(u(52), u(10), u(52), u(14))
+            setPadding(if (portrait) u(52) else u(340), u(10), u(52), u(14))
             clipChildren = false
             clipToPadding = false
         }
@@ -1923,6 +2352,7 @@ class MainActivity : Activity() {
 
     // ---------- próximas lives ("Em breve"), lidas pela API
     private fun showUpcoming(list: List<Video>) {
+        upcomingList = list
         val shown = list.take(3)
         val key = shown.joinToString(",") { it.id + it.startTime }
         if (key == upcomingKey) return
@@ -1935,6 +2365,7 @@ class MainActivity : Activity() {
             upcomingViews.add(c)
         }
         liveRowWrap?.visibility = if (upcomingViews.isEmpty()) View.GONE else View.VISIBLE
+        if (!portrait) refreshTv24() // destaque da TV pode virar "live agendada"
     }
 
     private fun buildUpcomingCard(v: Video): View {
