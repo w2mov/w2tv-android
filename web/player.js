@@ -240,7 +240,8 @@ function closePlayer(fromPop) {
   if (P.yt) { try { P.yt.destroy(); } catch (x) {} P.yt = null; }
   P.ready = false;
   $("#yt").innerHTML = "";
-  $("#player").classList.remove("paused");
+  $("#player").classList.remove("paused", "pmoreon");
+  $("#p-more").classList.remove("on");
   closeMenu();
   $("#player").hidden = true;
   document.body.classList.remove("playing");
@@ -368,6 +369,12 @@ $("#p-play").onclick = toggle;
 $("#p-back10").onclick = () => seekBy(-S.skip);
 $("#p-fwd10").onclick = () => seekBy(S.skip);
 $("#p-fs").onclick = fullscreen;
+// celular em pé: botão ⋯ mostra/esconde Minha Lista, Compartilhar e Opções
+$("#p-more").onclick = () => {
+  const on = $("#player").classList.toggle("pmoreon");
+  $("#p-more").setAttribute("aria-expanded", on);
+  $("#p-more").classList.toggle("on", on);
+};
 $("#p-golive").onclick = () => { if (P.ready) { P.yt.seekTo(P.dur + 60, true); toast("Indo para o ao vivo"); } };
 
 let clickT = 0;

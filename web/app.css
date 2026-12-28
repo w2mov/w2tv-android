@@ -430,3 +430,25 @@ img{display:block}
   #yt iframe{top:-140px;bottom:auto;height:calc(100% + 280px)}
   #pcover{top:68px;bottom:auto;height:56.25vw}
 }
+/* celular em pé: tela cheia na fileira do play + botão ⋯ que mostra Minha Lista, Compartilhar e Opções */
+#p-more{display:none}
+@media (max-width:800px) and (orientation:portrait){
+  #player .pctl{gap:8px;flex-wrap:wrap}
+  #player .pgrp{display:contents}
+  #p-more{display:inline-flex;order:1}
+  #p-prev{order:2}#p-back10{order:3}#p-play{order:4}#p-fwd10{order:5}#p-next{order:6}
+  #player #p-fs{order:7;width:46px;height:46px;border-radius:50%;font-size:18px}
+  #player .pctl::before{order:8;margin:0}
+  #p-list{order:9}#p-share{order:10}#p-opts{order:11}
+  #player .pc{width:44px;height:44px}#player .pc.big{width:58px;height:58px}
+  #player:not(.pmoreon) #p-list,#player:not(.pmoreon) #p-share,#player:not(.pmoreon) #p-opts{display:none}
+  #player.pmoreon #p-list,#player.pmoreon #p-share,#player.pmoreon #p-opts{margin-top:10px;animation:pmore .2s ease-out}
+  #player.pmoreon #p-share{margin-left:10px;margin-right:10px}
+  #p-more.on{background:var(--y);color:#000}
+}
+@keyframes pmore{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:none}}
+@media (max-width:800px) and (orientation:portrait){
+  #player .pctl{gap:6px}
+  #player .pc,#player #p-fs,#player #p-more{width:42px;height:42px}#player .pc.big{width:54px;height:54px}
+  #player .pc:hover,#player .pc.focus{transform:none}
+}
