@@ -626,3 +626,8 @@ img{display:block}
 .hxtrack{gap:12px}
 /* logo W2TV branca */
 #nav .logo,.dwtop img{filter:brightness(0) invert(1)}
+/* selo do patrocinador menor */
+#nav .sponsor{gap:8px;padding:4px 9px 4px 11px;border-radius:9px;margin-right:12px}
+#nav .sponsor span{font-size:9px;letter-spacing:.1em}
+#nav .sponsor img{height:18px;max-width:130px}
+@media (max-width:700px){#nav .sponsor{padding:4px 7px;margin-right:4px}#nav .sponsor img{height:14px;max-width:90px}}
