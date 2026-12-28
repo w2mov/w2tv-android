@@ -3,7 +3,7 @@
    -10 / Play / +10, barra de tempo com bolinha, AO VIVO). */
 "use strict";
 
-const P = { yt: null, queue: [], i: 0, ready: false, live: false, raw: false, timer: 0, idle: 0,
+const P = { opts: {}, yt: null, queue: [], i: 0, ready: false, live: false, raw: false, timer: 0, idle: 0,
   dur: 0, cur: 0, scrub: -1, rate: 1, cc: false, ccTracks: [], pendingSeek: 0, lastId: "" };
 const S = {
   get skip() { return store.get("skip", 10); },
@@ -21,7 +21,8 @@ function loadYT() {
   });
 }
 
-async function play(id, queue, liveRaw) {
+async function play(id, queue, liveRaw, opts) {
+  P.opts = opts || {};
   P.queue = queue && queue.length ? queue : [DATA.byId[id] || { id, title: "" }];
   P.i = Math.max(0, P.queue.findIndex((v) => v.id === id));
   P.raw = !!liveRaw;
@@ -76,7 +77,8 @@ function startVideo() {
   P.lastId = v.id;
   P.cc = false;
   const w = watch()[v.id];
-  if (w && w.t > 15 && v.live !== "live") P.yt.seekTo(w.t, true);
+  if (P.opts.start > 0) { P.yt.seekTo(P.opts.start, true); P.opts.start = 0; }
+  else if (!P.opts.tv24 && w && w.t > 15 && v.live !== "live") P.yt.seekTo(w.t, true);
   P.yt.playVideo();
   if (S.quality !== "auto") { try { P.yt.setPlaybackQuality(S.quality); } catch (x) {} }
 }
@@ -85,7 +87,7 @@ function onState(e) {
   if (e.data === 1) { $("#pload").classList.add("off"); applyCC(); try { P.yt.setPlaybackRate(P.rate); } catch (x) {} }
   if (e.data === 0) {
     const v = P.queue[P.i]; if (v) saveWatch(v, P.dur, P.dur);
-    if (S.autoNext && P.i + 1 < P.queue.length) step(1);
+    if ((S.autoNext || P.opts.tv24) && P.i + 1 < P.queue.length) step(1);
     else show(true);
   }
   if (e.data === 2) show(true);
@@ -115,7 +117,10 @@ function tick() {
   $("#p-dur").textContent = live ? "" : fmtT(P.dur);
   $("#p-golive").hidden = !live;
   $("#p-golive").classList.toggle("behind", live && P.dur - P.cur > 30);
-  if (++saveCount % 20 === 0 && v && !live) saveWatch(v, P.cur, P.dur);
+  if (++saveCount % 20 === 0 && v && !live && !P.opts.tv24) saveWatch(v, P.cur, P.dur);
+  // "Pular abertura" nos primeiros segundos (tempo por programa, vindo do site)
+  if (v && P.introId !== v.id) { P.introId = v.id; P.intro = live ? 0 : introFor(v.title || ""); }
+  $("#p-skip").hidden = !(P.intro > 0 && P.cur >= 0.5 && P.cur < P.intro - 1);
 }
 function fmtT(t) {
   t = Math.max(0, Math.floor(t));
@@ -127,7 +132,9 @@ function updateBar() {
   const v = P.queue[P.i] || {};
   if (!v.title && P.yt && P.ready && P.yt.getVideoData) { try { v.title = P.yt.getVideoData().title || ""; } catch (x) {} }
   $("#p-title").textContent = v.title || "";
-  $("#p-sub").textContent = v.live === "live" ? "Ao vivo agora" : P.queue.length > 1 ? `${P.i + 1} de ${P.queue.length}` : (v.pub ? fmtDate(v.pub) : "");
+  const nx = P.queue[P.i + 1], nt = (P.opts.times || [])[P.i + 1];
+  $("#p-sub").textContent = P.opts.tv24 ? `● ${P.opts.tv24}` + (nx ? `  •  A seguir: ${nx.title}` + (nt ? ` às ${nt}` : "") : "")
+    : v.live === "live" ? "Ao vivo agora" : P.queue.length > 1 ? `${P.i + 1} de ${P.queue.length}` : (v.pub ? fmtDate(v.pub) : "");
   $("#p-prev").hidden = P.i <= 0;
   $("#p-next").hidden = P.i + 1 >= P.queue.length;
   const inList = myList().some((x) => x.id === v.id);
@@ -144,14 +151,14 @@ function updateBar() {
 /* ---------- fileira "vídeos desta lista" ---------- */
 function relSource() {
   const v = P.queue[P.i] || {};
-  if (P.queue.length > 1) return { list: P.queue, own: true, label: "Vídeos desta lista" };
+  if (P.queue.length > 1) return { list: P.queue, own: true, label: P.opts.tv24 ? "Grade do " + P.opts.tv24 : "Vídeos desta lista" };
   return { list: recent(), own: false, label: "Últimos vídeos" };
 }
 function renderRel() {
   const box = $("#p-rel"); if (!box) return;
   const v = P.queue[P.i] || {};
   const src = relSource();
-  const sig = (src.own ? "q" : "r") + src.list.length + "|" + v.id;
+  const sig = (src.own ? "q" : "r") + src.list.length + "|" + v.id + "|" + (P.opts.tv24 || "");
   if (box.dataset.sig === sig) return;
   box.dataset.sig = sig;
   const cur = src.list.findIndex((x) => x.id === v.id);
@@ -161,7 +168,8 @@ function renderRel() {
   let h = "";
   for (let i = from; i < to; i++) {
     const x = src.list[i];
-    h += `<button class="rc${i === cur ? " cur" : ""}" data-nav data-pnav data-ri="${i}"><div class="th"><img loading="lazy" src="${thumb(x.id)}" alt="">${i === cur ? '<span class="now">ASSISTINDO</span>' : ""}</div><div class="t">${esc(x.title || "")}</div></button>`;
+    const tm = P.opts.tv24 && src.own ? (P.opts.times || [])[i] : "";
+    h += `<button class="rc${i === cur ? " cur" : ""}" data-nav data-pnav data-ri="${i}"><div class="th"><img loading="lazy" src="${thumb(x.id)}" alt="">${i === cur ? '<span class="now">ASSISTINDO</span>' : ""}</div><div class="t">${tm ? "<b>" + esc(tm) + "</b> • " : ""}${esc(x.title || "")}</div></button>`;
   }
   $("#p-relrow").innerHTML = h;
   box.hidden = false;
@@ -170,11 +178,14 @@ function renderRel() {
 }
 function relPlay(i) {
   const src = relSource();
+  if (P.opts.tv24) { P.opts = {}; $("#p-rel").dataset.sig = ""; } // escolheu outro vídeo: sai da grade
   if (!src.own) { P.queue = src.list.slice(); P.i = -1; }
   $("#player").classList.remove("relopen");
   goTo(i);
   focusEl($("#p-play"));
 }
+function skipIntro() { if (!P.ready || !(P.intro > 0)) return; P.yt.seekTo(P.intro, true); P.cur = P.intro; $("#p-skip").hidden = true; }
+$("#p-skip").addEventListener("click", (e) => { e.stopPropagation(); skipIntro(); });
 $("#p-relrow").addEventListener("click", (e) => { const b = e.target.closest(".rc"); if (b) { e.stopPropagation(); relPlay(+b.dataset.ri); } });
 $("#p-rel").addEventListener("focusin", (e) => {
   $("#player").classList.add("relopen");
@@ -400,6 +411,7 @@ function playerKey(e) {
   if (k === " " || k === "MediaPlayPause" || k === "k") { e.preventDefault(); toggle(); return; }
   if (k === "f") { fullscreen(); return; }
 
+  if (k === "Enter" && !$("#p-skip").hidden && (!uiVisible() || !ae || !ae.closest("#pui"))) { e.preventDefault(); skipIntro(); return; }
   if (!uiVisible() || !ae || ae === document.body || !ae.closest("#pui")) {
     // controles escondidos: ← → pulam, ↑ abre o topo, ↓ abre o play, OK pausa
     if (k === "ArrowLeft" || k === "ArrowRight") { e.preventDefault(); seekBy(k === "ArrowRight" ? S.skip : -S.skip); show(false); return; }

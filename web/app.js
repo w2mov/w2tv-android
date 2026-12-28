@@ -88,7 +88,7 @@ async function details(ids) {
 
 /* Todos os vídeos do canal. Vêm prontos do data.json (montado pelo GitHub a cada 20 min),
    então o site não gasta a cota da API do YouTube. Uma cópia fica no aparelho para abrir na hora. */
-const DATA = { all: [], byId: {}, programs: {}, lists: {}, t: 0 };
+const DATA = { all: [], byId: {}, programs: {}, lists: {}, t: 0, cfg: {} };
 async function fetchData() {
   const r = await fetch("data.json?t=" + Math.floor(Date.now() / 60000), { cache: "no-store" });
   if (!r.ok) throw new Error("data " + r.status);
@@ -96,7 +96,116 @@ async function fetchData() {
   store.set("data", j);
   return j;
 }
-function useData(j) { DATA.lists = j.programs || {}; DATA.programs = {}; DATA.t = j.t || 0; setAll(j.videos || []); }
+function useData(j) { DATA.lists = j.programs || {}; DATA.programs = {}; DATA.t = j.t || 0; DATA.cfg = j.cfg || {}; setAll(j.videos || []); renderSponsor(); }
+
+/* ---------- patrocinador (web/app-config.json → data.json) ---------- */
+function sponsorHTML() {
+  const sp = DATA.cfg.sponsor;
+  if (!sp || !sp.on || !sp.img || !/^https:\/\//.test(sp.img)) return "";
+  return `<span>${esc(sp.label || "Oferecimento")}</span><img src="${esc(sp.img)}" alt="${esc(sp.name || "Patrocinador")}">`;
+}
+function renderSponsor() {
+  const h = sponsorHTML();
+  for (const el of [$("#sponsor"), $("#p-sponsor")]) { if (!el) continue; el.innerHTML = h; el.hidden = !h; }
+}
+
+/* ---------- destaque rotativo da capa (tela larga) ---------- */
+const HERO = { slides: [], i: 0, timer: 0 };
+function heroMeta(v) {
+  const d = v.dur || 0;
+  const dur = d >= 3600 ? `${Math.floor(d / 3600)}h ${Math.floor((d % 3600) / 60)}min` : d ? `${Math.floor(d / 60)} min` : "";
+  return [dur, v.pub ? fmtDate(v.pub) : ""].filter(Boolean).join("  •  ");
+}
+function buildSlides() {
+  const out = [], seen = new Set();
+  const lv = liveNow();
+  if (lv) out.push({ k: 0, v: lv, badge: "● AO VIVO AGORA", meta: "Transmissão ao vivo da W2TV", btn: "ASSISTIR AO VIVO" });
+  else {
+    const n = tv24Now();
+    if (n) out.push({ k: 1, v: n.cur, badge: n.name.toUpperCase() + " • NO AR", btn: "ASSISTIR AGORA",
+      meta: `Termina em ${n.remain} min` + (n.list[1] ? "  •  A seguir: " + n.list[1].title : "") });
+  }
+  out.forEach((x) => seen.add(x.v.id));
+  const r = recent()[0];
+  if (r && !seen.has(r.id)) { seen.add(r.id); out.push({ k: 2, v: r, badge: "NOVO EPISÓDIO", meta: heroMeta(r), btn: "ASSISTIR" }); }
+  for (const p of PROGRAMS) {
+    if (out.length >= 5) break;
+    const ids = DATA.lists[p.list] || [];
+    const v = ids.map((id) => DATA.byId[id]).filter((x) => x && x.live === "none" && x.dur > SHORTS_MAX)
+      .sort((a, b) => new Date(b.pub) - new Date(a.pub))[0];
+    if (v && !seen.has(v.id)) { seen.add(v.id); out.push({ k: 2, v, badge: p.name.toUpperCase(), meta: heroMeta(v), btn: "ASSISTIR" }); }
+  }
+  return out;
+}
+function showHero(i) {
+  const s = HERO.slides[i]; if (!s || !$("#hero")) return;
+  HERO.i = i;
+  const b = $("#fbadge"); b.textContent = s.badge; b.classList.toggle("red", s.k === 0);
+  $("#ftitle").textContent = s.v.title || "W2TV";
+  $("#fmeta").textContent = s.meta;
+  $("#fbtn").textContent = s.btn;
+  const img = $("#fimg");
+  img.classList.add("fade");
+  const src = thumb(s.v.id, true);
+  const pre = new Image();
+  pre.onload = () => { if (HERO.slides[HERO.i] === s) { img.src = src; img.classList.remove("fade"); } };
+  pre.onerror = () => { if (HERO.slides[HERO.i] === s) { img.src = thumb(s.v.id); img.classList.remove("fade"); } };
+  pre.src = src;
+  $("#fdots").innerHTML = HERO.slides.map((_, k) => `<i class="${k === i ? "on" : ""}"></i>`).join("");
+}
+function startHero() {
+  clearInterval(HERO.timer);
+  HERO.slides = buildSlides();
+  if (!HERO.slides.length) return;
+  showHero(0);
+  if (HERO.slides.length > 1) HERO.timer = setInterval(() => {
+    if (!$("#hero")) return clearInterval(HERO.timer);
+    if (!$("#player").hidden || document.hidden) return;
+    showHero((HERO.i + 1) % HERO.slides.length);
+  }, 8000);
+}
+function heroAction() {
+  const s = HERO.slides[HERO.i];
+  if (!s || s.k === 0) { const lv = liveNow(); return lv ? play(lv.id, [lv]) : playTv24(); }
+  if (s.k === 1) return playTv24();
+  const q = recent(); play(s.v.id, q.some((x) => x.id === s.v.id) ? q : [s.v]);
+}
+
+/* ---------- canal W2TV 24h: os últimos episódios em sequência, pelo relógio (igual ao app da TV) ---------- */
+const TV24_EPOCH = 1767236400000; // 01/01/2026 00:00 (Brasília)
+function tv24Now(at) {
+  const cfg = DATA.cfg.tv24 || {};
+  if (cfg.on === false) return null;
+  at = at || Date.now();
+  const loop = recent().slice(0, Math.max(2, cfg.max || 60)).reverse();
+  if (loop.length < 2) return null;
+  const total = loop.reduce((a, v) => a + v.dur, 0);
+  if (!total) return null;
+  let pos = Math.floor((at - TV24_EPOCH) / 1000) % total; if (pos < 0) pos += total;
+  let i = 0; while (pos >= loop[i].dur) { pos -= loop[i].dur; i++; }
+  const list = [], times = [];
+  let t = at - pos * 1000;
+  for (let k = 0; k < Math.min(loop.length, 100); k++) {
+    const v = loop[(i + k) % loop.length]; list.push(v);
+    times.push(k === 0 ? "Agora" : new Date(t).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }));
+    t += v.dur * 1000;
+  }
+  return { list, times, offset: pos, name: cfg.name || "W2TV 24h", cur: list[0],
+    progress: Math.min(1, pos / list[0].dur), remain: Math.max(1, Math.round((list[0].dur - pos) / 60)) };
+}
+function playTv24() {
+  const n = tv24Now();
+  if (!n) return play("", [], true);
+  play(n.cur.id, n.list, false, { start: n.offset, tv24: n.name, times: n.times });
+}
+
+/* ---------- pular abertura: segundos por programa (web/app-config.json) ---------- */
+function introFor(title) {
+  const it = DATA.cfg.intro || {};
+  const t = String(title || "").toUpperCase();
+  for (const [k, s] of Object.entries(it.match || {})) if (k && t.includes(k.toUpperCase())) return +s || 0;
+  return +it.default || 0;
+}
 async function loadChannel(force) {
   if (!force && DATA.all.length) return;
   const c = store.get("data", null);
@@ -199,18 +308,27 @@ async function home() {
   const mine = myList().map((m) => DATA.byId[m.id] || { ...m, live: "none" });
   QUEUES = { rec, top, cont, mine, live: lv ? [lv] : [] };
 
+  const tv = lv ? null : tv24Now();
   let liveInner = `<div class="card live" data-nav data-live tabindex="0"><img src="${lv ? thumb(lv.id, true) : "img/live_card.jpg"}" alt="" onerror="this.onerror=null;this.src='${lv ? thumb(lv.id) : "img/live_card.jpg"}'">
+      <div class="tv24" ${tv ? "" : "hidden"}><span class="tvb">${esc((tv && tv.name || "W2TV 24h").toUpperCase())} • AGORA</span>
+      <b class="tvt">${tv ? esc(tv.cur.title) : ""}</b><i class="tvp"><i style="width:${tv ? Math.round(tv.progress * 100) : 0}%"></i></i></div>
       ${lv ? '<span class="badge live">AO VIVO AGORA</span>' : ""}<div class="play"></div>
       <div class="ttl">${lv ? esc(lv.title) : "Sinal ao vivo da W2TV"}</div></div>`;
   up.forEach((v) => (liveInner += `<div class="card" data-nav tabindex="0" data-upcoming="${v.id}"><img loading="lazy" src="${thumb(v.id)}" alt="">
       <span class="badge">EM BREVE • ${new Date(v.start).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</span>
       <div class="ttl">${esc(v.title)}</div></div>`));
 
-  view.innerHTML = `
+  const wide = matchMedia("(min-width: 900px)").matches;
+  view.innerHTML = (wide ? `
+    <div class="hero feat" id="hero"><img class="fimg" id="fimg" alt=""><div class="fcol">
+      <span class="fbadge" id="fbadge"></span><h2 id="ftitle">W2TV</h2><div class="fmeta" id="fmeta"></div>
+      <button class="livebtn" data-nav data-hero id="livebtn"><i class="ico pi" style="--ico:url(img/ic_play.png)"></i><span id="fbtn">ASSISTIR</span></button>
+      <div class="fdots" id="fdots"></div></div></div>
+    <div class="rows">` : `
     <div class="hero"><div class="act">
       <button class="livebtn" data-nav data-live id="livebtn"><i class="ico pi" style="--ico:url(img/ic_play.png)"></i>ASSISTIR AO VIVO</button>
       <span class="tag">${lv ? "Ao vivo agora: " + esc(lv.title) : "Sinal ao vivo da W2TV"}</span></div></div>
-    <div class="rows">
+    <div class="rows">`) + `
       ${row("live", "Ao Vivo", "Acompanhe nossa programação em tempo real", liveInner)}
       ${row("programs", "Programas", "Nossos programas, podcasts e entrevistas exclusivas",
         PROGRAMS.filter((p) => p.list).map((p, i) => `<a class="card prog" data-nav href="#/programa/${i}" tabindex="0"><img src="${p.img}" alt="${esc(p.name)}"></a>`).join(""))}
@@ -220,6 +338,7 @@ async function home() {
       ${mine.length ? row("play", "Minha Lista", "Os vídeos que você salvou", mine.map((v) => videoCard(v, "mine")).join("")) : ""}
     </div>`;
   wireRows();
+  if (wide) startHero();
   // no celular (toque) não deixa o botão já selecionado com contorno
   restoreFocus() || (matchMedia("(hover: hover)").matches && focusEl($("#livebtn"), true));
 }
@@ -351,7 +470,9 @@ document.addEventListener("click", (e) => {
   const c = e.target.closest("[data-vid]");
   if (c && !c.closest("#player")) { e.preventDefault(); rememberFocus(c); return play(c.dataset.vid, QUEUES[c.dataset.q]); }
   const l = e.target.closest("[data-live]");
-  if (l) { e.preventDefault(); rememberFocus(l); const lv = liveNow(); return lv ? play(lv.id, [lv]) : play("", [], true); }
+  const hb = e.target.closest("[data-hero]");
+  if (hb) { e.preventDefault(); rememberFocus(hb); return heroAction(); }
+  if (l) { e.preventDefault(); rememberFocus(l); const lv = liveNow(); return lv ? play(lv.id, [lv]) : tv24Now() ? playTv24() : play("", [], true); }
   const u = e.target.closest("[data-upcoming]");
   if (u) toast("Essa live ainda vai começar. Volte no horário marcado!");
 });
@@ -552,6 +673,8 @@ function updateLiveUI() {
     }
   }
   if (QUEUES) QUEUES.live = lv ? [lv] : [];
+  if (card) { const tb = $(".tv24", card); if (tb) tb.hidden = !!lv || !tv24Now(); }
+  if ($("#hero") && (!!lv) !== (HERO.slides[0] && HERO.slides[0].k === 0)) startHero();
 }
 setTimeout(() => refreshLive().catch(() => {}), 1500);
 setInterval(() => { if ($("#player").hidden) refreshLive().catch(() => {}); }, 120000);
@@ -562,5 +685,11 @@ async function refreshRecent() {
   updateLiveUI();
 }
 setInterval(() => { refreshRecent().catch(() => {}); }, 300000);
+// card do canal 24h: atualiza o que está passando a cada minuto
+setInterval(() => {
+  const b = $(".card.live .tv24"); if (!b || liveNow()) return;
+  const n = tv24Now(); if (!n) return;
+  $(".tvt", b).textContent = n.cur.title; $(".tvp i", b).style.width = Math.round(n.progress * 100) + "%";
+}, 60000);
 
 route();
