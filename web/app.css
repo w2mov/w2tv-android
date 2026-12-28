@@ -541,3 +541,23 @@ img{display:block}
 .dw h6{margin:16px 14px 6px;font-size:12px;letter-spacing:1.6px;text-transform:uppercase;color:#7f8aa0}
 @media (prefers-reduced-motion:reduce){.dw,.dwback{transition:none}}
 @media (max-width:800px){.hamb{width:40px;height:40px}}
+
+/* barra de cima sem os ícones (só o texto) */
+#nav .navbtn .ico{display:none}
+/* capa: só a imagem do programa + botões (sem os textos por cima) */
+.hxtags,.hxprog,.hx h1,.hxnext,.hxbar{display:none}
+.hxbg{width:100%;background-position:center}
+.hxc::after{background:linear-gradient(0deg,#05070de6 0,#05070d80 22%,transparent 45%)}
+.hxt{bottom:26px;width:auto}
+.hxbtns{margin-top:0}
+.hxc{height:auto;aspect-ratio:16/7;max-height:520px}
+/* card do próximo, mais fino */
+.hxpeek{flex-basis:90px}
+@media (max-width:800px) and (orientation:portrait){
+  .hxc{aspect-ratio:auto;max-height:none}
+  .hxt{margin-top:0;padding:16px 16px 18px}
+  .hxc::after{display:none}
+}
+.hxc{aspect-ratio:2/1}
+.hxbg{background-position:center 35%}
+@media (max-width:800px) and (orientation:portrait){.hxt{bottom:auto}.hxc{aspect-ratio:auto}}
