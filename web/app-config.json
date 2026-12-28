@@ -7,12 +7,7 @@
   },
   "intro": {
     "default": 0,
-    "match": {
-      "W2CAST": 10,
-      "PANORAMA": 10,
-      "INVESTIGA": 10,
-      "PATRONO": 10
-    }
+    "match": {}
   },
   "tv24": {
     "on": true,
