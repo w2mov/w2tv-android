@@ -331,7 +331,7 @@ async function home() {
     <div class="rows">`) + `
       ${row("live", "Ao Vivo", "Acompanhe nossa programação em tempo real", liveInner)}
       ${row("programs", "Programas", "Nossos programas, podcasts e entrevistas exclusivas",
-        PROGRAMS.filter((p) => p.list).map((p, i) => `<a class="card prog" data-nav href="#/programa/${i}" tabindex="0"><img src="${p.img}" alt="${esc(p.name)}"></a>`).join(""))}
+        PROGRAMS.filter((p) => p.list).map((p, i) => `<a class="card prog" data-nav href="#/programa/${i}" tabindex="0"><picture><source media="(max-width:800px) and (orientation:portrait)" srcset="${p.img.replace("prog_", "poster_")}"><img src="${p.img}" alt="${esc(p.name)}"></picture></a>`).join(""))}
       ${cont.length ? row("play", "Continuar assistindo", "Retome de onde você parou", cont.map((v) => videoCard(v, "cont")).join("")) : ""}
       ${row("clapper", "Últimos Vídeos", "Assista aos conteúdos mais recentes da W2TV", rec.slice(0, 40).map((v) => videoCard(v, "rec")).join(""))}
       ${row("play", "Top 10 • Mais Vistos", "Os vídeos mais assistidos do canal W2TV", top.map(topCard).join(""), "toprow")}

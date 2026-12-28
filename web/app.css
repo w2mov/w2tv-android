@@ -388,3 +388,12 @@ img{display:block}
 /* card do canal 24h: sem o play grande e sem o título por cima das informações */
 .card.live:has(.tv24:not([hidden])) .play,.card.live:has(.tv24:not([hidden])) .ttl{display:none}
 .track.noscroll .arrow{display:none}
+
+/* celular em pé: capas verticais nos cards de programas e capa sem o botão "Assistir ao vivo" */
+.card.prog picture{display:block;width:100%;height:100%}
+@media (max-width:800px) and (orientation:portrait){
+  .card.prog{width:42vw;aspect-ratio:3/4}
+  .card.prog img{width:100%;height:100%}
+  .hero .act{display:none}
+  .rows{padding-top:24px}
+}
