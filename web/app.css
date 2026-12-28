@@ -308,3 +308,36 @@ img{display:block}
 .tvp{display:block;width:200px;height:5px;border-radius:3px;background:#ffffff40;overflow:hidden}
 .tvp i{display:block;height:100%;background:#e50914}
 .hero.feat + .rows{padding-top:20px}
+
+/* ---------- player novo (estilo Netflix): tudo embaixo ---------- */
+.ptop{justify-content:space-between;padding:22px 32px 50px;background:linear-gradient(#000a,transparent)}
+.ptop .pback{background:#ffffff1f}
+.sponsor.psp{position:static}
+.pbottom{padding:90px 44px 18px;background:linear-gradient(transparent,#000c 40%,#000f)}
+.pinfo{display:flex;flex-direction:column;gap:4px;margin-bottom:14px;max-width:min(900px,80%)}
+.pinfo b{font-size:30px;font-weight:900;line-height:1.15;text-shadow:0 2px 10px #000;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.pinfo span{color:#d5dae6;font-size:16px;text-shadow:0 1px 6px #000}
+.pctl{gap:14px;margin-top:14px}
+.pc{min-width:0;width:56px;height:56px;padding:0;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:16px}
+.pc.big{width:76px;height:76px;background:var(--y);color:#000}
+.pc.big:hover,.pc.big:focus-visible,.pc.big.focus{box-shadow:0 0 0 4px #fff}
+.pgrp{position:absolute;display:flex;gap:10px}
+.pgrp.l{left:0}.pgrp.r{right:0}
+.pp{display:inline-flex;align-items:center;gap:8px;height:48px;padding:0 18px;border-radius:24px;background:#ffffff1f;font-weight:700;font-size:15px;color:#fff;transition:background .15s,color .15s,transform .15s}
+.pp i{font-style:normal;font-size:22px;font-weight:400;line-height:1}
+.pp.ico{width:48px;padding:0;justify-content:center;font-size:20px}
+.pp:hover,.pp:focus-visible,.pp.focus,.pp.on{background:var(--y);color:#000;transform:scale(1.05)}
+@media (max-width:800px){
+  .pbottom{padding:60px 14px 12px}
+  .pinfo b{font-size:18px}.pinfo span{font-size:13px}
+  .pctl{flex-wrap:wrap;gap:10px}
+  .pgrp{position:static;order:2;width:100%;justify-content:center}
+  .pp span{display:none}.pp{width:44px;height:44px;padding:0;justify-content:center}
+  .pc{width:46px;height:46px}.pc.big{width:60px;height:60px}
+}
+.ptop .pback{color:#fff}
+.ptop .pback:hover,.ptop .pback:focus-visible,.ptop .pback.focus{color:#000}
+@media (max-width:800px){
+  .pgrp{width:auto}.pgrp.l{order:2}.pgrp.r{order:3}
+  .pctl::before{content:"";order:1;flex-basis:100%;height:0}
+}

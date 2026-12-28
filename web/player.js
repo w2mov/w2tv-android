@@ -142,8 +142,8 @@ function updateBar() {
   $("#p-list i").textContent = inList ? "✓" : "+";
   $("#p-cc").textContent = "Legenda: " + (P.cc ? "Português" : "Desativada");
   $("#p-rate").textContent = "Velocidade: " + (P.rate === 1 ? "Normal" : P.rate + "x");
-  $("#p-back10").textContent = "↺ " + S.skip;
-  $("#p-fwd10").textContent = S.skip + " ↻";
+  $("#p-back10").textContent = "-" + S.skip;
+  $("#p-fwd10").textContent = "+" + S.skip;
   updatePlayBtn();
   renderRel();
 }
@@ -295,6 +295,13 @@ function menuRate() {
 function menuOpts() {
   const q = QUALITIES.find((x) => x[0] === S.quality);
   openMenu("Opções", [
+    { label: "Legenda", value: P.cc ? "Português" : "Desativada", run: () => openMenu("Legenda", [
+      { label: "Desativada", sel: !P.cc, run: () => { P.cc = false; applyCC(); done("Legenda desativada", "#p-opts"); } },
+      { label: "Português", sel: P.cc, run: () => { P.cc = true; applyCC(); done("Legenda em português (quando o vídeo tiver)", "#p-opts"); } },
+    ], "opts") },
+    { label: "Velocidade", value: P.rate === 1 ? "Normal" : P.rate + "x", run: () => openMenu("Velocidade", RATES.map((r) => ({
+      label: r === 1 ? "Normal" : r + "x", sel: P.rate === r,
+      run: () => { P.rate = r; try { P.yt.setPlaybackRate(r); } catch (x) {} done("Velocidade: " + (r === 1 ? "Normal" : r + "x"), "#p-opts"); } })), "opts") },
     { label: "Pulo das setas", value: S.skip + " segundos", run: () => openMenu("Pulo das setas", [5, 10, 15, 30].map((n) => ({
       label: n + " segundos", sel: S.skip === n, run: () => { store.set("skip", n); done("Pulo das setas: " + n + " s", "#p-opts"); } })), "opts") },
     { label: "Próximo vídeo automático", value: S.autoNext ? "Ligado" : "Desligado", run: () => { store.set("autoNext", !S.autoNext); menuOpts(); } },

@@ -58,17 +58,10 @@
   <div id="pui">
     <div class="ptop">
       <button class="pbtn pback" data-nav data-pnav id="p-back">‹ Voltar</button>
-      <div class="ptitle"><b id="p-title"></b><span id="p-sub"></span></div>
-      <button class="pround" data-nav data-pnav id="p-list"><i>+</i><span>Minha Lista</span></button>
-      <button class="pround" data-nav data-pnav id="p-share"><i><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg></i><span>Compartilhar</span></button>
-      <button class="pbtn" data-nav data-pnav id="p-cc">Legenda: Desativada</button>
-      <button class="pbtn" data-nav data-pnav id="p-rate">Velocidade</button>
-      <button class="pbtn" data-nav data-pnav id="p-opts">Opções</button>
+      <div class="sponsor psp" id="p-sponsor" hidden></div>
     </div>
-    <div class="sponsor psp" id="p-sponsor" hidden></div>
-    <button class="pside l" data-nav data-pnav id="p-prev">‹ Anterior</button>
-    <button class="pside r" data-nav data-pnav id="p-next">Próximo ›</button>
     <div class="pbottom">
+      <div class="pinfo"><b id="p-title"></b><span id="p-sub"></span></div>
       <div class="pseek">
         <span id="p-cur">0:00</span>
         <div class="ptrack" data-nav data-pnav id="p-track" tabindex="0"><div class="pbuf" id="p-buf"></div><div class="pfill" id="p-fill"></div><div class="pknob" id="p-knob"><em id="p-tip"></em></div></div>
@@ -76,10 +69,20 @@
         <button class="plive" data-nav data-pnav id="p-golive">● AO VIVO</button>
       </div>
       <div class="pctl">
-        <button class="pc" data-nav data-pnav id="p-back10">↺ 10</button>
+        <div class="pgrp l">
+          <button class="pp" data-nav data-pnav id="p-list"><i>+</i><span>Minha Lista</span></button>
+          <button class="pp" data-nav data-pnav id="p-share"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg><span>Compartilhar</span></button>
+        </div>
+        <button class="pc" data-nav data-pnav id="p-prev" aria-label="Vídeo anterior"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h2.5v14H6zM19 5v14L9 12z" fill="currentColor"/></svg></button>
+        <button class="pc" data-nav data-pnav id="p-back10">-10</button>
         <button class="pc big" data-nav data-pnav id="p-play"><i class="pause"></i></button>
-        <button class="pc" data-nav data-pnav id="p-fwd10">10 ↻</button>
-        <button class="pc fs" data-nav data-pnav id="p-fs" title="Tela cheia">⛶</button>
+        <button class="pc" data-nav data-pnav id="p-fwd10">+10</button>
+        <button class="pc" data-nav data-pnav id="p-next" aria-label="Próximo vídeo"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 5H18v14h-2.5zM5 5v14l10-7z" fill="currentColor"/></svg></button>
+        <div class="pgrp r">
+          <button class="pp" data-nav data-pnav id="p-opts"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg><span>Opções</span></button>
+          <button class="pp ico" data-nav data-pnav id="p-fs" title="Tela cheia" aria-label="Tela cheia">⛶</button>
+        </div>
+        <button hidden id="p-cc"></button><button hidden id="p-rate"></button>
       </div>
       <div class="prel" id="p-rel" hidden><h5 id="p-rel-t"></h5><div class="prow" id="p-relrow"></div></div>
     </div>
