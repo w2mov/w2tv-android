@@ -338,7 +338,17 @@ function fullscreen() {
 $("#p-back").onclick = () => closePlayer();
 $("#p-prev").onclick = () => step(-1);
 $("#p-next").onclick = () => step(1);
-$("#p-list").onclick = () => { toggleList(P.queue[P.i]); updateBar(); };
+$("#p-list").onclick = () => { toggleList(P.queue[P.i]); updateBar(); successMorph(); };
+/* animação "Success Morph" no Minha Lista: afunda, estoura raios, desenha o ícone e troca o texto por uns segundos */
+let morphT = 0;
+function successMorph() {
+  const b = $("#p-list"), sp = $("span", b), on = b.classList.contains("on");
+  if (!b.dataset.w) b.dataset.w = 1, (b.style.width = b.offsetWidth + "px"); // não muda o tamanho do botão
+  b.classList.remove("morph"); void b.offsetWidth; b.classList.add("morph");
+  const swap = (t) => { sp.classList.add("out"); setTimeout(() => { sp.textContent = t; sp.classList.remove("out"); sp.classList.add("in"); void sp.offsetWidth; sp.classList.remove("in"); }, 130); };
+  swap(on ? "Adicionado!" : "Removido!");
+  clearTimeout(morphT); morphT = setTimeout(() => swap("Minha Lista"), 2500);
+}
 $("#p-share").onclick = () => { const v = P.queue[P.i]; if (v) share(v.title || "W2TV", videoLink(v.id)); };
 $("#p-cc").onclick = menuCC;
 $("#p-rate").onclick = menuRate;

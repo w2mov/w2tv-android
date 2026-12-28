@@ -13,6 +13,12 @@ class ListIconView(ctx: Context) : View(ctx) {
             field = v
             invalidate()
         }
+    /** 0..1: quanto do ✓ (ou do +) já foi desenhado — usado na animação de sucesso. */
+    var draw: Float = 1f
+        set(v) {
+            field = v
+            invalidate()
+        }
     var color: Int = Color.WHITE
         set(v) {
             field = v
@@ -29,12 +35,17 @@ class ListIconView(ctx: Context) : View(ctx) {
         val h = height.toFloat()
         p.color = color
         p.strokeWidth = Math.max(3f, w * 0.09f)
+        val d = draw.coerceIn(0f, 1f)
         if (checked) {
-            c.drawLine(w * 0.12f, h * 0.55f, w * 0.40f, h * 0.82f, p)
-            c.drawLine(w * 0.40f, h * 0.82f, w * 0.90f, h * 0.22f, p)
+            // ✓ desenhado em duas pernas (a curta primeiro, depois a longa)
+            val a = (d / 0.35f).coerceIn(0f, 1f)
+            val b = ((d - 0.35f) / 0.65f).coerceIn(0f, 1f)
+            if (a > 0f) c.drawLine(w * 0.12f, h * 0.55f, w * (0.12f + 0.28f * a), h * (0.55f + 0.27f * a), p)
+            if (b > 0f) c.drawLine(w * 0.40f, h * 0.82f, w * (0.40f + 0.50f * b), h * (0.82f - 0.60f * b), p)
         } else {
-            c.drawLine(w * 0.12f, h * 0.5f, w * 0.88f, h * 0.5f, p)
-            c.drawLine(w * 0.5f, h * 0.12f, w * 0.5f, h * 0.88f, p)
+            val e = 0.38f * d
+            c.drawLine(w * (0.5f - e), h * 0.5f, w * (0.5f + e), h * 0.5f, p)
+            c.drawLine(w * 0.5f, h * (0.5f - e), w * 0.5f, h * (0.5f + e), p)
         }
     }
 }

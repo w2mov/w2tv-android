@@ -257,6 +257,26 @@ private object GradientStates {
 }
 
 /** Ícone do botão central: triângulo (dar play) ou duas barras (pausar). */
+/** Estouro de raios (animação de sucesso). t = 0..1 */
+private class BurstView(ctx: Context, private val col: Int) : View(ctx) {
+    var t = 0f
+        set(v) { field = v; invalidate() }
+    private val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND }
+    override fun onDraw(c: Canvas) {
+        val cx = width / 2f; val cy = height / 2f; val R = width / 2f
+        p.color = col
+        p.alpha = ((1f - t) * 255).toInt().coerceIn(0, 255)
+        p.strokeWidth = Math.max(2f, width * 0.025f)
+        val r0 = R * (0.30f + 0.45f * t)
+        val r1 = R * (0.42f + 0.55f * t) - R * 0.25f * t
+        for (k in 0 until 12) {
+            val ang = Math.toRadians(k * 30.0)
+            val ca = Math.cos(ang).toFloat(); val sa = Math.sin(ang).toFloat()
+            c.drawLine(cx + ca * r0, cy + sa * r0, cx + ca * Math.max(r0, r1), cy + sa * Math.max(r0, r1), p)
+        }
+    }
+}
+
 /** Chave liga/desliga (como no menu do Instagram). */
 private class ToggleView(ctx: Context) : View(ctx) {
     var on = false
@@ -646,11 +666,76 @@ class PlayerActivity : Activity() {
         }
     }
 
+    private lateinit var listLabelTv: TextView
+    private val listLabelBackR = Runnable { swapListLabel("Minha Lista") }
+
     private fun toggleMyList() {
         if (curId.isEmpty()) { toast("Aguarde o vídeo carregar"); return }
         val added = MyList.toggle(curId, if (curTitle.isNotEmpty()) curTitle else "Vídeo")
+        successMorph(added)
+    }
+
+    /**
+     * Animação "Success Morph": o botão afunda e volta, sai um estouro de raios em volta do ícone,
+     * o ✓ (ou o +) se desenha, e o texto troca por "Adicionado!"/"Removido!" por uns segundos.
+     * O botão não muda de tamanho (o resto da linha não se mexe).
+     */
+    private fun successMorph(added: Boolean) {
+        val pill = listBox
+        // trava a largura atual: o texto novo cabe no mesmo espaço
+        if (pill.width > 0) pill.layoutParams = pill.layoutParams.also { it.width = pill.width }
+        pill.animate().cancel()
+        pill.animate().scaleX(0.9f).scaleY(0.9f).setDuration(90).withEndAction {
+            pill.animate().scaleX(if (pill.isFocused) 1.06f else 1f).scaleY(if (pill.isFocused) 1.06f else 1f)
+                .setDuration(320).setInterpolator(android.view.animation.OvershootInterpolator(3f)).start()
+        }.start()
+        // ícone: some, troca e se desenha de novo crescendo
         listIcon.checked = added
-        toast(if (added) "Adicionado à Minha Lista" else "Removido da Minha Lista")
+        listIcon.draw = 0f
+        listIcon.scaleX = 0.4f; listIcon.scaleY = 0.4f
+        listIcon.animate().scaleX(1f).scaleY(1f).setDuration(380)
+            .setInterpolator(android.view.animation.OvershootInterpolator(2.5f)).start()
+        android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 420; startDelay = 80
+            addUpdateListener { listIcon.draw = it.animatedValue as Float }
+        }.start()
+        burstAt(listIcon)
+        swapListLabel(if (added) "Adicionado!" else "Removido!")
+        handler.removeCallbacks(listLabelBackR)
+        handler.postDelayed(listLabelBackR, 2500)
+    }
+
+    /** Troca o texto do botão deslizando: o antigo sobe e some, o novo vem de baixo. */
+    private fun swapListLabel(text: String) {
+        val tv = listLabelTv
+        if (tv.text == text) return
+        tv.animate().cancel()
+        tv.animate().translationY(-u(16).toFloat()).alpha(0f).setDuration(130).withEndAction {
+            tv.text = text
+            tv.translationY = u(16).toFloat()
+            tv.animate().translationY(0f).alpha(1f).setDuration(200)
+                .setInterpolator(android.view.animation.DecelerateInterpolator()).start()
+        }.start()
+    }
+
+    /** Raios saindo em volta de um ícone (por cima de tudo, sem mexer no layout). */
+    private fun burstAt(anchor: View) {
+        val root = listBox.rootView.findViewById<ViewGroup>(android.R.id.content)?.getChildAt(0) as? FrameLayout ?: return
+        val size = u(130)
+        val b = BurstView(this, yellow)
+        val r = IntArray(2); root.getLocationInWindow(r)
+        val a = IntArray(2); anchor.getLocationInWindow(a)
+        root.addView(b, FrameLayout.LayoutParams(size, size))
+        b.x = (a[0] - r[0] + anchor.width / 2f - size / 2f)
+        b.y = (a[1] - r[1] + anchor.height / 2f - size / 2f)
+        android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 520
+            interpolator = android.view.animation.DecelerateInterpolator()
+            addUpdateListener { b.t = it.animatedValue as Float }
+            addListener(object : android.animation.AnimatorListenerAdapter() {
+                override fun onAnimationEnd(an: android.animation.Animator) { root.removeView(b) }
+            })
+        }.start()
     }
 
     private fun btn(label: String, textPx: Int, onClick: () -> Unit): TextView = TextView(this).apply {
@@ -833,7 +918,10 @@ class PlayerActivity : Activity() {
         listBox = pillBtn(null, "Minha Lista") { toggleMyList() }.also { pill ->
             listIcon.color = Color.WHITE
             (pill as LinearLayout).addView(listIcon, 0, LinearLayout.LayoutParams(u(26), u(26)).also { it.rightMargin = u(10) })
-            pill.setOnFocusChangeListener { _, f -> listIcon.color = if (f) Color.BLACK else Color.WHITE; (pill.getChildAt(1) as TextView).setTextColor(if (f) Color.BLACK else Color.WHITE) }
+            listLabelTv = pill.getChildAt(1) as TextView
+            listLabelTv.maxLines = 1
+            listLabelTv.ellipsize = TextUtils.TruncateAt.END
+            pill.setOnFocusChangeListener { _, f -> listIcon.color = if (f) Color.BLACK else Color.WHITE; listLabelTv.setTextColor(if (f) Color.BLACK else Color.WHITE) }
         }
         optBtn = pillBtn(R.drawable.ic_settings, "Opções") { openMenu() }
         fun sep() = View(this).apply { setBackgroundColor(Color.argb(70, 255, 255, 255)) }
