@@ -621,3 +621,8 @@ img{display:block}
   .hxtag{font-size:9.5px}
   .hxt{left:auto;padding:12px 14px 14px}
 }
+/* próximo card ainda mais fino */
+.hxpeek{flex-basis:48px;border-radius:16px}
+.hxtrack{gap:12px}
+/* logo W2TV branca */
+#nav .logo,.dwtop img{filter:brightness(0) invert(1)}
