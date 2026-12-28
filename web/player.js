@@ -199,6 +199,11 @@ $("#p-rel").addEventListener("focusout", () => setTimeout(() => {
 function updatePlayBtn() {
   const playing = P.yt && P.ready && P.yt.getPlayerState && P.yt.getPlayerState() === 1;
   $("#p-play").innerHTML = playing ? '<i class="pause"></i>' : '<i class="ico pi" style="--ico:url(img/ic_play.png)"></i>';
+  // pausado: cobre o vídeo com a capa, pra não aparecer o título, o "Mais vídeos" e o botão do YouTube
+  const st = P.yt && P.ready && P.yt.getPlayerState ? P.yt.getPlayerState() : -1;
+  const v = P.queue[P.i];
+  if (v && /^[\w-]{11}$/.test(v.id)) $("#pcover").style.backgroundImage = `url(https://i.ytimg.com/vi/${v.id}/hqdefault.jpg)`;
+  $("#player").classList.toggle("paused", st === 2 || st === 0);
 }
 
 function step(d) { goTo(P.i + d); }
@@ -235,6 +240,7 @@ function closePlayer(fromPop) {
   if (P.yt) { try { P.yt.destroy(); } catch (x) {} P.yt = null; }
   P.ready = false;
   $("#yt").innerHTML = "";
+  $("#player").classList.remove("paused");
   closeMenu();
   $("#player").hidden = true;
   document.body.classList.remove("playing");

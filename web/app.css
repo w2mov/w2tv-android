@@ -419,3 +419,14 @@ img{display:block}
   #player .prel{margin:18px -16px 0;max-height:none}
   #player .prel h5{margin:0 16px 8px}
 }
+/* celular: esconde os elementos do YouTube (título, logo, "Mais vídeos", botão de pausa) */
+#pcover{display:none}
+@media (max-width:800px){
+  #pcover{position:absolute;inset:0;background:#000 center/cover no-repeat;pointer-events:none}
+  #player.paused #pcover{display:block}
+}
+@media (max-width:800px) and (orientation:portrait){
+  #yt{overflow:hidden}
+  #yt iframe{top:-140px;bottom:auto;height:calc(100% + 280px)}
+  #pcover{top:68px;bottom:auto;height:56.25vw}
+}
