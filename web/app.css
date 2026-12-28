@@ -385,3 +385,5 @@ img{display:block}
 .prel .ptrack2 .arrow.r{background:linear-gradient(270deg,#000d,transparent)}
 .prel:hover .ptrack2 .arrow{opacity:1}
 .prow > .rc:first-child .th{transform-origin:left center}
+/* card do canal 24h: sem o play grande e sem o título por cima das informações */
+.card.live:has(.tv24:not([hidden])) .play,.card.live:has(.tv24:not([hidden])) .ttl{display:none}
