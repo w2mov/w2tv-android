@@ -39,6 +39,8 @@ jobs:
           NAME=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)
           printf 'versionCode=%s\nversionName=%s\n' "$CODE" "$NAME" > release-body.txt
           cat release-body.txt
+          echo "CODE=$CODE" >> "$GITHUB_ENV"
+          echo "NAME=$NAME" >> "$GITHUB_ENV"
       # ---- versão oficial para a Play Store (só roda quando os segredos da chave privada existem)
       - name: Build release (Play Store)
         continue-on-error: true
@@ -61,12 +63,28 @@ jobs:
           cp app/build/outputs/bundle/release/app-release.aab playstore/W2TV-playstore.aab
           cp app/build/outputs/apk/release/app-release.apk playstore/W2TV-release.apk
           rm -f "$RUNNER_TEMP/release.p12"
+          # conferência: a versão da loja NÃO pode ter a permissão do atualizador
+          if unzip -p playstore/W2TV-playstore.aab base/manifest/AndroidManifest.xml | grep -aq REQUEST_INSTALL_PACKAGES; then
+            echo "ERRO: a versão Play Store ainda tem REQUEST_INSTALL_PACKAGES"; rm -rf playstore; exit 1
+          fi
+          echo "ok: versão Play Store sem o atualizador"
       - name: Upload versão Play Store (aba Actions, privada)
         if: hashFiles('playstore/W2TV-playstore.aab') != ''
         uses: actions/upload-artifact@v4
         with:
           name: W2TV-PlayStore
           path: playstore/
+      - name: Versão Play Store em rascunho (só quem cuida do repositório vê)
+        if: hashFiles('playstore/W2TV-playstore.aab') != ''
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: playstore-v${{ env.CODE }}
+          name: W2TV Play Store ${{ env.NAME }} (${{ env.CODE }})
+          draft: true
+          body: "Versão para a Play Store, sem o atualizador interno. Envie o arquivo W2TV-playstore.aab no Play Console."
+          files: |
+            playstore/W2TV-playstore.aab
+            playstore/W2TV-release.apk
       - name: Publish in Releases
         uses: softprops/action-gh-release@v2
         with:

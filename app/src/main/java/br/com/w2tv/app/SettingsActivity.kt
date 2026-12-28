@@ -230,8 +230,9 @@ class SettingsActivity : Activity() {
                 }.start()
             })
 
-        updTv = row(content, "Atualização do app", "Procura versão nova no GitHub e instala por cima (OK verifica; OK de novo instala)",
-            { updText }, { onUpdateClick() })
+        // versão da Play Store não tem o atualizador (a loja atualiza sozinha)
+        updTv = if (BuildConfig.UPDATER) row(content, "Atualização do app", "Procura versão nova no GitHub e instala por cima (OK verifica; OK de novo instala)",
+            { updText }, { onUpdateClick() }) else TextView(this)
         row(content, "Relatório de erros", "Mostra os últimos erros do app. Tire uma foto e me mande para eu corrigir",
             { if (ErrorLog.count() == 0) "nenhum" else ErrorLog.count().toString() }, {
                 startActivity(android.content.Intent(this, ErrorsActivity::class.java))

@@ -11,8 +11,8 @@ android {
         applicationId = "br.com.w2tv.app"
         minSdk = 23
         targetSdk = 35
-        versionCode = 117
-        versionName = "1.17-beta"
+        versionCode = 118
+        versionName = "1.18"
         // Chave da YouTube Data API v3: vem do segredo YT_API_KEY do GitHub (vazia = sem API).
         val ytKey = (System.getenv("YT_API_KEY") ?: "").trim()
         buildConfigField("String", "YT_API_KEY", "\"" + ytKey + "\"")
@@ -48,6 +48,9 @@ android {
     buildTypes {
         getByName("debug") {
             signingConfig = signingConfigs.getByName("w2tv")
+            versionNameSuffix = "-beta"
+            // beta (Downloader / w2tv.com.br/tv): tem o atualizador interno
+            buildConfigField("Boolean", "UPDATER", "true")
         }
         // versão oficial (Play Store): menor e mais rápida
         getByName("release") {
@@ -55,6 +58,8 @@ android {
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfigs.findByName("release")?.let { signingConfig = it }
+            // Play Store: SEM o atualizador interno (quem atualiza é a própria loja)
+            buildConfigField("Boolean", "UPDATER", "false")
         }
     }
 
