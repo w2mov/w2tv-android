@@ -1371,6 +1371,7 @@ class MainActivity : Activity() {
         }
         box.addView(col, FrameLayout.LayoutParams(u(820), WRAP, Gravity.BOTTOM or Gravity.START).also { it.leftMargin = u(340); it.bottomMargin = u(40) })
         tvKick.text = "W2TV"; tvTitle.text = "Carregando…"
+        tagline = TextView(this) // usado pelo aviso de live; na TV o destaque faz esse papel
         return box
     }
 

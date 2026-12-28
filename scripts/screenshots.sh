@@ -37,3 +37,4 @@ shot 6-player 30
 adb shell input keyevent KEYCODE_DPAD_UP
 shot 7-player-botoes 3
 ls -la shots
+echo "----- erros do app (se tiver) -----"; adb logcat -d -s AndroidRuntime:E | tail -40 || true
