@@ -252,12 +252,12 @@ function saveWatch(v, t, dur) {
   store.set("watch", w);
 }
 const myList = () => store.get("mylist", []);
-function toggleList(v) {
+function toggleList(v, silent) {
   let l = myList();
   const has = l.some((x) => x.id === v.id);
   l = has ? l.filter((x) => x.id !== v.id) : [{ id: v.id, title: v.title, pub: v.pub, dur: v.dur }, ...l];
   store.set("mylist", l);
-  toast(has ? "Removido da Minha Lista" : "Adicionado à Minha Lista");
+  if (!silent) toast(has ? "Removido da Minha Lista" : "Adicionado à Minha Lista");
   return !has;
 }
 

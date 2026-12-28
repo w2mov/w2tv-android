@@ -338,9 +338,11 @@ function fullscreen() {
 
 /* ---------- botões e mouse ---------- */
 $("#p-back").onclick = () => closePlayer();
-$("#p-prev").onclick = () => step(-1);
-$("#p-next").onclick = () => step(1);
-$("#p-list").onclick = () => { toggleList(P.queue[P.i]); updateBar(); successMorph(); };
+// pulou de vídeo na mão: sai da grade do 24h (os horários de "A seguir" deixam de valer)
+function leaveTv24() { if (P.opts.tv24) { P.opts = {}; $("#p-rel").dataset.sig = ""; } }
+$("#p-prev").onclick = () => { leaveTv24(); step(-1); };
+$("#p-next").onclick = () => { leaveTv24(); step(1); };
+$("#p-list").onclick = () => { const v = P.queue[P.i]; if (!v || !v.id) return; toggleList(v, true); updateBar(); successMorph(); };
 /* animação "Success Morph" no Minha Lista: afunda, estoura raios, desenha o ícone e troca o texto por uns segundos */
 let morphT = 0;
 function successMorph() {

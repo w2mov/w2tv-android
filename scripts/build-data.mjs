@@ -51,6 +51,8 @@ async function details(ids) {
 }
 
 const videos = await details(await listIds(UPLOADS));
+// proteção: se o YouTube devolver a lista vazia (falha passageira), não publica uma lista vazia por cima da boa
+if (videos.length < 10) { console.error("lista com só", videos.length, "vídeos — mantendo a anterior"); process.exit(1); }
 const known = new Set(videos.map((v) => v.id));
 const programs = {};
 for (const pl of PLAYLISTS) {
