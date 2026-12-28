@@ -446,6 +446,10 @@ function search() {
 function wireRows() {
   $$(".track").forEach((t) => {
     const sc = $(".scroller", t);
+    if (!sc) return;
+    // sem setas quando a fileira inteira já cabe na tela (ex.: Ao Vivo com um card só)
+    const fit = () => t.classList.toggle("noscroll", sc.scrollWidth <= sc.clientWidth + 4);
+    fit(); setTimeout(fit, 800); addEventListener("resize", fit);
     $(".arrow.l", t).onclick = () => sc.scrollBy({ left: -sc.clientWidth * 0.8, behavior: "smooth" });
     $(".arrow.r", t).onclick = () => sc.scrollBy({ left: sc.clientWidth * 0.8, behavior: "smooth" });
   });

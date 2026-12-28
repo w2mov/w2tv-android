@@ -387,3 +387,4 @@ img{display:block}
 .prow > .rc:first-child .th{transform-origin:left center}
 /* card do canal 24h: sem o play grande e sem o título por cima das informações */
 .card.live:has(.tv24:not([hidden])) .play,.card.live:has(.tv24:not([hidden])) .ttl{display:none}
+.track.noscroll .arrow{display:none}
