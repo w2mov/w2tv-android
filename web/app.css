@@ -512,3 +512,32 @@ img{display:block}
   .hxbtns{gap:9px}
 }
 @media (max-width:800px) and (orientation:portrait){.hxpeek{display:none}.hxplay{padding:0 16px}}
+
+/* fileiras: só o nome em cima dos cards (estilo Globoplay) */
+.row{flex-direction:column;margin:6px 0 10px}
+.rowhead{flex:none;padding:6px 4vw 0}
+.rowhead h2{font-size:22px;font-weight:800}
+.rowhead h2 .ico,.rowhead p{display:none}
+.scroller,.scroller{padding:10px 4vw 14px}
+@media (max-width:800px){.rowhead h2{font-size:19px}.scroller{padding:8px 4vw 10px}}
+
+/* botão ☰ ao lado da logo + menu lateral (estilo Pluto TV) */
+.hamb{width:44px;height:44px;flex:none;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;margin-right:-4px;transition:background .15s}
+.hamb span{display:block;width:22px;height:2.5px;border-radius:2px;background:#fff}
+.hamb:hover,.hamb:focus-visible,.hamb.focus{background:#ffffff1f}
+.hamb.focus span,.hamb:focus-visible span{background:var(--y)}
+#drawer{position:fixed;inset:0;z-index:70}
+.dwback{position:absolute;inset:0;background:#000a;opacity:0;transition:opacity .2s}
+.dw{position:absolute;left:0;top:0;bottom:0;width:min(320px,84vw);background:#10131d;box-shadow:8px 0 30px #0008;padding:14px 14px 30px;overflow-y:auto;transform:translateX(-100%);transition:transform .22s cubic-bezier(.2,.8,.3,1);display:flex;flex-direction:column;gap:2px}
+#drawer.on .dwback{opacity:1}
+#drawer.on .dw{transform:none}
+.dwtop{display:flex;align-items:center;justify-content:space-between;padding:4px 6px 14px}
+.dwtop img{height:34px}
+.dwx{width:40px;height:40px;border-radius:50%;font-size:18px;color:#cfd5e2}
+.dwx:hover,.dwx.focus,.dwx:focus-visible{background:#ffffff1f}
+.dwi{display:block;padding:12px 14px;border-radius:10px;font-size:17px;font-weight:700;color:#e6e9f0;text-decoration:none}
+.dwi.live{color:#ff6b6b}
+.dwi:hover,.dwi:focus-visible,.dwi.focus{background:var(--y);color:#000}
+.dw h6{margin:16px 14px 6px;font-size:12px;letter-spacing:1.6px;text-transform:uppercase;color:#7f8aa0}
+@media (prefers-reduced-motion:reduce){.dw,.dwback{transition:none}}
+@media (max-width:800px){.hamb{width:40px;height:40px}}

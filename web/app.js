@@ -286,8 +286,9 @@ function topCard(v, i) {
   </div>`;
 }
 function row(icon, title, sub, inner, cls = "") {
+  // só o nome da fileira, em cima dos cards (estilo Globoplay)
   return `<section class="row ${cls}">
-    <div class="rowhead"><h2><i class="ico" style="--ico:url(img/ic_${icon}.png)"></i>${title}</h2><p>${sub}</p></div>
+    <div class="rowhead"><h2>${title}</h2></div>
     <div class="track"><button class="arrow l" tabindex="-1">‹</button>
       <div class="scroller">${inner}</div>
       <button class="arrow r" tabindex="-1">›</button></div>
@@ -485,7 +486,7 @@ document.addEventListener("click", (e) => {
 
 /* ---------- navegação pelas setas (estilo TV) ---------- */
 function focusables() {
-  const root = $("#player").hidden ? document : $("#player");
+  const root = !$("#drawer").hidden ? $("#drawer") : $("#player").hidden ? document : $("#player");
   return $$("[data-nav]", root).filter((el) => !el.hidden && el.offsetParent !== null);
 }
 function focusEl(el, quiet) {
@@ -564,6 +565,25 @@ async function share(title, url) {
 const videoLink = (id) => SITE + "#/v/" + id;
 
 /* ---------- rotas ---------- */
+/* ---------- menu lateral ---------- */
+function openDrawer(on) {
+  const d = $("#drawer");
+  if (on) {
+    $("#dwprogs").innerHTML = PROGRAMS.map((p, i) => `<a class="dwi" data-nav data-dw href="#/programa/${i}">${esc(p.name)}</a>`).join("");
+    d.hidden = false; requestAnimationFrame(() => d.classList.add("on"));
+    focusEl($(".dw .dwi"), true);
+  } else {
+    d.classList.remove("on"); setTimeout(() => { d.hidden = true; }, 220);
+    focusEl($("#hamb"), true);
+  }
+  $("#hamb").setAttribute("aria-expanded", on);
+}
+$("#hamb").onclick = () => openDrawer(true);
+$("#dwx").onclick = () => openDrawer(false);
+$("#dwback").onclick = () => openDrawer(false);
+document.addEventListener("click", (e) => { if (e.target.closest("[data-dw]")) openDrawer(false); });
+document.addEventListener("keydown", (e) => { if ((e.key === "Escape" || e.key === "Backspace") && !$("#drawer").hidden) { e.preventDefault(); e.stopPropagation(); openDrawer(false); } }, true);
+
 function setNav(w) {
   ["home", "search", "list"].forEach((k) => { const t = $("#tab-" + k); if (t) t.classList.toggle("on", w === k); });
   $("#nav-home").classList.toggle("on", w === "home");

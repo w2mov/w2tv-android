@@ -29,6 +29,7 @@
 </head>
 <body>
 <header id="nav">
+  <button class="hamb" data-nav id="hamb" aria-label="Abrir menu" aria-expanded="false"><span></span><span></span><span></span></button>
   <img class="logo" src="img/w2tv_logo.png" alt="W2TV">
   <nav>
     <a class="navbtn" data-nav href="#/" id="nav-home"><i class="ico" style="--ico:url(img/ic_home.png)"></i>Início</a>
@@ -39,6 +40,23 @@
   <div class="sponsor" id="sponsor" hidden></div>
   <div id="clock"></div>
 </header>
+
+<!-- menu lateral (botão ☰ ao lado da logo) -->
+<div id="drawer" hidden>
+  <div class="dwback" id="dwback"></div>
+  <aside class="dw" role="dialog" aria-label="Menu">
+    <div class="dwtop"><img src="img/w2tv_logo.png" alt="W2TV"><button class="dwx" data-nav id="dwx" aria-label="Fechar menu">✕</button></div>
+    <a class="dwi" data-nav data-dw href="#/">Início</a>
+    <a class="dwi live" data-nav data-dw data-live href="#/">● W2TV 24h / Ao vivo</a>
+    <a class="dwi" data-nav data-dw href="#/busca">Buscar</a>
+    <a class="dwi" data-nav data-dw href="#/lista">Minha Lista</a>
+    <h6>Programas</h6>
+    <div id="dwprogs"></div>
+    <h6>W2TV</h6>
+    <a class="dwi" data-nav href="https://www.youtube.com/@W2Cast" target="_blank" rel="noopener">Canal no YouTube ↗</a>
+    <a class="dwi" data-nav data-dw href="tv/">Instalar na TV</a>
+  </aside>
+</div>
 
 <main id="view"></main>
 
