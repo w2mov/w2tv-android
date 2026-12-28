@@ -602,3 +602,22 @@ img{display:block}
   .hxinfo2 h1{font-size:17px}
   .hxtag{font-size:10px}
 }
+/* capa: ainda menor */
+.hxplay{height:32px;padding:0 13px 0 11px;border-radius:8px;font-size:12px;gap:6px}
+.hxplay svg{width:11px;height:11px}
+.hxrb{width:32px;height:32px;flex-basis:32px;font-size:16px}
+.hxrb.hxi{font-size:13px}
+.hxbtns{gap:7px}
+.hxinfo2{margin-top:10px}
+.hxtag{font-size:10px;padding:2px 6px;border-radius:4px}
+.hxinfo2 h1{font-size:17px}
+.hxt{bottom:18px;left:32px}
+/* card do próximo: mostra o começo (lado esquerdo) da capa */
+.hxpeek{background-position:left center}
+@media (max-width:800px) and (orientation:portrait){
+  .hxplay{height:34px;font-size:12px;padding:0 14px}
+  .hxrb{width:34px;height:34px;flex-basis:34px}
+  .hxinfo2 h1{font-size:15px}
+  .hxtag{font-size:9.5px}
+  .hxt{left:auto;padding:12px 14px 14px}
+}
