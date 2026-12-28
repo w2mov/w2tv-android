@@ -504,7 +504,7 @@ class MainActivity : Activity() {
     private lateinit var hamb: View
     private var drawer: FrameLayout? = null
     private var drawerPanel: LinearLayout? = null
-    private var homeContent: View? = null
+    private var homeContent: ViewGroup? = null
 
     private fun buildDrawer(): FrameLayout {
         val panel = LinearLayout(this).apply {
