@@ -972,8 +972,8 @@ class PlayerActivity : Activity() {
                 setPadding(u(20), u(12), u(20), u(12))
             }
             menuItems.add(tv)
-            val lp = LinearLayout.LayoutParams(u(680), WRAP_P)
-            lp.topMargin = u(6)
+            val lp = LinearLayout.LayoutParams(u(560), WRAP_P)
+            lp.topMargin = u(4)
             menuCol.addView(tv, lp)
         }
         val menuHint = TextView(this).apply {
@@ -985,7 +985,8 @@ class PlayerActivity : Activity() {
         menuCol.addView(menuHint)
         menuBox = menuCol
         menuBox.visibility = View.GONE
-        root.addView(menuBox, FrameLayout.LayoutParams(WRAP_P, WRAP_P, Gravity.CENTER))
+        menuBox.elevation = u(12).toFloat()
+        root.addView(menuBox, FrameLayout.LayoutParams(WRAP_P, WRAP_P, Gravity.TOP or Gravity.START))
 
         // ---- contagem para o próximo vídeo
         nextCountTv = TextView(this).apply {
@@ -1709,20 +1710,45 @@ class PlayerActivity : Activity() {
         }
     }
 
+    /** Abre as Opções "saindo" do botão Opções (cresce a partir dele, logo acima). */
     private fun openMenu() {
         if (menuOpen) return
         menuOpen = true
         menuIndex = 0
         refreshMenu()
-        menuBox.visibility = View.VISIBLE
         handler.removeCallbacks(hideOverlayR)
         showControls(null)
+        menuBox.alpha = 0f
+        menuBox.visibility = View.VISIBLE
+        menuBox.post {
+            val root = menuBox.parent as View
+            val r = IntArray(2); root.getLocationInWindow(r)
+            val o = IntArray(2); optBtn.getLocationInWindow(o)
+            val w = menuBox.width; val h = menuBox.height
+            val anchored = optBtn.isShown && optBtn.width > 0
+            if (anchored) {
+                val right = o[0] - r[0] + optBtn.width
+                menuBox.x = (right - w).toFloat().coerceAtLeast(u(20).toFloat())
+                menuBox.y = (o[1] - r[1] - h - u(14)).toFloat().coerceAtLeast(u(20).toFloat())
+                menuBox.pivotX = (right - menuBox.x)
+                menuBox.pivotY = h.toFloat()
+            } else {
+                menuBox.x = ((root.width - w) / 2).toFloat(); menuBox.y = ((root.height - h) / 2).toFloat()
+                menuBox.pivotX = w / 2f; menuBox.pivotY = h / 2f
+            }
+            menuBox.scaleX = 0.4f; menuBox.scaleY = 0.4f
+            menuBox.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(200)
+                .setInterpolator(android.view.animation.DecelerateInterpolator()).start()
+        }
     }
 
     private fun closeMenu() {
         menuOpen = false
-        menuBox.visibility = View.GONE
+        menuBox.animate().cancel()
+        menuBox.animate().alpha(0f).scaleX(0.4f).scaleY(0.4f).setDuration(140)
+            .withEndAction { menuBox.visibility = View.GONE }.start()
         showOverlay()
+        if (::optBtn.isInitialized && optBtn.isShown) optBtn.requestFocus()
     }
 
     private fun activateMenu() {

@@ -270,8 +270,17 @@ function openMenu(title, items, back) {
     b.onclick = () => it.run();
     box.appendChild(b);
   });
-  $("#pmenu").hidden = false;
-  $("#pmenu").dataset.back = back || "";
+  const m = $("#pmenu"), wasOpen = !m.hidden;
+  m.hidden = false;
+  m.dataset.back = back || "";
+  // abre "saindo" do botão Opções, logo acima dele
+  const o = $("#p-opts").getBoundingClientRect(), pr = $("#player").getBoundingClientRect();
+  if (o.width && innerWidth > 800) {
+    m.style.right = Math.max(12, pr.right - o.right) + "px";
+    m.style.bottom = Math.max(12, pr.bottom - o.top + 12) + "px";
+    m.style.top = "auto";
+  }
+  if (!wasOpen) { m.classList.remove("pop"); void m.offsetWidth; m.classList.add("pop"); }
   show(true);
   focusEl(box.querySelector(".sel") || box.firstChild, false);
 }
