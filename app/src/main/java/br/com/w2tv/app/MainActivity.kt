@@ -254,7 +254,7 @@ class MainActivity : Activity() {
             setPadding(0, 0, 0, u(10))
         }
         content.addView(buildNav(), lp(MATCH, u(74)))
-        content.addView(buildHero(), lp(MATCH, u(470)))
+        content.addView(buildHero(), lp(MATCH, if (portrait) heroImgH16() + u(250) else u(470)))
 
         val (liveRow, liveCards) = makeRow(R.drawable.ic_live, "Em breve", "As próximas lives da W2TV")
         liveRowCards = liveCards
@@ -1019,7 +1019,8 @@ class MainActivity : Activity() {
         val card = FrameLayout(this).apply { setBackgroundColor(dark) }
         roundClip(card, u(22))
         hxBg = ImageView(this).apply { scaleType = ImageView.ScaleType.CENTER_CROP; setImageResource(R.drawable.live_card) }
-        card.addView(hxBg, FrameLayout.LayoutParams(MATCH, MATCH))
+        // em pé (celular): imagem em cima (16:9) e as informações embaixo, sem nada por cima da imagem
+        card.addView(hxBg, if (portrait) FrameLayout.LayoutParams(MATCH, heroImgH16(), Gravity.TOP) else FrameLayout.LayoutParams(MATCH, MATCH))
         card.addView(View(this).apply {
             background = GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP, intArrayOf(Color.argb(240, 5, 7, 13), Color.argb(150, 5, 7, 13), Color.TRANSPARENT, Color.TRANSPARENT))
         }, FrameLayout.LayoutParams(MATCH, MATCH))
@@ -1093,8 +1094,8 @@ class MainActivity : Activity() {
             addView(hxNext, lp(MATCH, WRAP).also { it.topMargin = u(8) })
         }
         card.clipChildren = false
-        card.addView(col, FrameLayout.LayoutParams((sw * 0.6f).toInt(), WRAP, Gravity.BOTTOM or Gravity.START).also {
-            it.leftMargin = u(34); it.bottomMargin = u(26)
+        card.addView(col, FrameLayout.LayoutParams(if (portrait) MATCH else (sw * 0.6f).toInt(), WRAP, Gravity.BOTTOM or Gravity.START).also {
+            it.leftMargin = if (portrait) u(26) else u(34); it.rightMargin = if (portrait) u(26) else 0; it.bottomMargin = u(26)
         })
 
         hxPeek = ImageView(this).apply { scaleType = ImageView.ScaleType.CENTER_CROP; alpha = 0.5f; setBackgroundColor(Color.rgb(20, 26, 38)) }
@@ -1108,7 +1109,8 @@ class MainActivity : Activity() {
             clipToPadding = false
             setPadding(u(62), u(8), 0, u(8))
             addView(card, LinearLayout.LayoutParams(0, MATCH, 1f))
-            addView(hxPeek, LinearLayout.LayoutParams(u(58), MATCH).also { it.leftMargin = u(14) })
+            if (portrait) setPadding(u(31), u(8), u(31), u(8))
+            else addView(hxPeek, LinearLayout.LayoutParams(u(58), MATCH).also { it.leftMargin = u(14) })
         }
     }
 
@@ -1182,6 +1184,9 @@ class MainActivity : Activity() {
         Config.PLAYLISTS.forEachIndexed { i, (_, pl) -> if (pl.isNotBlank() && DataFeed.playlist(pl).any { it.id == id }) return i }
         return -1
     }
+
+    /** Em pé: altura da imagem da capa (16:9 na largura do card). */
+    private fun heroImgH16(): Int = ((resources.displayMetrics.widthPixels - u(62)) * 9f / 16f).toInt()
 
     /** Em pé: a arte do topo inteira na largura da tela (formato 6,85:1). */
     private fun heroImgH(): Int = (resources.displayMetrics.widthPixels / 6.85f).toInt()
