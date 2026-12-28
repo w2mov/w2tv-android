@@ -45,6 +45,8 @@ async function details(ids) {
       dur: isoDur(o.contentDetails && o.contentDetails.duration),
       live: o.snippet.liveBroadcastContent || "none",
       start: (o.liveStreamingDetails && o.liveStreamingDetails.scheduledStartTime) || "",
+      // foi transmitido ao vivo (live que já acabou ou está no ar): usado no canal W2TV 24h
+      ...(o.liveStreamingDetails && o.liveStreamingDetails.actualStartTime ? { wl: 1 } : {}),
     });
   }
   return out;

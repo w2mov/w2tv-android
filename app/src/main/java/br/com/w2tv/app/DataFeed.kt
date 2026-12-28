@@ -104,6 +104,7 @@ object DataFeed {
                 durationSec = o.optInt("dur"),
                 status = o.optString("live", "none"),
                 startTime = o.optString("start"),
+                wasLive = o.optInt("wl") == 1,
             )
             byId[v.id] = v
             if (o.optInt("x") == 1) extra.add(v.id) else videos.add(v)

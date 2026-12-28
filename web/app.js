@@ -177,7 +177,9 @@ function tv24Now(at) {
   const cfg = DATA.cfg.tv24 || {};
   if (cfg.on === false) return null;
   at = at || Date.now();
-  const loop = recent().slice(0, Math.max(2, cfg.max || 60)).reverse();
+  // só as lives que já passaram (se ainda não tiver pelo menos 2, usa todos os vídeos)
+  const base = recent(), lives = base.filter((v) => v.wl);
+  const loop = (cfg.lives !== false && lives.length >= 2 ? lives : base).slice(0, Math.max(2, cfg.max || 60)).reverse();
   if (loop.length < 2) return null;
   const total = loop.reduce((a, v) => a + v.dur, 0);
   if (!total) return null;

@@ -28,6 +28,7 @@ class AppCfg(
     val tv24On: Boolean = true,
     val tv24Name: String = "W2TV 24h",
     val tv24Max: Int = 60,
+    val tv24LivesOnly: Boolean = true,
 ) {
     /** Segundos de abertura do vídeo (0 = sem botão "Pular abertura"). */
     fun introFor(title: String): Int {
@@ -57,6 +58,7 @@ class AppCfg(
                 tv24On = tv?.optBoolean("on", true) ?: true,
                 tv24Name = tv?.optString("name", "W2TV 24h") ?: "W2TV 24h",
                 tv24Max = tv?.optInt("max", 60) ?: 60,
+                tv24LivesOnly = tv?.optBoolean("lives", true) ?: true,
             )
         }
     }
@@ -117,9 +119,11 @@ object Tv24 {
 
     /** Bloqueante só se a lista ainda não foi baixada; chame em thread. */
     fun now(cfg: AppCfg, at: Long = System.currentTimeMillis()): Now? {
-        val all = DataFeed.recent(400)
+        val base = DataFeed.recent(400)
             .filter { it.status != "live" && it.status != "upcoming" && it.durationSec > Config.SHORTS_MAX_SEC }
-            .take(Math.max(2, cfg.tv24Max))
+        // só as lives que já passaram (se ainda não tiver pelo menos 2, usa todos os vídeos)
+        val lives = base.filter { it.wasLive }
+        val all = (if (cfg.tv24LivesOnly && lives.size >= 2) lives else base).take(Math.max(2, cfg.tv24Max))
         if (all.size < 2) return null
         // ordem fixa (do mais antigo para o mais novo) para a grade não "pular" quando chega vídeo novo no topo
         val loop = all.reversed()

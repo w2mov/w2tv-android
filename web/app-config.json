@@ -12,6 +12,7 @@
   "tv24": {
     "on": true,
     "name": "W2TV 24h",
-    "max": 60
+    "max": 60,
+    "lives": true
   }
 }

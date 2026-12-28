@@ -23,7 +23,8 @@ data class Video(
     val durationSec: Int = 0,
     val status: String = "", // "live", "upcoming" ou "none" (só com a API)
     val startTime: String = "", // início agendado da live (ISO), só com a API
-    val viewers: Long = 0L // pessoas assistindo agora, só com a API
+    val viewers: Long = 0L, // pessoas assistindo agora, só com a API
+    val wasLive: Boolean = false // foi uma live (transmitida ao vivo)
 )
 
 /** Estado da transmissão: se está ao vivo (com os dados da live) e as próximas lives agendadas. */
