@@ -352,3 +352,11 @@ img{display:block}
 #pmenu.pop{animation:pmPop .2s cubic-bezier(.2,.8,.3,1)}
 @keyframes pmPop{from{opacity:0;transform:scale(.4)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){#pmenu.pop{animation:none}}
+/* menu Opções compacto (estilo menu "…" do Instagram/YouTube) */
+#pmenu{min-width:0;width:340px;padding:8px;border-radius:18px;background:#1c202af0;border:1px solid #ffffff1f}
+#pmenu h4{display:none}
+#pmenu .pmi{padding:11px 14px;border-radius:12px;font-size:15px;font-weight:700}
+#pmenu .pmi small{font-weight:500;opacity:.8}
+#pmenu .pmi:hover,#pmenu .pmi:focus-visible,#pmenu .pmi.focus{background:#ffffff2e;color:#fff}
+#pmenu.pop{animation:pmPop .24s cubic-bezier(.2,1.1,.4,1)}
+@keyframes pmPop{from{opacity:0;transform:scale(.12)}to{opacity:1;transform:none}}

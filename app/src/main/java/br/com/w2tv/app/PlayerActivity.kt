@@ -257,6 +257,22 @@ private object GradientStates {
 }
 
 /** Ícone do botão central: triângulo (dar play) ou duas barras (pausar). */
+/** Chave liga/desliga (como no menu do Instagram). */
+private class ToggleView(ctx: Context) : View(ctx) {
+    var on = false
+        set(v) { field = v; invalidate() }
+    var onColor = Color.WHITE
+    private val p = Paint(Paint.ANTI_ALIAS_FLAG)
+    override fun onDraw(c: Canvas) {
+        val w = width.toFloat(); val h = height.toFloat(); val r = h / 2f
+        p.color = if (on) onColor else Color.argb(90, 255, 255, 255)
+        c.drawRoundRect(0f, 0f, w, h, r, r, p)
+        p.color = if (on) Color.BLACK else Color.WHITE
+        val cx = if (on) w - r else r
+        c.drawCircle(cx, r, r * 0.72f, p)
+    }
+}
+
 /** Ícone ⏮ / ⏭ desenhado (sem emoji). */
 private class SkipIconView(ctx: Context, private val forward: Boolean) : View(ctx) {
     var color: Int = Color.WHITE
@@ -387,6 +403,7 @@ class PlayerActivity : Activity() {
     private lateinit var seekToast: TextView
     private lateinit var menuBox: View
     private val menuItems = ArrayList<TextView>()
+    private val menuRows = ArrayList<Triple<TextView, TextView, ToggleView>>()
     private lateinit var nextBox: View
     private lateinit var nextCountTv: TextView
     private lateinit var nextTitleTv: TextView
@@ -950,39 +967,32 @@ class PlayerActivity : Activity() {
         })
 
         // ---- menu Opções
-        val menuTitle = TextView(this).apply {
-            text = "Opções do player"
-            setTextColor(yellow)
-            typeface = Typeface.DEFAULT_BOLD
-            px(28)
-            setPadding(u(8), 0, 0, u(10))
-        }
+        // estilo compacto (igual ao menu "…" do Instagram/YouTube na TV): rótulo à esquerda, valor ou chave à direita
         val menuCol = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(u(24), u(22), u(24), u(22))
+            setPadding(u(10), u(10), u(10), u(10))
             background = GradientDrawable().apply {
-                setColor(Color.argb(240, 12, 16, 26))
-                cornerRadius = u(18).toFloat()
+                setColor(Color.argb(235, 28, 32, 42))
+                cornerRadius = u(20).toFloat()
+                setStroke(Math.max(1, u(1)), Color.argb(40, 255, 255, 255))
             }
-            addView(menuTitle)
         }
-        for (i in 0 until 6) {
-            val tv = TextView(this).apply {
-                px(26)
-                setPadding(u(20), u(12), u(20), u(12))
+        for (i in 0 until 5) {
+            val label = TextView(this).apply { px(22); setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD }
+            val value = TextView(this).apply { px(20); setTextColor(Color.argb(200, 255, 255, 255)) }
+            val sw = ToggleView(this).apply { onColor = yellow }
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(u(18), u(11), u(16), u(11))
+                addView(label, LinearLayout.LayoutParams(0, WRAP_P, 1f))
+                addView(value, LinearLayout.LayoutParams(WRAP_P, WRAP_P).also { it.leftMargin = u(16) })
+                addView(sw, LinearLayout.LayoutParams(u(46), u(26)).also { it.leftMargin = u(16) })
             }
-            menuItems.add(tv)
-            val lp = LinearLayout.LayoutParams(u(560), WRAP_P)
-            lp.topMargin = u(4)
-            menuCol.addView(tv, lp)
+            menuRows.add(Triple(label, value, sw))
+            menuItems.add(label)
+            menuCol.addView(row, LinearLayout.LayoutParams(u(440), WRAP_P).also { if (i > 0) it.topMargin = u(2) })
         }
-        val menuHint = TextView(this).apply {
-            text = "↑ ↓ escolhe  •  OK muda  •  Voltar fecha"
-            setTextColor(muted)
-            px(20)
-            setPadding(u(8), u(12), 0, 0)
-        }
-        menuCol.addView(menuHint)
         menuBox = menuCol
         menuBox.visibility = View.GONE
         menuBox.elevation = u(12).toFloat()
@@ -1698,14 +1708,23 @@ class PlayerActivity : Activity() {
     }
 
     private fun refreshMenu() {
-        for ((i, tv) in menuItems.withIndex()) {
-            tv.text = menuLabel(i)
+        for ((i, r) in menuRows.withIndex()) {
+            val (label, value, sw) = r
             val sel = i == menuIndex
-            tv.setTextColor(if (sel) Color.BLACK else Color.WHITE)
-            tv.typeface = if (sel) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
-            tv.background = GradientDrawable().apply {
-                setColor(if (sel) yellow else Color.TRANSPARENT)
-                cornerRadius = u(10).toFloat()
+            when (i) {
+                0 -> { label.text = "Legenda"; value.visibility = View.GONE; sw.visibility = View.VISIBLE; sw.on = ccOn }
+                1 -> { label.text = "Velocidade"; value.text = rateLabel().replaceFirstChar { it.uppercase() } + "  ›" }
+                2 -> { label.text = "Pulo das setas"; value.text = "" + Settings.seekStep + " s  ›" }
+                3 -> { label.text = "Próximo automático"; value.visibility = View.GONE; sw.visibility = View.VISIBLE; sw.on = Settings.autoNext }
+                else -> {
+                    val qi = Math.max(0, QUALITIES.indexOf(Settings.quality))
+                    label.text = "Qualidade"; value.text = QUALITY_NAMES[qi] + "  ›"
+                }
+            }
+            if (i == 1 || i == 2 || i == 4) { value.visibility = View.VISIBLE; sw.visibility = View.GONE }
+            (label.parent as View).background = GradientDrawable().apply {
+                setColor(if (sel) Color.argb(46, 255, 255, 255) else Color.TRANSPARENT)
+                cornerRadius = u(12).toFloat()
             }
         }
     }
@@ -1730,22 +1749,24 @@ class PlayerActivity : Activity() {
                 val right = o[0] - r[0] + optBtn.width
                 menuBox.x = (right - w).toFloat().coerceAtLeast(u(20).toFloat())
                 menuBox.y = (o[1] - r[1] - h - u(14)).toFloat().coerceAtLeast(u(20).toFloat())
-                menuBox.pivotX = (right - menuBox.x)
-                menuBox.pivotY = h.toFloat()
+                menuBox.pivotX = (right - optBtn.width / 2f - menuBox.x)
+                menuBox.pivotY = h.toFloat() + u(14) + optBtn.height / 2f
             } else {
                 menuBox.x = ((root.width - w) / 2).toFloat(); menuBox.y = ((root.height - h) / 2).toFloat()
                 menuBox.pivotX = w / 2f; menuBox.pivotY = h / 2f
             }
-            menuBox.scaleX = 0.4f; menuBox.scaleY = 0.4f
-            menuBox.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(200)
-                .setInterpolator(android.view.animation.DecelerateInterpolator()).start()
+            // nasce pequenininho em cima do botão e cresce até o tamanho do menu
+            menuBox.scaleX = 0.12f; menuBox.scaleY = 0.12f
+            menuBox.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(240)
+                .setInterpolator(android.view.animation.OvershootInterpolator(0.8f)).start()
         }
     }
 
     private fun closeMenu() {
         menuOpen = false
         menuBox.animate().cancel()
-        menuBox.animate().alpha(0f).scaleX(0.4f).scaleY(0.4f).setDuration(140)
+        menuBox.animate().alpha(0f).scaleX(0.12f).scaleY(0.12f).setDuration(160)
+            .setInterpolator(android.view.animation.AccelerateInterpolator())
             .withEndAction { menuBox.visibility = View.GONE }.start()
         showOverlay()
         if (::optBtn.isInitialized && optBtn.isShown) optBtn.requestFocus()

@@ -279,6 +279,7 @@ function openMenu(title, items, back) {
     m.style.right = Math.max(12, pr.right - o.right) + "px";
     m.style.bottom = Math.max(12, pr.bottom - o.top + 12) + "px";
     m.style.top = "auto";
+    m.style.transformOrigin = `calc(100% - ${o.width / 2}px) calc(100% + ${12 + o.height / 2}px)`;
   }
   if (!wasOpen) { m.classList.remove("pop"); void m.offsetWidth; m.classList.add("pop"); }
   show(true);
