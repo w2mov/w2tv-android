@@ -257,6 +257,28 @@ private object GradientStates {
 }
 
 /** Ícone do botão central: triângulo (dar play) ou duas barras (pausar). */
+/** Ícone ⏮ / ⏭ desenhado (sem emoji). */
+private class SkipIconView(ctx: Context, private val forward: Boolean) : View(ctx) {
+    var color: Int = Color.WHITE
+        set(v) { field = v; invalidate() }
+    private val p = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val path = Path()
+    override fun onDraw(c: Canvas) {
+        p.color = color
+        val w = width.toFloat(); val h = height.toFloat()
+        path.reset()
+        if (forward) {
+            path.moveTo(w * 0.14f, h * 0.14f); path.lineTo(w * 0.70f, h * 0.5f); path.lineTo(w * 0.14f, h * 0.86f); path.close()
+            c.drawPath(path, p)
+            c.drawRect(w * 0.74f, h * 0.14f, w * 0.88f, h * 0.86f, p)
+        } else {
+            path.moveTo(w * 0.86f, h * 0.14f); path.lineTo(w * 0.30f, h * 0.5f); path.lineTo(w * 0.86f, h * 0.86f); path.close()
+            c.drawPath(path, p)
+            c.drawRect(w * 0.12f, h * 0.14f, w * 0.26f, h * 0.86f, p)
+        }
+    }
+}
+
 private class StateIconView(ctx: Context) : View(ctx) {
     var showPlay: Boolean = false
         set(v) {
@@ -349,11 +371,11 @@ class PlayerActivity : Activity() {
     private lateinit var subTv: TextView
     private lateinit var legBtn: TextView
     private lateinit var velBtn: TextView
-    private lateinit var optBtn: TextView
+    private lateinit var optBtn: View
     private lateinit var listIcon: ListIconView
     private lateinit var listBox: View
-    private lateinit var prevBtn: TextView
-    private lateinit var nextBtn: TextView
+    private lateinit var prevBtn: View
+    private lateinit var nextBtn: View
     private lateinit var backSeekBtn: TextView
     private lateinit var fwdSeekBtn: TextView
     private lateinit var playBtn: FrameLayout
@@ -543,6 +565,78 @@ class PlayerActivity : Activity() {
         }
     }
 
+    /** Botão redondo (fundo claro transparente; amarelo com o seletor). */
+    private fun roundBtn(size: Int, big: Boolean, onClick: () -> Unit): FrameLayout = FrameLayout(this).apply {
+        isFocusable = true
+        isClickable = true
+        background = StateListDrawable().apply {
+            addState(intArrayOf(android.R.attr.state_focused), GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(yellow) })
+            addState(intArrayOf(), GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.argb(46, 255, 255, 255)) })
+        }
+        setOnClickListener { onClick(); scheduleHide() }
+        setOnFocusChangeListener { v, f ->
+            v.animate().scaleX(if (f) 1.1f else 1f).scaleY(if (f) 1.1f else 1f).setDuration(120).start()
+            for (k in 0 until childCount) (getChildAt(k) as? SkipIconView)?.color = if (f) Color.BLACK else Color.WHITE
+        }
+    }
+
+    /** Botão redondo com texto (-30 / +30). */
+    private fun roundText(onClick: () -> Unit): TextView = TextView(this).apply {
+        setTextColor(Color.WHITE)
+        typeface = Typeface.DEFAULT_BOLD
+        px(22)
+        gravity = Gravity.CENTER
+        isFocusable = true
+        isClickable = true
+        background = StateListDrawable().apply {
+            addState(intArrayOf(android.R.attr.state_focused), GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(yellow) })
+            addState(intArrayOf(), GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.argb(46, 255, 255, 255)) })
+        }
+        setOnClickListener { onClick(); scheduleHide() }
+        setOnFocusChangeListener { v, f ->
+            setTextColor(if (f) Color.BLACK else Color.WHITE)
+            v.animate().scaleX(if (f) 1.1f else 1f).scaleY(if (f) 1.1f else 1f).setDuration(120).start()
+        }
+    }
+
+    /** Botão "pílula" (Voltar, Minha Lista, Opções). */
+    private fun pillBtn(iconRes: Int?, label: String, onClick: () -> Unit): View {
+        val tv = TextView(this).apply {
+            text = label
+            setTextColor(Color.WHITE)
+            typeface = Typeface.DEFAULT_BOLD
+            px(24)
+            setShadowLayer(6f, 0f, 1f, Color.BLACK)
+        }
+        val ic = iconRes?.let { ImageView(this).apply { setImageResource(it); setColorFilter(Color.WHITE) } }
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(u(24), u(10), u(26), u(10))
+            isFocusable = true
+            isClickable = true
+            background = StateListDrawable().apply {
+                addState(intArrayOf(android.R.attr.state_focused), GradientDrawable().apply { setColor(yellow); cornerRadius = u(30).toFloat() })
+                addState(intArrayOf(), GradientDrawable().apply { setColor(Color.argb(46, 255, 255, 255)); cornerRadius = u(30).toFloat() })
+            }
+            if (ic != null) addView(ic, LinearLayout.LayoutParams(u(26), u(26)).also { it.rightMargin = u(10) })
+            addView(tv)
+            setOnClickListener { onClick(); scheduleHide() }
+            setOnFocusChangeListener { v, f ->
+                tv.setTextColor(if (f) Color.BLACK else Color.WHITE)
+                ic?.setColorFilter(if (f) Color.BLACK else Color.WHITE)
+                v.animate().scaleX(if (f) 1.06f else 1f).scaleY(if (f) 1.06f else 1f).setDuration(120).start()
+            }
+        }
+    }
+
+    private fun toggleMyList() {
+        if (curId.isEmpty()) { toast("Aguarde o vídeo carregar"); return }
+        val added = MyList.toggle(curId, if (curTitle.isNotEmpty()) curTitle else "Vídeo")
+        listIcon.checked = added
+        toast(if (added) "Adicionado à Minha Lista" else "Removido da Minha Lista")
+    }
+
     private fun btn(label: String, textPx: Int, onClick: () -> Unit): TextView = TextView(this).apply {
         text = label
         setTextColor(Color.WHITE)
@@ -606,8 +700,8 @@ class PlayerActivity : Activity() {
         }
         root.addView(endCover, FrameLayout.LayoutParams(MATCH_P, MATCH_P))
 
-        // ---- topo: Voltar + título | Legenda, Velocidade, Opções
-        val backBtn = btn("‹ Voltar", 26) { finish() }
+        // ---- topo: só Voltar e o patrocinador (o resto fica embaixo)
+        val backBtn = pillBtn(null, "‹  Voltar") { finish() }
         titleTv = TextView(this).apply {
             setTextColor(Color.WHITE)
             typeface = Typeface.DEFAULT_BOLD
@@ -620,64 +714,22 @@ class PlayerActivity : Activity() {
             px(22)
             maxLines = 1
         }
-        val titleBlock = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            addView(titleTv)
-            addView(subTv)
-        }
         legBtn = btn("", 24) { setCaptions(!ccOn) }
         velBtn = btn("", 24) { cycleRate() }
-        optBtn = btn("Opções", 24) { openMenu() }
 
         // botão redondo "+" (Minha Lista), com o nome embaixo
         listIcon = ListIconView(this)
-        val listCircle = FrameLayout(this).apply {
-            isFocusable = true
-            isClickable = true
-            background = GradientStates.oval(yellow, u(2))
-            addView(listIcon, FrameLayout.LayoutParams(u(30), u(30), Gravity.CENTER))
-            setOnClickListener {
-                if (curId.isEmpty()) {
-                    toast("Aguarde o vídeo carregar")
-                } else {
-                    val added = MyList.toggle(curId, if (curTitle.isNotEmpty()) curTitle else "Vídeo")
-                    listIcon.checked = added
-                    toast(if (added) "Adicionado à Minha Lista" else "Removido da Minha Lista")
-                }
-                scheduleHide()
-            }
-            setOnFocusChangeListener { _, f -> listIcon.color = if (f) Color.BLACK else Color.WHITE }
-        }
-        val listLabel = TextView(this).apply {
-            text = "Minha Lista"
-            setTextColor(Color.WHITE)
-            typeface = Typeface.DEFAULT_BOLD
-            px(18)
-            gravity = Gravity.CENTER
-            setShadowLayer(8f, 0f, 2f, Color.BLACK)
-        }
-        listBox = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_HORIZONTAL
-            addView(listCircle, LinearLayout.LayoutParams(u(56), u(56)))
-            val ll = LinearLayout.LayoutParams(WRAP_P, WRAP_P)
-            ll.topMargin = u(6)
-            addView(listLabel, ll)
-        }
+
         val topBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(u(64), u(36), u(64), u(70))
+            setPadding(u(56), u(30), u(56), u(60))
             background = GradientDrawable(
                 GradientDrawable.Orientation.TOP_BOTTOM,
-                intArrayOf(Color.argb(215, 0, 0, 0), Color.argb(0, 0, 0, 0))
+                intArrayOf(Color.argb(190, 0, 0, 0), Color.argb(0, 0, 0, 0))
             )
             addView(backBtn, LinearLayout.LayoutParams(WRAP_P, WRAP_P))
-            val tl = LinearLayout.LayoutParams(0, WRAP_P, 1f)
-            tl.leftMargin = u(24)
-            tl.rightMargin = u(24)
-            addView(titleBlock, tl)
-            addView(listBox, LinearLayout.LayoutParams(WRAP_P, WRAP_P))
+            addView(View(this@PlayerActivity), LinearLayout.LayoutParams(0, 1, 1f))
             sponsorBox = LinearLayout(this@PlayerActivity).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
@@ -688,38 +740,33 @@ class PlayerActivity : Activity() {
                 }
                 visibility = View.GONE
             }
-            val sbl = LinearLayout.LayoutParams(WRAP_P, WRAP_P)
-            sbl.leftMargin = u(18)
-            addView(sponsorBox, sbl)
-            val gl = LinearLayout.LayoutParams(WRAP_P, WRAP_P)
-            gl.leftMargin = u(22)
-            addView(legBtn, gl)
-            val vl = LinearLayout.LayoutParams(WRAP_P, WRAP_P)
-            vl.leftMargin = u(12)
-            addView(velBtn, vl)
-            val ol = LinearLayout.LayoutParams(WRAP_P, WRAP_P)
-            ol.leftMargin = u(12)
-            addView(optBtn, ol)
+            addView(sponsorBox, LinearLayout.LayoutParams(WRAP_P, WRAP_P))
         }
 
         // ---- laterais: Anterior | Próximo
-        prevBtn = btn("‹ Anterior", 24) { prevAction() }
-        nextBtn = btn("Próximo ›", 24) { nextAction() }
+        prevBtn = roundBtn(u(64), false) { prevAction() }.also { it.addView(SkipIconView(this, false), FrameLayout.LayoutParams(u(26), u(26), Gravity.CENTER)) }
+        nextBtn = roundBtn(u(64), false) { nextAction() }.also { it.addView(SkipIconView(this, true), FrameLayout.LayoutParams(u(26), u(26), Gravity.CENTER)) }
 
         // ---- base: -N s, Play, +N s, tempo, barra, tempo total, ao vivo
-        backSeekBtn = btn("", 24) { seekKey(-1, 0) }
-        fwdSeekBtn = btn("", 24) { seekKey(1, 0) }
+        backSeekBtn = roundText { seekKey(-1, 0) }
+        fwdSeekBtn = roundText { seekKey(1, 0) }
         playIcon = StateIconView(this)
         playBtn = FrameLayout(this).apply {
             isFocusable = true
             isClickable = true
-            background = btnBg()
+            background = StateListDrawable().apply {
+                addState(intArrayOf(android.R.attr.state_focused), GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL; setColor(yellow); setStroke(u(4), Color.WHITE)
+                })
+                addState(intArrayOf(), GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(yellow) })
+            }
+            playIcon.color = Color.BLACK
             addView(playIcon, FrameLayout.LayoutParams(u(40), u(40), Gravity.CENTER))
             setOnClickListener {
                 togglePlay(false)
                 scheduleHide()
             }
-            setOnFocusChangeListener { _, f -> playIcon.color = if (f) Color.BLACK else Color.WHITE }
+            setOnFocusChangeListener { v, f -> v.animate().scaleX(if (f) 1.08f else 1f).scaleY(if (f) 1.08f else 1f).setDuration(120).start() }
         }
         curTimeTv = TextView(this).apply {
             setTextColor(Color.WHITE)
@@ -754,45 +801,58 @@ class PlayerActivity : Activity() {
             true
         }
         liveBtn = btn("● AO VIVO", 22) { goLive() }
-        val bottomBar = LinearLayout(this).apply {
+        // ---- base (estilo Netflix): título, barra de tempo e uma linha de botões
+        val seekRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(u(64), u(70), u(64), u(40))
+            addView(curTimeTv, LinearLayout.LayoutParams(u(110), WRAP_P))
+            addView(seekBar, LinearLayout.LayoutParams(0, u(40), 1f).also { it.leftMargin = u(14); it.rightMargin = u(14) })
+            addView(totalTimeTv, LinearLayout.LayoutParams(u(120), WRAP_P))
+            addView(liveBtn, LinearLayout.LayoutParams(WRAP_P, WRAP_P).also { it.leftMargin = u(14) })
+        }
+        listBox = pillBtn(null, "Minha Lista") { toggleMyList() }.also { pill ->
+            listIcon.color = Color.WHITE
+            (pill as LinearLayout).addView(listIcon, 0, LinearLayout.LayoutParams(u(26), u(26)).also { it.rightMargin = u(10) })
+            pill.setOnFocusChangeListener { _, f -> listIcon.color = if (f) Color.BLACK else Color.WHITE; (pill.getChildAt(1) as TextView).setTextColor(if (f) Color.BLACK else Color.WHITE) }
+        }
+        optBtn = pillBtn(R.drawable.ic_settings, "Opções") { openMenu() }
+        fun sep() = View(this).apply { setBackgroundColor(Color.argb(70, 255, 255, 255)) }
+        val ctlRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            clipChildren = false
+            addView(listBox, LinearLayout.LayoutParams(WRAP_P, u(58)))
+            addView(sep(), LinearLayout.LayoutParams(Math.max(1, u(1)), u(38)).also { it.leftMargin = u(22); it.rightMargin = u(22) })
+            addView(prevBtn, LinearLayout.LayoutParams(u(64), u(64)))
+            addView(backSeekBtn, LinearLayout.LayoutParams(u(64), u(64)).also { it.leftMargin = u(16) })
+            addView(playBtn, LinearLayout.LayoutParams(u(86), u(86)).also { it.leftMargin = u(16) })
+            addView(fwdSeekBtn, LinearLayout.LayoutParams(u(64), u(64)).also { it.leftMargin = u(16) })
+            addView(nextBtn, LinearLayout.LayoutParams(u(64), u(64)).also { it.leftMargin = u(16) })
+            addView(sep(), LinearLayout.LayoutParams(Math.max(1, u(1)), u(38)).also { it.leftMargin = u(22); it.rightMargin = u(22) })
+            addView(optBtn, LinearLayout.LayoutParams(WRAP_P, u(58)))
+        }
+        titleTv.px(40)
+        titleTv.maxLines = 2
+        titleTv.setShadowLayer(10f, 0f, 2f, Color.BLACK)
+        subTv.px(22)
+        subTv.setShadowLayer(8f, 0f, 2f, Color.BLACK)
+        val bottomBar = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            clipChildren = false
+            setPadding(u(64), u(90), u(64), u(30))
             background = GradientDrawable(
                 GradientDrawable.Orientation.TOP_BOTTOM,
-                intArrayOf(Color.argb(0, 0, 0, 0), Color.argb(215, 0, 0, 0))
+                intArrayOf(Color.argb(0, 0, 0, 0), Color.argb(200, 0, 0, 0), Color.argb(240, 0, 0, 0))
             )
-            addView(backSeekBtn, LinearLayout.LayoutParams(WRAP_P, WRAP_P))
-            val pl = LinearLayout.LayoutParams(u(76), u(76))
-            pl.leftMargin = u(14)
-            addView(playBtn, pl)
-            val fl = LinearLayout.LayoutParams(WRAP_P, WRAP_P)
-            fl.leftMargin = u(14)
-            addView(fwdSeekBtn, fl)
-            val cl = LinearLayout.LayoutParams(u(110), WRAP_P)
-            cl.leftMargin = u(16)
-            addView(curTimeTv, cl)
-            val bl = LinearLayout.LayoutParams(0, u(40), 1f)
-            bl.leftMargin = u(14)
-            bl.rightMargin = u(14)
-            addView(seekBar, bl)
-            addView(totalTimeTv, LinearLayout.LayoutParams(u(120), WRAP_P))
-            val ll = LinearLayout.LayoutParams(WRAP_P, WRAP_P)
-            ll.leftMargin = u(14)
-            addView(liveBtn, ll)
+            addView(titleTv, LinearLayout.LayoutParams(u(1100), WRAP_P))
+            addView(subTv, LinearLayout.LayoutParams(MATCH_P, WRAP_P).also { it.topMargin = u(4) })
+            addView(seekRow, LinearLayout.LayoutParams(MATCH_P, WRAP_P).also { it.topMargin = u(16) })
+            addView(ctlRow, LinearLayout.LayoutParams(MATCH_P, WRAP_P).also { it.topMargin = u(10) })
         }
 
         val c = FrameLayout(this)
         c.addView(topBar, FrameLayout.LayoutParams(MATCH_P, WRAP_P, Gravity.TOP))
-        val pp = FrameLayout.LayoutParams(WRAP_P, WRAP_P, Gravity.BOTTOM or Gravity.START)
-        pp.leftMargin = u(64)
-        pp.bottomMargin = u(190)
-        c.addView(prevBtn, pp)
-        val np = FrameLayout.LayoutParams(WRAP_P, WRAP_P, Gravity.BOTTOM or Gravity.END)
-        np.rightMargin = u(64)
-        np.bottomMargin = u(190)
-        c.addView(nextBtn, np)
-        bottomBarV = bottomBar
+        bottomBarV = ctlRow
         relLabel = TextView(this).apply {
             setTextColor(Color.argb(235, 255, 255, 255))
             typeface = Typeface.DEFAULT_BOLD
@@ -901,7 +961,7 @@ class PlayerActivity : Activity() {
             }
             addView(menuTitle)
         }
-        for (i in 0 until 4) {
+        for (i in 0 until 6) {
             val tv = TextView(this).apply {
                 px(26)
                 setPadding(u(20), u(12), u(20), u(12))
@@ -1249,17 +1309,11 @@ class PlayerActivity : Activity() {
         val vis = relBox.visibility == View.VISIBLE
         val relH = if (vis) relBox.height else 0
         val off = if (!vis || relH == 0) relH.toFloat() else if (relExpanded) 0f else (relH - relPeek).coerceAtLeast(0).toFloat()
-        val sideY = -(relH - off)
-        val sideA = if (relExpanded) 0f else 1f
         if (anim) {
             bottomWrap.animate().translationY(off).setDuration(200).start()
-            prevBtn.animate().translationY(sideY).alpha(sideA).setDuration(200).start()
-            nextBtn.animate().translationY(sideY).alpha(sideA).setDuration(200).start()
         } else {
             bottomWrap.animate().cancel()
             bottomWrap.translationY = off
-            prevBtn.translationY = sideY; prevBtn.alpha = sideA
-            nextBtn.translationY = sideY; nextBtn.alpha = sideA
         }
     }
 
@@ -1292,8 +1346,8 @@ class PlayerActivity : Activity() {
         listIcon.checked = curId.isNotEmpty() && MyList.has(curId)
         legBtn.text = "CC  Legenda: " + (if (ccOn) "ligada" else "desligada")
         velBtn.text = "Velocidade: " + rateLabel()
-        backSeekBtn.text = "-" + Settings.seekStep + " s"
-        fwdSeekBtn.text = "+" + Settings.seekStep + " s"
+        backSeekBtn.text = "-" + Settings.seekStep
+        fwdSeekBtn.text = "+" + Settings.seekStep
         playIcon.showPlay = curState == 2
         val queueMode = (isPlaylist() || hasQueue()) && !curLive
         prevBtn.visibility = if (queueMode) View.VISIBLE else View.GONE
@@ -1611,9 +1665,11 @@ class PlayerActivity : Activity() {
 
     // ---------- menu
     private fun menuLabel(i: Int): String = when (i) {
-        0 -> "Pulo das setas:  " + Settings.seekStep + " s"
-        1 -> "Próximo vídeo automático:  " + (if (Settings.autoNext) "ligado" else "desligado")
-        2 -> {
+        0 -> "Legenda:  " + (if (ccOn) "ligada" else "desligada")
+        1 -> "Velocidade:  " + rateLabel()
+        2 -> "Pulo das setas:  " + Settings.seekStep + " s"
+        3 -> "Próximo vídeo automático:  " + (if (Settings.autoNext) "ligado" else "desligado")
+        4 -> {
             val qi = Math.max(0, QUALITIES.indexOf(Settings.quality))
             var l = "Qualidade:  " + QUALITY_NAMES[qi]
             val real = qualityName(actualQuality)
@@ -1665,12 +1721,14 @@ class PlayerActivity : Activity() {
 
     private fun activateMenu() {
         when (menuIndex) {
-            0 -> {
+            0 -> setCaptions(!ccOn)
+            1 -> cycleRate()
+            2 -> {
                 val i = SEEK_STEPS.indexOf(Settings.seekStep)
                 Settings.seekStep = SEEK_STEPS[(i + 1) % SEEK_STEPS.size]
             }
-            1 -> Settings.autoNext = !Settings.autoNext
-            2 -> {
+            3 -> Settings.autoNext = !Settings.autoNext
+            4 -> {
                 val i = Math.max(0, QUALITIES.indexOf(Settings.quality))
                 Settings.quality = QUALITIES[(i + 1) % QUALITIES.size]
                 webView.evaluateJavascript("setQuality('" + Settings.quality + "')", null)
@@ -2092,7 +2150,7 @@ class PlayerActivity : Activity() {
             }
             // cima mostra os botões do topo (Legenda, Velocidade, Opções); baixo mostra o Play
             KeyEvent.KEYCODE_DPAD_UP -> {
-                if (first) showControls(legBtn)
+                if (first) showControls(playBtn)
                 return true
             }
             KeyEvent.KEYCODE_DPAD_DOWN -> {
