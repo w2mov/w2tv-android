@@ -724,6 +724,8 @@ class PlayerActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(u(56), u(30), u(56), u(60))
+            clipChildren = false
+            clipToPadding = false
             background = GradientDrawable(
                 GradientDrawable.Orientation.TOP_BOTTOM,
                 intArrayOf(Color.argb(190, 0, 0, 0), Color.argb(0, 0, 0, 0))
@@ -823,6 +825,8 @@ class PlayerActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
             clipChildren = false
+            clipToPadding = false
+            setPadding(0, u(8), 0, u(8)) // espaço para o botão crescer com o seletor sem cortar
             addView(listBox, LinearLayout.LayoutParams(WRAP_P, u(58)))
             addView(sep(), LinearLayout.LayoutParams(Math.max(1, u(1)), u(38)).also { it.leftMargin = u(22); it.rightMargin = u(22) })
             addView(prevBtn, LinearLayout.LayoutParams(u(64), u(64)))
@@ -841,6 +845,7 @@ class PlayerActivity : Activity() {
         val bottomBar = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             clipChildren = false
+            clipToPadding = false
             setPadding(u(64), u(90), u(64), u(30))
             background = GradientDrawable(
                 GradientDrawable.Orientation.TOP_BOTTOM,
@@ -888,6 +893,7 @@ class PlayerActivity : Activity() {
         bottomWrap = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             clipChildren = false
+            clipToPadding = false
             addView(bottomBar, LinearLayout.LayoutParams(MATCH_P, WRAP_P))
             addView(relBox, LinearLayout.LayoutParams(MATCH_P, WRAP_P))
         }
