@@ -397,3 +397,25 @@ img{display:block}
   .hero .act{display:none}
   .rows{padding-top:24px}
 }
+
+/* celular em pé: vídeo em cima (16:9) e controles embaixo, no fundo preto, sem nada por cima do vídeo */
+@media (max-width:800px){
+  #player #p-list span{display:none}
+  #player .pp{width:44px;height:44px;padding:0;justify-content:center}
+  #p-list.morph::after{left:50%}
+}
+@media (max-width:800px) and (orientation:portrait){
+  #player .ptop{padding:12px 14px;background:none}
+  #yt{top:68px;height:56.25vw}
+  #pclick{bottom:auto;height:calc(68px + 56.25vw)}
+  #player .pbottom{top:calc(68px + 56.25vw);bottom:0;padding:16px 16px 12px;background:#000;overflow-y:auto}
+  #player.idle #pui{opacity:1}
+  #player.idle #pui>*{pointer-events:auto}
+  #player.idle{cursor:auto}
+  .pinfo{max-width:100%;margin-bottom:12px}
+  .pctl{margin-top:18px;gap:12px}
+  .pctl::before{margin-bottom:6px}
+  .pgrp{gap:14px}
+  #player .prel{margin:18px -16px 0;max-height:none}
+  #player .prel h5{margin:0 16px 8px}
+}
