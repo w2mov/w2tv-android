@@ -376,3 +376,12 @@ img{display:block}
 @keyframes lmIcon{0%{transform:scale(.3);opacity:0}100%{transform:none;opacity:1}}
 @keyframes lmBurst{0%{transform:scale(.4);opacity:1}100%{transform:scale(1.25);opacity:0}}
 @media (prefers-reduced-motion:reduce){#p-list.morph,#p-list.morph i,#p-list.morph::after{animation:none}}
+/* card que cresce com o mouse não corta na borda esquerda da fileira */
+.scroller{padding-left:12px}
+.scroller > .card:first-child{transform-origin:left center}
+/* setas ‹ › na fileira de vídeos do player (iguais às da capa) */
+.prel .ptrack2{position:relative}
+.prel .ptrack2 .arrow{background:linear-gradient(90deg,#000d,transparent)}
+.prel .ptrack2 .arrow.r{background:linear-gradient(270deg,#000d,transparent)}
+.prel:hover .ptrack2 .arrow{opacity:1}
+.prow > .rc:first-child .th{transform-origin:left center}

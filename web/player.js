@@ -186,6 +186,8 @@ function relPlay(i) {
 }
 function skipIntro() { if (!P.ready || !(P.intro > 0)) return; P.yt.seekTo(P.intro, true); P.cur = P.intro; $("#p-skip").hidden = true; }
 $("#p-skip").addEventListener("click", (e) => { e.stopPropagation(); skipIntro(); });
+$("#p-rel-l").onclick = (e) => { e.stopPropagation(); const r = $("#p-relrow"); r.scrollBy({ left: -r.clientWidth * 0.8, behavior: "smooth" }); show(true); };
+$("#p-rel-r").onclick = (e) => { e.stopPropagation(); const r = $("#p-relrow"); r.scrollBy({ left: r.clientWidth * 0.8, behavior: "smooth" }); show(true); };
 $("#p-relrow").addEventListener("click", (e) => { const b = e.target.closest(".rc"); if (b) { e.stopPropagation(); relPlay(+b.dataset.ri); } });
 $("#p-rel").addEventListener("focusin", (e) => {
   $("#player").classList.add("relopen");
