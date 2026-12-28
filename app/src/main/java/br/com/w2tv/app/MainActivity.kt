@@ -1038,7 +1038,7 @@ class MainActivity : Activity() {
             text = "W2TV"; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD; px(26)
             maxLines = 1; ellipsize = TextUtils.TruncateAt.END
         }
-        hxNext = TextView(this).apply { setTextColor(Color.rgb(195, 202, 216)); px(21); maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
+        hxNext = TextView(this).apply { setTextColor(Color.rgb(195, 202, 216)); px(17); maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
         hxBarW = FrameLayout(this).apply { background = GradientDrawable().apply { setColor(Color.argb(80, 255, 255, 255)); cornerRadius = u(3).toFloat() } }
         hxBar = View(this).apply { background = GradientDrawable().apply { setColor(Color.rgb(229, 36, 43)); cornerRadius = u(3).toFloat() } }
         hxBarW.addView(hxBar, FrameLayout.LayoutParams(u(4), MATCH))
@@ -1088,6 +1088,9 @@ class MainActivity : Activity() {
             addView(btns, lp(WRAP, WRAP))
             addView(tags, lp(WRAP, WRAP).also { it.topMargin = u(16) })
             addView(hxTitle, lp(MATCH, WRAP).also { it.topMargin = u(6) })
+            // barra de progresso + "A seguir" embaixo do nome do vídeo no ar
+            addView(hxBarW, lp(u(300), u(5)).also { it.topMargin = u(10) })
+            addView(hxNext, lp(MATCH, WRAP).also { it.topMargin = u(8) })
         }
         card.clipChildren = false
         card.addView(col, FrameLayout.LayoutParams((sw * 0.6f).toInt(), WRAP, Gravity.BOTTOM or Gravity.START).also {
@@ -1144,7 +1147,7 @@ class MainActivity : Activity() {
             hxHr.text = fmt.format(java.util.Date(start)) + " – " + fmt.format(java.util.Date(end))
             hxHr.visibility = View.VISIBLE
             hxBarW.visibility = View.VISIBLE
-            (hxBar.layoutParams as? FrameLayout.LayoutParams)?.let { it.width = (u(360) * now.progress()).toInt().coerceAtLeast(u(4)); hxBar.layoutParams = it }
+            (hxBar.layoutParams as? FrameLayout.LayoutParams)?.let { it.width = (u(300) * now.progress()).toInt().coerceAtLeast(u(4)); hxBar.layoutParams = it }
             val nx = now.list.getOrNull(1)
             if (nx != null) {
                 val nk = Math.max(nx.title.lastIndexOf(" - "), nx.title.lastIndexOf(" | "))

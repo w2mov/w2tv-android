@@ -685,8 +685,6 @@ function heroHTML() {
     <div class="hxc"><div class="hxbg" id="hxbg"></div>
       <div class="hxt">
         <div class="hxprog" id="hxprog"></div>
-        <div class="hxnext" id="hxnext"></div>
-        <div class="hxbar" id="hxbarw"><i id="hxbar"></i></div>
         <div class="hxbtns">
           <button class="hxplay" data-nav data-live id="livebtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4l15 8-15 8z" fill="currentColor"/></svg><span id="livelbl">ASSISTIR AGORA</span></button>
           <button class="hxrb" data-nav id="hxlist" aria-label="Minha Lista">+</button>
@@ -695,6 +693,8 @@ function heroHTML() {
         <div class="hxinfo2">
           <div class="hxtags"><span class="hxtag ag" id="hxtag"></span><span class="hxtag pg" id="hxpg"></span><span class="hxtag hr" id="hxhr"></span></div>
           <h1 id="hxtitle">W2TV</h1>
+          <div class="hxbar" id="hxbarw"><i id="hxbar"></i></div>
+          <div class="hxnext" id="hxnext"></div>
         </div>
       </div>
     </div>
