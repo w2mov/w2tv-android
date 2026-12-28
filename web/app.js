@@ -308,7 +308,7 @@ async function home() {
   const mine = myList().map((m) => DATA.byId[m.id] || { ...m, live: "none" });
   QUEUES = { rec, top, cont, mine, live: lv ? [lv] : [] };
 
-  const tv = lv ? null : tv24Now();
+  const tv = null; // o canal 24h agora fica no destaque da capa
   let liveInner = `<div class="card live" data-nav data-live tabindex="0"><img src="${lv ? thumb(lv.id, true) : "img/live_card.jpg"}" alt="" onerror="this.onerror=null;this.src='${lv ? thumb(lv.id) : "img/live_card.jpg"}'">
       <div class="tv24" ${tv ? "" : "hidden"}><span class="tvb">${esc((tv && tv.name || "W2TV 24h").toUpperCase())} • AGORA</span>
       <b class="tvt">${tv ? esc(tv.cur.title) : ""}</b><i class="tvp"><i style="width:${tv ? Math.round(tv.progress * 100) : 0}%"></i></i></div>
@@ -562,7 +562,24 @@ function setNav(w) {
   ["home", "search", "list"].forEach((k) => { const t = $("#tab-" + k); if (t) t.classList.toggle("on", w === k); });
   $("#nav-home").classList.toggle("on", w === "home");
   $("#nav-search").classList.toggle("on", w === "search");
+  [["home", "#rail-home"], ["search", "#rail-search"], ["list", "#rail-list"]].forEach(([k, id]) => { const r = $(id); if (r) r.classList.toggle("on", w === k); });
 }
+/* menu lateral: abre com o mouse ou o seletor, escurece a tela */
+(() => {
+  const r = $("#rail"); if (!r) return;
+  const open = (on) => document.body.classList.toggle("railopen", on);
+  r.addEventListener("mouseenter", () => open(true));
+  r.addEventListener("mouseleave", () => open(r.contains(document.activeElement) && document.body.dataset.kbd === "1"));
+  r.addEventListener("focusin", () => open(true));
+  r.addEventListener("focusout", () => setTimeout(() => open(r.contains(document.activeElement) || r.matches(":hover")), 0));
+  r.addEventListener("click", (e) => {
+    const g = e.target.closest("[data-goto]");
+    if (!g) return;
+    e.preventDefault();
+    const go = () => { const c = $(".card.prog"); if (c) { focusEl(c); c.scrollIntoView({ block: "center", behavior: "smooth" }); } };
+    if (!$(".card.prog")) { location.hash = "#/"; setTimeout(go, 600); } else go();
+  });
+})();
 function route() {
   const h = location.hash || "#/";
   const m = /^#\/programa\/(\d+)/.exec(h);
@@ -673,7 +690,7 @@ function updateLiveUI() {
     }
   }
   if (QUEUES) QUEUES.live = lv ? [lv] : [];
-  if (card) { const tb = $(".tv24", card); if (tb) tb.hidden = !!lv || !tv24Now(); }
+
   if ($("#hero") && (!!lv) !== (HERO.slides[0] && HERO.slides[0].k === 0)) startHero();
 }
 setTimeout(() => refreshLive().catch(() => {}), 1500);

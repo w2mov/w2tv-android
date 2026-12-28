@@ -308,3 +308,33 @@ img{display:block}
 .tvp{display:block;width:200px;height:5px;border-radius:3px;background:#ffffff40;overflow:hidden}
 .tvp i{display:block;height:100%;background:#e50914}
 .hero.feat + .rows{padding-top:20px}
+
+/* ---------- menu lateral (tela larga, estilo Pluto TV) ---------- */
+#rail,#raildim{display:none}
+@media (min-width:900px){
+  #rail{position:fixed;left:0;top:0;bottom:0;z-index:35;width:88px;display:flex;flex-direction:column;justify-content:center;gap:10px;padding:0 16px;box-sizing:border-box;transition:width .2s,background .2s}
+  #rail .ri{display:flex;align-items:center;gap:18px;height:52px;padding:0 15px;border-radius:28px;color:#fff;font-size:19px;font-weight:600;white-space:nowrap;overflow:hidden}
+  #rail .ri .ico{flex:none;width:26px;height:26px;background:#fffd}
+  #rail .ri span{opacity:0;transition:opacity .15s}
+  #rail .ri.on .ico{background:var(--y)}
+  #rail .ri.on span{font-weight:800}
+  #rail .ri:hover,#rail .ri:focus-visible,#rail .ri.focus{background:var(--y);color:#000;outline:none}
+  #rail .ri:hover .ico,#rail .ri:focus-visible .ico,#rail .ri.focus .ico{background:#000}
+  body.railopen #rail{width:300px;background:linear-gradient(90deg,#080b12f2 55%,#080b1200)}
+  body.railopen #rail .ri span{opacity:1}
+  #raildim{display:block;position:fixed;inset:0;z-index:34;background:#000a;opacity:0;pointer-events:none;transition:opacity .2s}
+  body.railopen #raildim{opacity:1}
+  body.playing #rail,body.playing #raildim{display:none}
+  /* a barra de cima vira só logo + patrocinador + relógio por cima da capa */
+  #nav{position:absolute;left:88px;right:0;top:0;background:transparent;backdrop-filter:none;padding:0 3vw 0 32px;height:96px}
+  #nav nav{display:none}
+  #nav .sponsor{background:#0a0d18c0}
+  #clock{color:#fff;text-shadow:0 2px 8px #000}
+  #view{padding-left:88px}
+  .hero.feat{margin-left:-88px;height:min(66vh,640px)}
+  .hero.feat .fimg{width:78%;height:100%;aspect-ratio:auto}
+  .hero.feat::before{background:linear-gradient(90deg,#080b12 0,#080b12 22%,#080b12cc 34%,#080b1200 62%),linear-gradient(180deg,#080b1299 0,#080b1200 22%,#080b1200 60%,#080b12)}
+  .hero.feat .fcol{left:calc(88px + 32px);top:auto;bottom:70px}
+  .hero.feat h2{font-size:clamp(34px,3.2vw,52px);text-shadow:0 2px 12px #000}
+}
+@media (min-width:900px){#view{padding-top:96px}.hero.feat{margin-top:-96px}}
