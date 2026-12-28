@@ -2329,7 +2329,11 @@ class PlayerActivity : Activity() {
         // ao sair do app (botão Home, outro app), pausa o vídeo: o som não continua tocando escondido
         pausedByApp = curState == 1 || curState == 3
         if (pausedByApp) webView.evaluateJavascript("pauseV()", null)
-        if (Settings.resume && !curLive && curId.isNotEmpty() && curDur > 0.0 && curT > 5) Settings.saveResume(curId, curT.toInt())
+        if (Settings.resume && !curLive && curId.isNotEmpty() && curDur > 0.0) {
+            // mesma regra do salvamento normal: perto do fim conta como visto (não volta para o final)
+            if (curT > curDur - 20.0) Settings.clearResume(curId)
+            else if (curT >= 10.0) Settings.saveResume(curId, curT.toInt())
+        }
         super.onPause()
         webView.onPause()
         // "Continuar assistindo" da tela inicial da TV

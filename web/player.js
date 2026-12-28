@@ -207,9 +207,10 @@ function goTo(n) {
   const v = P.queue[P.i]; if (v && P.ready) saveWatch(v, P.cur, P.dur);
   P.i = n;
   $("#pload").classList.remove("off");
-  P.yt.loadVideoById(P.queue[n].id);
+  // continua de onde parou (menos no canal 24h, onde o próximo da grade sempre começa do início)
   const w = watch()[P.queue[n].id];
-  if (w && w.t > 15) setTimeout(() => { try { P.yt.seekTo(w.t, true); } catch (x) {} }, 600);
+  const start = !P.opts.tv24 && w && w.t > 15 ? w.t : 0;
+  P.yt.loadVideoById({ videoId: P.queue[n].id, startSeconds: start });
   updateBar();
   show(true);
 }
