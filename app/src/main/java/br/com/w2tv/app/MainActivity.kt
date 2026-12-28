@@ -51,6 +51,7 @@ class MainActivity : Activity() {
     private lateinit var liveImg: ImageView
     private lateinit var liveTitle: TextView
     private var liveVideoId: String? = null
+    private var liveRowWrap: View? = null
 
     // ---- destaque rotativo, patrocinador e canal 24h
     private class Slide(val kind: Int, val id: String?, val title: String, val badge: String, val meta: String)
@@ -253,11 +254,13 @@ class MainActivity : Activity() {
             setPadding(0, 0, 0, u(10))
         }
         content.addView(buildNav(), lp(MATCH, u(88)))
-        content.addView(buildHero(), lp(MATCH, if (portrait) heroImgH() + u(96) else u(352)))
+        content.addView(buildHero(), lp(MATCH, u(380)))
 
-        val (liveRow, liveCards) = makeRow(R.drawable.ic_live, "Ao Vivo", "Acompanhe nossa programação em tempo real")
+        val (liveRow, liveCards) = makeRow(R.drawable.ic_live, "Em breve", "As próximas lives da W2TV")
         liveRowCards = liveCards
-        liveCards.addView(buildLiveCard(), cardLp(u(502), u(126))) // formato da arte (4:1)
+        buildLiveCard() // o card antigo do Ao Vivo virou a capa; a fileira fica só para as lives "Em breve"
+        liveRowWrap = liveRow
+        liveRow.visibility = View.GONE
         content.addView(liveRow, lp(MATCH, WRAP))
 
         val (programsRow, programCards) = makeRow(R.drawable.ic_programs, "Programas", "Nossos programas, podcasts e entrevistas exclusivas")
@@ -766,8 +769,8 @@ class MainActivity : Activity() {
         val red = Color.rgb(229, 36, 43)
         val fg = if (st == 0) Color.WHITE else Color.BLACK
         label.text = when (st) {
-            0 -> "AO VIVO AGORA"
-            1 -> "ASSISTIR " + DataFeed.cfg().tv24Name.uppercase()
+            0 -> "ASSISTIR AO VIVO"
+            1 -> "ASSISTIR AGORA"
             else -> "ASSISTIR AO VIVO"
         }
         label.setTextColor(fg)
@@ -789,10 +792,13 @@ class MainActivity : Activity() {
         Thread {
             val cfg = DataFeed.cfg()
             val now = if (cfg.tv24On) try { Tv24.now(cfg) } catch (e: Exception) { null } else null
+            val heroId = if (curLiveOn) liveVideoId else now?.current?.id
+            val pi = try { progIndexOf(heroId) } catch (e: Exception) { -1 }
             runOnUiThread {
                 if (isFinishing) return@runOnUiThread
                 tv24Now = now
                 updateLiveButton()
+                fillHero(now, pi)
                 if (now == null || curLiveOn) { tv24Box.visibility = View.GONE; return@runOnUiThread }
                 tv24Title.text = now.current.title
                 (tv24Bar.layoutParams as? FrameLayout.LayoutParams)?.let {
@@ -823,21 +829,84 @@ class MainActivity : Activity() {
         }.start()
     }
 
+    // ---------- capa nova: card grande com o que está passando agora (live ou W2TV 24h)
+    private lateinit var hxBg: ImageView
+    private lateinit var hxTag: TextView
+    private lateinit var hxHr: TextView
+    private lateinit var hxProg: TextView
+    private lateinit var hxTitle: TextView
+    private lateinit var hxNext: TextView
+    private lateinit var hxBarW: FrameLayout
+    private lateinit var hxBar: View
+    private lateinit var hxList: TextView
+    private lateinit var hxInfo: TextView
+    private lateinit var hxPeek: ImageView
+    private var hxVideo: Video? = null
+    private var hxProgIdx = -1
+    private var hxBgId: String? = null
+    private var hxPeekId: String? = null
+    private var liveVideo: Video? = null
+
+    private fun pill(color: Int, txtColor: Int): TextView = TextView(this).apply {
+        setTextColor(txtColor)
+        typeface = Typeface.DEFAULT_BOLD
+        px(17)
+        letterSpacing = 0.03f
+        setPadding(u(12), u(5), u(12), u(5))
+        background = GradientDrawable().apply { setColor(color); cornerRadius = u(7).toFloat() }
+    }
+
+    private fun roundBtn(label: String, italic: Boolean, onClick: () -> Unit): TextView = TextView(this).apply {
+        text = label
+        gravity = Gravity.CENTER
+        typeface = if (italic) Typeface.create(Typeface.SERIF, Typeface.BOLD_ITALIC) else Typeface.DEFAULT
+        px(if (italic) 28 else 34)
+        isFocusable = true
+        isClickable = true
+        setTextColor(android.content.res.ColorStateList(
+            arrayOf(intArrayOf(android.R.attr.state_focused), intArrayOf()), intArrayOf(Color.BLACK, Color.WHITE)))
+        background = StateListDrawable().apply {
+            addState(intArrayOf(android.R.attr.state_focused), GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.WHITE) })
+            addState(intArrayOf(), GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.argb(46, 255, 255, 255)) })
+        }
+        setOnClickListener { onClick() }
+        setOnFocusChangeListener { v, f -> val sc = if (f) 1.1f else 1f; v.animate().scaleX(sc).scaleY(sc).setDuration(120).start() }
+    }
+
     private fun buildHeroBanner(): View {
-        val img = ImageView(this).apply {
-            setImageResource(R.drawable.hero_banner)
-            scaleType = ImageView.ScaleType.CENTER_CROP
+        val sw = resources.displayMetrics.widthPixels
+        val dark = Color.rgb(5, 7, 13)
+        val card = FrameLayout(this).apply { setBackgroundColor(dark) }
+        roundClip(card, u(22))
+        hxBg = ImageView(this).apply { scaleType = ImageView.ScaleType.CENTER_CROP; setImageResource(R.drawable.live_card) }
+        card.addView(hxBg, FrameLayout.LayoutParams(MATCH, MATCH).also { it.leftMargin = (sw * 0.30f).toInt() })
+        card.addView(View(this).apply {
+            background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(dark, dark, Color.argb(205, 5, 7, 13), Color.argb(40, 5, 7, 13), Color.TRANSPARENT))
+        }, FrameLayout.LayoutParams(MATCH, MATCH))
+        card.addView(View(this).apply {
+            background = GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP, intArrayOf(Color.argb(200, 5, 7, 13), Color.TRANSPARENT, Color.TRANSPARENT))
+        }, FrameLayout.LayoutParams(MATCH, MATCH))
+
+        hxTag = pill(Color.rgb(229, 36, 43), Color.WHITE)
+        hxHr = pill(Color.argb(40, 255, 255, 255), Color.rgb(214, 219, 230))
+        val tags = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            addView(hxTag, lp(WRAP, WRAP))
+            addView(hxHr, lp(WRAP, WRAP).also { it.leftMargin = u(10) })
         }
-        val playIcon = ImageView(this).apply {
-            setImageResource(R.drawable.ic_play)
-            setColorFilter(Color.BLACK)
+        hxProg = TextView(this).apply { setTextColor(yellow); typeface = Typeface.DEFAULT_BOLD; px(18); letterSpacing = 0.14f }
+        hxTitle = TextView(this).apply {
+            text = "W2TV"; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD; px(50)
+            maxLines = 2; ellipsize = TextUtils.TruncateAt.END; setLineSpacing(0f, 0.95f)
         }
-        val playLabel = TextView(this).apply {
-            text = "ASSISTIR AO VIVO"
-            setTextColor(Color.BLACK)
-            typeface = Typeface.DEFAULT_BOLD
-            px(33)
-        }
+        hxNext = TextView(this).apply { setTextColor(Color.rgb(195, 202, 216)); px(21); maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
+        hxBarW = FrameLayout(this).apply { background = GradientDrawable().apply { setColor(Color.argb(80, 255, 255, 255)); cornerRadius = u(3).toFloat() } }
+        hxBar = View(this).apply { background = GradientDrawable().apply { setColor(Color.rgb(229, 36, 43)); cornerRadius = u(3).toFloat() } }
+        hxBarW.addView(hxBar, FrameLayout.LayoutParams(u(4), MATCH))
+
+        // botão principal (o mesmo "liveButton" de antes: o controle começa nele)
+        val playIcon = ImageView(this).apply { setImageResource(R.drawable.ic_play); setColorFilter(Color.BLACK) }
+        val playLabel = TextView(this).apply { text = "ASSISTIR AGORA"; setTextColor(Color.BLACK); typeface = Typeface.DEFAULT_BOLD; px(25) }
         heroLiveLabel = playLabel
         heroLiveIcon = playIcon
         liveBtnState = -1
@@ -847,44 +916,125 @@ class MainActivity : Activity() {
             isFocusable = true
             isClickable = true
             background = liveButtonBg()
-            addView(playIcon, lp(u(34), u(34)))
-            val tl = lp(WRAP, WRAP)
-            tl.leftMargin = u(18)
-            addView(playLabel, tl)
-            setPadding(u(40), 0, u(44), 0)
+            setPadding(u(30), 0, u(36), 0)
+            addView(playIcon, lp(u(26), u(26)))
+            addView(playLabel, lp(WRAP, WRAP).also { it.leftMargin = u(14) })
             setOnClickListener { if (!curLiveOn && tv24Now != null) openTv24() else openPlayer(liveVideoId) }
-            setOnFocusChangeListener { v, focused ->
-                val sc = if (focused) 1.06f else 1f
-                v.animate().scaleX(sc).scaleY(sc).setDuration(120).start()
-            }
+            setOnFocusChangeListener { v, focused -> val sc = if (focused) 1.05f else 1f; v.animate().scaleX(sc).scaleY(sc).setDuration(120).start() }
         }
-        val sep = View(this).apply { setBackgroundColor(Color.argb(160, 255, 255, 255)) }
-        tagline = TextView(this).apply {
-            text = "Sinal ao vivo da W2TV"
-            setTextColor(Color.WHITE)
-            px(28)
-            setShadowLayer(8f, 0f, 2f, Color.BLACK)
+        hxList = roundBtn("+", false) {
+            val v = hxVideo ?: return@roundBtn
+            val on = MyList.toggle(v.id, v.title)
+            hxList.text = if (on) "✓" else "+"
+            Toast.makeText(this, if (on) "Adicionado à Minha Lista" else "Removido da Minha Lista", Toast.LENGTH_SHORT).show()
+            refreshMyList()
         }
-        val actions = LinearLayout(this).apply {
-            clipChildren = false
+        hxInfo = roundBtn("i", true) {
+            val i = hxProgIdx
+            if (i >= 0) { val (n, id) = Config.PLAYLISTS[i]; openProgram(n, id) }
+        }
+        val btns = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            addView(liveButton, lp(WRAP, u(72)))
-            val sl = lp(Math.max(2, u(2)), u(38))
-            sl.leftMargin = u(28)
-            sl.rightMargin = u(24)
-            addView(sep, sl)
-            addView(tagline)
-        }
-        return FrameLayout(this).apply {
             clipChildren = false
-            val ih = if (portrait) heroImgH() else u(262)
-            addView(img, FrameLayout.LayoutParams(MATCH, ih))
-            val al = FrameLayout.LayoutParams(WRAP, WRAP, Gravity.TOP or Gravity.START)
-            al.leftMargin = if (portrait) u(36) else u(62)
-            al.topMargin = ih - u(11)
-            addView(actions, al)
+            addView(liveButton, lp(WRAP, u(64)))
+            addView(hxList, lp(u(60), u(60)).also { it.leftMargin = u(16) })
+            addView(hxInfo, lp(u(60), u(60)).also { it.leftMargin = u(14) })
         }
+        val col = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            clipChildren = false
+            clipToPadding = false
+            addView(tags, lp(WRAP, WRAP))
+            addView(hxProg, lp(WRAP, WRAP).also { it.topMargin = u(14) })
+            addView(hxTitle, lp(MATCH, WRAP).also { it.topMargin = u(2) })
+            addView(hxNext, lp(MATCH, WRAP).also { it.topMargin = u(10) })
+            addView(hxBarW, lp(u(360), u(6)).also { it.topMargin = u(14) })
+            addView(btns, lp(WRAP, WRAP).also { it.topMargin = u(22) })
+        }
+        card.clipChildren = false
+        card.addView(col, FrameLayout.LayoutParams((sw * 0.48f).toInt(), WRAP, Gravity.BOTTOM or Gravity.START).also {
+            it.leftMargin = u(44); it.bottomMargin = u(32)
+        })
+
+        hxPeek = ImageView(this).apply { scaleType = ImageView.ScaleType.CENTER_CROP; alpha = 0.5f; setBackgroundColor(Color.rgb(20, 26, 38)) }
+        roundClip(hxPeek, u(22))
+        // os antigos (texto ao lado do botão): continuam existindo, mas escondidos
+        tagline = TextView(this).apply { visibility = View.GONE }
+        fillHero(null, -1)
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            clipChildren = false
+            clipToPadding = false
+            setPadding(u(62), u(8), 0, u(8))
+            addView(card, LinearLayout.LayoutParams(0, MATCH, 1f))
+            addView(hxPeek, LinearLayout.LayoutParams(u(200), MATCH).also { it.leftMargin = u(18) })
+        }
+    }
+
+    /** Preenche a capa com a live (se tiver) ou com o que está passando no W2TV 24h. */
+    private fun fillHero(now: Tv24.Now?, progIdx: Int) {
+        if (!::hxTitle.isInitialized) return
+        val lv = if (curLiveOn) liveVideo else null
+        val v = lv ?: now?.current
+        hxVideo = v
+        hxProgIdx = progIdx
+        if (v == null) {
+            hxTag.text = "W2TV"; hxHr.visibility = View.GONE; hxProg.text = ""
+            hxTitle.text = "Sinal ao vivo da W2TV"; hxNext.text = ""; hxBarW.visibility = View.GONE
+            hxInfo.visibility = View.GONE; hxPeek.visibility = View.GONE
+            return
+        }
+        val raw = v.title.trim()
+        val k = raw.lastIndexOf(" - ")
+        val t = if (k > 3) raw.substring(0, k) else raw
+        val p = if (progIdx >= 0) Config.PLAYLISTS[progIdx].first else if (k > 3) raw.substring(k + 3) else "W2TV"
+        hxProg.text = p.uppercase()
+        hxTitle.text = t
+        val fmt = java.text.SimpleDateFormat("HH:mm", java.util.Locale("pt", "BR"))
+        if (lv != null || now == null) {
+            hxTag.text = "● AO VIVO"
+            hxHr.visibility = View.GONE
+            hxBarW.visibility = View.GONE
+            hxNext.text = "Ao vivo agora no canal da W2TV"
+            hxPeek.visibility = View.GONE
+        } else {
+            hxTag.text = "● AGORA NO " + DataFeed.cfg().tv24Name.uppercase()
+            val start = now.startsAt[0]
+            val end = start + now.current.durationSec * 1000L
+            hxHr.text = fmt.format(java.util.Date(start)) + " – " + fmt.format(java.util.Date(end))
+            hxHr.visibility = View.VISIBLE
+            hxBarW.visibility = View.VISIBLE
+            (hxBar.layoutParams as? FrameLayout.LayoutParams)?.let { it.width = (u(360) * now.progress()).toInt().coerceAtLeast(u(4)); hxBar.layoutParams = it }
+            val nx = now.list.getOrNull(1)
+            if (nx != null) {
+                val nk = nx.title.lastIndexOf(" - ")
+                val nt = if (nk > 3) nx.title.substring(0, nk) else nx.title
+                val pre = "A seguir, às " + fmt.format(java.util.Date(end)) + ": "
+                hxNext.text = android.text.SpannableString(pre + nt).apply {
+                    setSpan(android.text.style.StyleSpan(Typeface.BOLD), pre.length, pre.length + nt.length, 0)
+                    setSpan(android.text.style.ForegroundColorSpan(Color.WHITE), pre.length, pre.length + nt.length, 0)
+                }
+                if (nx.id != hxPeekId) {
+                    hxPeekId = nx.id
+                    Thumbs.loadUrl("https://i.ytimg.com/vi/${nx.id}/hqdefault.jpg", null) { bmp -> hxPeek.setImageBitmap(bmp) }
+                }
+                hxPeek.visibility = View.VISIBLE
+            } else { hxNext.text = ""; hxPeek.visibility = View.GONE }
+        }
+        if (v.id != hxBgId) {
+            hxBgId = v.id
+            Thumbs.loadUrl("https://i.ytimg.com/vi/${v.id}/maxresdefault.jpg", "https://i.ytimg.com/vi/${v.id}/hqdefault.jpg") { bmp -> hxBg.setImageBitmap(bmp) }
+        }
+        hxList.text = if (MyList.has(v.id)) "✓" else "+"
+        hxInfo.visibility = if (progIdx >= 0) View.VISIBLE else View.GONE
+    }
+
+    /** Em qual programa (playlist) está o vídeo. Bloqueante: chame em thread. */
+    private fun progIndexOf(id: String?): Int {
+        if (id == null) return -1
+        Config.PLAYLISTS.forEachIndexed { i, (_, pl) -> if (pl.isNotBlank() && DataFeed.playlist(pl).any { it.id == id }) return i }
+        return -1
     }
 
     /** Em pé: a arte do topo inteira na largura da tela (formato 6,85:1). */
@@ -893,14 +1043,14 @@ class MainActivity : Activity() {
     private fun liveButtonBg(fill: Int = yellow): StateListDrawable {
         fun box(stroke: Int, w: Int): GradientDrawable = GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
-            cornerRadius = u(36).toFloat()
+            cornerRadius = u(16).toFloat()
             setColor(fill)
             if (w > 0) setStroke(w, stroke)
         }
         return StateListDrawable().apply {
             addState(
                 intArrayOf(android.R.attr.state_focused),
-                ringBg(fill, Color.WHITE, u(36), Math.max(3, u(4)), Math.max(2, u(3)))
+                ringBg(fill, Color.WHITE, u(16), Math.max(3, u(4)), Math.max(2, u(3)))
             )
             addState(intArrayOf(), box(0, 0))
         }
@@ -1615,6 +1765,7 @@ class MainActivity : Activity() {
         if (live) {
             val lv = info.liveVideo
             liveVideoId = lv?.id
+            liveVideo = lv
             if (lv != null && lv.title.isNotBlank()) {
                 liveTitle.text = lv.title
                 liveTitle.visibility = View.VISIBLE
@@ -1646,6 +1797,7 @@ class MainActivity : Activity() {
             tagline.setTextColor(Color.WHITE)
             liveBadge.visibility = View.GONE
             liveVideoId = null
+            liveVideo = null
             liveTitle.visibility = View.GONE
             if (shownLiveThumb != null) {
                 shownLiveThumb = null
@@ -1675,6 +1827,7 @@ class MainActivity : Activity() {
             liveRowCards.addView(c, cardLp(u(340), u(120)))
             upcomingViews.add(c)
         }
+        liveRowWrap?.visibility = if (upcomingViews.isEmpty()) View.GONE else View.VISIBLE
     }
 
     private fun buildUpcomingCard(v: Video): View {

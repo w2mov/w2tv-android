@@ -314,7 +314,8 @@ async function home() {
       <b class="tvt">${tv ? esc(tv.cur.title) : ""}</b><i class="tvp"><i style="width:${tv ? Math.round(tv.progress * 100) : 0}%"></i></i></div>
       ${lv ? '<span class="badge live">AO VIVO AGORA</span>' : ""}<div class="play"></div>
       <div class="ttl">${lv ? esc(lv.title) : "Sinal ao vivo da W2TV"}</div></div>`;
-  up.forEach((v) => (liveInner += `<div class="card" data-nav tabindex="0" data-upcoming="${v.id}"><img loading="lazy" src="${thumb(v.id)}" alt="">
+  let upInner = "";
+  up.forEach((v) => (upInner += `<div class="card" data-nav tabindex="0" data-upcoming="${v.id}"><img loading="lazy" src="${thumb(v.id)}" alt="">
       <span class="badge">EM BREVE • ${new Date(v.start).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</span>
       <div class="ttl">${esc(v.title)}</div></div>`));
 
@@ -325,11 +326,9 @@ async function home() {
       <button class="livebtn" data-nav data-hero id="livebtn"><i class="ico pi" style="--ico:url(img/ic_play.png)"></i><span id="fbtn">ASSISTIR</span></button>
       <div class="fdots" id="fdots"></div></div></div>
     <div class="rows">` : `
-    <div class="hero"><div class="act">
-      <button class="livebtn${liveNow() ? " onair" : ""}" data-nav data-live id="livebtn"><i class="ico pi" style="--ico:url(img/ic_play.png)"></i><span id="livelbl">${liveBtnLabel()}</span></button>
-      <span class="tag">${lv ? "Ao vivo agora: " + esc(lv.title) : "Sinal ao vivo da W2TV"}</span></div></div>
-    <div class="rows">`) + `
-      ${row("live", "Ao Vivo", "Acompanhe nossa programação em tempo real", liveInner)}
+    ${heroHTML()}
+    <div class="rows hxrows">`) + `
+      ${up.length ? row("live", "Em breve", "As próximas lives da W2TV", upInner) : ""}
       ${row("programs", "Programas", "Nossos programas, podcasts e entrevistas exclusivas",
         PROGRAMS.filter((p) => p.list).map((p, i) => `<a class="card prog" data-nav href="#/programa/${i}" tabindex="0"><picture><source media="(max-width:800px) and (orientation:portrait)" srcset="${p.img.replace("prog_", "poster_")}"><img src="${p.img}" alt="${esc(p.name)}"></picture></a>`).join(""))}
       ${cont.length ? row("play", "Continuar assistindo", "Retome de onde você parou", cont.map((v) => videoCard(v, "cont")).join("")) : ""}
@@ -338,6 +337,7 @@ async function home() {
       ${mine.length ? row("play", "Minha Lista", "Os vídeos que você salvou", mine.map((v) => videoCard(v, "mine")).join("")) : ""}
     </div>`;
   wireRows();
+  fillHero();
   if (wide) startHero();
   // no celular (toque) não deixa o botão já selecionado com contorno
   restoreFocus() || (matchMedia("(hover: hover)").matches && focusEl($("#livebtn"), true));
@@ -656,6 +656,82 @@ async function refreshLive() {
   updateLiveUI();
   if (!had && r) toast("A W2TV está AO VIVO agora!");
 }
+/* ---------- capa: card grande com o que está passando agora (live ou W2TV 24h) ---------- */
+function heroHTML() {
+  return `<section class="hx" id="hx"><div class="hxtrack">
+    <div class="hxc"><div class="hxbg" id="hxbg"></div>
+      <div class="hxt">
+        <div class="hxtags"><span class="hxtag ag" id="hxtag"></span><span class="hxtag hr" id="hxhr"></span></div>
+        <div class="hxprog" id="hxprog"></div>
+        <h1 id="hxtitle">W2TV</h1>
+        <div class="hxnext" id="hxnext"></div>
+        <div class="hxbar" id="hxbarw"><i id="hxbar"></i></div>
+        <div class="hxbtns">
+          <button class="hxplay" data-nav data-live id="livebtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4l15 8-15 8z" fill="currentColor"/></svg><span id="livelbl">ASSISTIR AGORA</span></button>
+          <button class="hxrb" data-nav id="hxlist" aria-label="Minha Lista">+</button>
+          <button class="hxrb hxi" data-nav id="hxinfo" aria-label="Ver o programa">i</button>
+        </div>
+      </div>
+    </div>
+    <div class="hxpeek" id="hxpeek" data-live></div>
+  </div></section>`;
+}
+// "GERALDO RODRIGUES - W2CAST" → título "GERALDO RODRIGUES", programa "W2CAST"
+function progOf(v) {
+  for (let i = 0; i < PROGRAMS.length; i++) { const ids = DATA.lists[PROGRAMS[i].list] || []; if (ids.includes(v.id)) return i; }
+  return -1;
+}
+function splitTitle(v) {
+  const t = (v.title || "").trim(), k = t.lastIndexOf(" - ");
+  const pi = progOf(v);
+  if (k > 3) return { t: t.slice(0, k), p: pi >= 0 ? PROGRAMS[pi].name : t.slice(k + 3), pi };
+  return { t, p: pi >= 0 ? PROGRAMS[pi].name : "W2TV", pi };
+}
+const hhmm = (ms) => new Date(ms).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+let HX = null; // vídeo que está na capa
+function fillHero() {
+  if (!$("#hx")) return;
+  const lv = liveNow(), n = lv ? null : tv24Now();
+  const v = lv || (n && n.cur);
+  HX = v || null;
+  $("#hx").classList.toggle("onair", !!lv);
+  if (!v) { $("#hxtag").textContent = "W2TV"; $("#hxtitle").textContent = "Sinal ao vivo da W2TV"; $("#hxbg").style.backgroundImage = "url(img/live_card.jpg)"; return; }
+  const s = splitTitle(v);
+  $("#hxtag").textContent = lv ? "● AO VIVO" : "● AGORA NO " + n.name.toUpperCase();
+  $("#hxprog").textContent = s.p.toUpperCase();
+  $("#hxtitle").textContent = s.t;
+  $("#livelbl").textContent = lv ? "ASSISTIR AO VIVO" : "ASSISTIR AGORA";
+  if (lv) {
+    $("#hxhr").hidden = true; $("#hxbarw").hidden = true;
+    $("#hxnext").textContent = "Ao vivo agora no canal da W2TV";
+    $("#hxpeek").style.backgroundImage = "";
+  } else {
+    const start = Date.now() - n.offset * 1000, end = start + n.cur.dur * 1000, nx = n.list[1];
+    $("#hxhr").hidden = false; $("#hxbarw").hidden = false;
+    $("#hxhr").textContent = hhmm(start) + " – " + hhmm(end);
+    $("#hxbar").style.width = Math.round(n.progress * 100) + "%";
+    $("#hxnext").innerHTML = nx ? `A seguir, às ${hhmm(end)}: <b>${esc(splitTitle(nx).t)}</b>` : "";
+    $("#hxpeek").style.backgroundImage = nx ? `url(${thumb(nx.id)})` : "";
+  }
+  const bg = $("#hxbg"), want = thumb(v.id, true);
+  if (bg.dataset.id !== v.id) {
+    bg.dataset.id = v.id;
+    // maxres nem sempre existe: testa e cai para a hq
+    const im = new Image();
+    im.onload = () => { bg.style.backgroundImage = `url(${im.naturalWidth > 200 ? want : thumb(v.id)})`; };
+    im.onerror = () => { bg.style.backgroundImage = `url(${thumb(v.id)})`; };
+    im.src = want;
+  }
+  const inL = myList().some((x) => x.id === v.id);
+  $("#hxlist").textContent = inL ? "✓" : "+";
+  $("#hxlist").classList.toggle("on", inL);
+  $("#hxinfo").hidden = s.pi < 0;
+}
+document.addEventListener("click", (e) => {
+  if (e.target.closest("#hxlist")) { e.preventDefault(); if (HX) { toggleList(HX); fillHero(); } }
+  if (e.target.closest("#hxinfo")) { e.preventDefault(); if (HX) { const pi = progOf(HX); if (pi >= 0) location.hash = "#/programa/" + pi; } }
+});
+
 // botão da capa: "AO VIVO AGORA" na live; fora dela, o nome do canal 24h
 function liveBtnLabel() {
   if (liveNow()) return "AO VIVO AGORA";
@@ -663,8 +739,7 @@ function liveBtnLabel() {
 }
 function updateLiveUI() {
   const lv = liveNow();
-  const lb = $("#livelbl");
-  if (lb) { lb.textContent = liveBtnLabel(); $("#livebtn").classList.toggle("onair", !!lv); }
+  fillHero();
   const tag = $(".hero .tag");
   if (tag) tag.textContent = lv ? "Ao vivo agora: " + lv.title : "Sinal ao vivo da W2TV";
   const card = $(".card.live[data-live]");
@@ -698,6 +773,7 @@ async function refreshRecent() {
 setInterval(() => { refreshRecent().catch(() => {}); }, 300000);
 // card do canal 24h: atualiza o que está passando a cada minuto
 setInterval(() => {
+  fillHero();
   const b = $(".card.live .tv24"); if (!b || liveNow()) return;
   const n = tv24Now(); if (!n) return;
   $(".tvt", b).textContent = n.cur.title; $(".tvp i", b).style.width = Math.round(n.progress * 100) + "%";
