@@ -51,6 +51,28 @@ class MainActivity : Activity() {
     private lateinit var liveImg: ImageView
     private lateinit var liveTitle: TextView
     private var liveVideoId: String? = null
+
+    // ---- destaque rotativo, patrocinador e canal 24h
+    private class Slide(val kind: Int, val id: String?, val title: String, val badge: String, val meta: String)
+    private var slides: List<Slide> = emptyList()
+    private var slideIdx = 0
+    private var heroFeat: FrameLayout? = null
+    private lateinit var featImg: ImageView
+    private lateinit var heroBadge: TextView
+    private lateinit var heroTitle: TextView
+    private lateinit var heroMeta: TextView
+    private lateinit var heroDots: LinearLayout
+    private lateinit var heroBtnLabel: TextView
+    private lateinit var navSponsor: LinearLayout
+    private lateinit var tv24Box: LinearLayout
+    private lateinit var tv24Title: TextView
+    private lateinit var tv24Bar: View
+    private var tv24Now: Tv24.Now? = null
+    private var curLiveOn = false
+    private val rotateR = Runnable { nextSlide() }
+    private val tv24TickR = object : Runnable {
+        override fun run() { refreshTv24(); handler.postDelayed(this, 60_000L) }
+    }
     private var prewarmed = false
     private lateinit var continueWrap: View
     private lateinit var continueRow: LinearLayout
@@ -442,6 +464,17 @@ class MainActivity : Activity() {
             l3.leftMargin = u(26)
             addView(settings, l3)
             addView(View(this@MainActivity), lp(0, 1).also { it.weight = 1f })
+            navSponsor = LinearLayout(this@MainActivity).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(u(16), u(8), u(12), u(8))
+                background = GradientDrawable().apply {
+                    setColor(Color.argb(255, 22, 26, 40)); cornerRadius = u(12).toFloat()
+                    setStroke(Math.max(1, u(1)), Color.argb(60, 255, 255, 255))
+                }
+                visibility = View.GONE
+            }
+            addView(navSponsor, lp(WRAP, WRAP).also { it.rightMargin = u(30) })
             addView(clock)
         }
     }
@@ -502,7 +535,265 @@ class MainActivity : Activity() {
     }
 
     // ---- capa com botão ASSISTIR AO VIVO
-    private fun buildHero(): View {
+    private fun buildHero(): View = if (portrait) buildHeroBanner() else buildHeroFeatured()
+
+    /**
+     * Destaque rotativo (TV): à direita a capa do vídeo, à esquerda selo, título e o botão.
+     * Troca sozinho a cada 8 s: canal 24h/live, último episódio e o último de cada programa.
+     */
+    private fun buildHeroFeatured(): View {
+        val h = u(352)
+        val imgW = h * 16 / 9
+        featImg = ImageView(this).apply {
+            setImageResource(R.drawable.hero_banner)
+            scaleType = ImageView.ScaleType.CENTER_CROP
+        }
+        val fadeL = View(this).apply {
+            background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(bg, Color.argb(0, 8, 11, 18)))
+        }
+        val fadeB = View(this).apply {
+            background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(Color.argb(0, 8, 11, 18), bg))
+        }
+        heroBadge = TextView(this).apply {
+            setTextColor(Color.BLACK)
+            typeface = Typeface.DEFAULT_BOLD
+            px(18)
+            letterSpacing = 0.06f
+            setPadding(u(12), u(5), u(12), u(5))
+            background = GradientDrawable().apply { setColor(yellow); cornerRadius = u(6).toFloat() }
+        }
+        heroTitle = TextView(this).apply {
+            setTextColor(Color.WHITE)
+            typeface = Typeface.DEFAULT_BOLD
+            px(44)
+            maxLines = 2
+            ellipsize = TextUtils.TruncateAt.END
+            setLineSpacing(0f, 0.95f)
+        }
+        heroMeta = TextView(this).apply {
+            setTextColor(muted)
+            px(22)
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+        }
+        val playIcon = ImageView(this).apply {
+            setImageResource(R.drawable.ic_play)
+            setColorFilter(Color.BLACK)
+        }
+        heroBtnLabel = TextView(this).apply {
+            text = "ASSISTIR AO VIVO"
+            setTextColor(Color.BLACK)
+            typeface = Typeface.DEFAULT_BOLD
+            px(30)
+        }
+        liveButton = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            isFocusable = true
+            isClickable = true
+            background = liveButtonBg()
+            setPadding(u(40), 0, u(44), 0)
+            addView(playIcon, lp(u(30), u(30)))
+            addView(heroBtnLabel, lp(WRAP, WRAP).also { it.leftMargin = u(16) })
+            setOnClickListener { heroAction() }
+            setOnFocusChangeListener { v, focused ->
+                val sc = if (focused) 1.06f else 1f
+                v.animate().scaleX(sc).scaleY(sc).setDuration(120).start()
+            }
+        }
+        tagline = TextView(this) // usado pela live; aqui o selo e o título fazem esse papel
+        heroDots = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val col = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            clipChildren = false
+            addView(heroBadge, lp(WRAP, WRAP))
+            addView(heroTitle, lp(MATCH, WRAP).also { it.topMargin = u(12) })
+            addView(heroMeta, lp(MATCH, WRAP).also { it.topMargin = u(8) })
+            addView(liveButton, lp(WRAP, u(68)).also { it.topMargin = u(20) })
+            addView(heroDots, lp(WRAP, u(16)).also { it.topMargin = u(18) })
+        }
+        heroTitle.text = "W2TV"
+        heroBadge.text = "AO VIVO"
+        heroMeta.text = "Sinal ao vivo da W2TV"
+        return FrameLayout(this).apply {
+            clipChildren = false
+            setBackgroundColor(bg)
+            addView(featImg, FrameLayout.LayoutParams(imgW, h, Gravity.END or Gravity.TOP))
+            addView(fadeL, FrameLayout.LayoutParams(u(300), h, Gravity.END or Gravity.TOP).also { it.rightMargin = imgW - u(300) })
+            addView(fadeB, FrameLayout.LayoutParams(MATCH, u(70), Gravity.BOTTOM))
+            addView(col, FrameLayout.LayoutParams(u(760), WRAP, Gravity.START or Gravity.TOP).also {
+                it.leftMargin = u(62); it.topMargin = u(26)
+            })
+            heroFeat = this
+        }
+    }
+
+    private fun heroAction() {
+        val sl = slides.getOrNull(slideIdx)
+        when {
+            sl == null || sl.kind == 0 -> openPlayer(liveVideoId)
+            sl.kind == 1 -> openTv24()
+            else -> openPlayer(sl.id, recentAll.takeIf { list -> list.any { it.id == sl.id } })
+        }
+    }
+
+    private fun showSlide(i: Int, anim: Boolean) {
+        val sl = slides.getOrNull(i) ?: return
+        slideIdx = i
+        heroBadge.text = sl.badge
+        heroBadge.background = GradientDrawable().apply {
+            setColor(if (sl.kind == 0) Color.rgb(214, 32, 32) else yellow); cornerRadius = u(6).toFloat()
+        }
+        heroBadge.setTextColor(if (sl.kind == 0) Color.WHITE else Color.BLACK)
+        heroTitle.text = sl.title
+        heroMeta.text = sl.meta
+        heroBtnLabel.text = when (sl.kind) { 0 -> "ASSISTIR AO VIVO"; 1 -> "ASSISTIR AGORA"; else -> "ASSISTIR" }
+        heroDots.removeAllViews()
+        for (k in slides.indices) {
+            heroDots.addView(View(this).apply {
+                background = GradientDrawable().apply {
+                    setColor(if (k == i) yellow else Color.argb(90, 255, 255, 255)); cornerRadius = u(4).toFloat()
+                }
+            }, lp(if (k == i) u(46) else u(12), u(7)).also { it.rightMargin = u(8) })
+        }
+        val id = sl.id
+        if (id != null) {
+            if (anim) featImg.animate().alpha(0.15f).setDuration(180).start()
+            Thumbs.loadUrl("https://i.ytimg.com/vi/$id/maxresdefault.jpg", "https://i.ytimg.com/vi/$id/hqdefault.jpg") { bmp ->
+                if (slides.getOrNull(slideIdx)?.id != id) return@loadUrl
+                featImg.setImageBitmap(bmp)
+                featImg.animate().alpha(1f).setDuration(300).start()
+            }
+        } else {
+            featImg.setImageResource(R.drawable.hero_banner); featImg.alpha = 1f
+        }
+        handler.removeCallbacks(rotateR)
+        if (slides.size > 1) handler.postDelayed(rotateR, 8_000L)
+    }
+
+    private fun nextSlide() {
+        if (!running || slides.size < 2) return
+        showSlide((slideIdx + 1) % slides.size, true)
+    }
+
+    /** Monta os destaques (em thread: lê a lista do site). */
+    private fun rebuildSlides() {
+        if (heroFeat == null) return
+        val liveOn = curLiveOn
+        val liveId = liveVideoId
+        Thread {
+            val list = ArrayList<Slide>()
+            val cfg = DataFeed.cfg()
+            if (liveOn) {
+                val t = liveId?.let { DataFeed.find(it)?.title } ?: "W2TV ao vivo"
+                list.add(Slide(0, liveId, t, "● AO VIVO AGORA", "Transmissão ao vivo da W2TV"))
+            } else if (cfg.tv24On) {
+                val now = try { Tv24.now(cfg) } catch (e: Exception) { null }
+                if (now != null) {
+                    val next = now.list.getOrNull(1)
+                    list.add(Slide(1, now.current.id, now.current.title, cfg.tv24Name.uppercase() + " • NO AR",
+                        "Termina em ${now.remainingMin()} min" + (next?.let { "  •  A seguir: " + it.title } ?: "")))
+                }
+            }
+            val seen = HashSet<String>()
+            list.forEach { it.id?.let { id -> seen.add(id) } }
+            val recent = try { DataFeed.recent(5) } catch (e: Exception) { emptyList() }
+            recent.firstOrNull()?.let {
+                if (seen.add(it.id)) list.add(Slide(2, it.id, it.title, "NOVO EPISÓDIO", metaOf(it)))
+            }
+            for ((name, pid) in Config.PLAYLISTS) {
+                if (list.size >= 5 || pid.isBlank()) continue
+                val v = try {
+                    DataFeed.playlist(pid).maxByOrNull { YouTubeFeed.parseIso(it.published) }
+                } catch (e: Exception) { null } ?: continue
+                if (seen.add(v.id)) list.add(Slide(2, v.id, v.title, name.uppercase(), metaOf(v)))
+            }
+            runOnUiThread {
+                if (isFinishing || list.isEmpty()) return@runOnUiThread
+                val keep = slides.getOrNull(slideIdx)?.id
+                slides = list
+                val idx = list.indexOfFirst { it.id == keep }.takeIf { it >= 0 && !liveOn } ?: 0
+                showSlide(idx, false)
+            }
+        }.start()
+    }
+
+    private fun metaOf(v: Video): String {
+        val d = v.durationSec
+        val dur = if (d >= 3600) "${d / 3600}h ${(d % 3600) / 60}min" else if (d > 0) "${d / 60} min" else ""
+        val t = YouTubeFeed.parseIso(v.published)
+        val date = if (t > 0) java.text.SimpleDateFormat("dd/MM/yyyy", java.util.Locale("pt", "BR")).format(java.util.Date(t)) else ""
+        return listOf(dur, date).filter { it.isNotEmpty() }.joinToString("  •  ")
+    }
+
+    /** Patrocinador na barra de cima (logo vinda do site). */
+    private fun loadSponsor() {
+        val c = DataFeed.cfg()
+        if (!c.sponsorOn || c.sponsorImg.isEmpty()) { navSponsor.visibility = View.GONE; return }
+        SponsorImg.load(this, c.sponsorImg) { bmp ->
+            if (isFinishing) return@load
+            navSponsor.removeAllViews()
+            navSponsor.addView(TextView(this).apply {
+                text = c.sponsorLabel.uppercase()
+                setTextColor(muted)
+                typeface = Typeface.DEFAULT_BOLD
+                px(15)
+                letterSpacing = 0.12f
+            })
+            val h = u(32)
+            val w = (h * bmp.width / Math.max(1, bmp.height)).coerceAtMost(u(240))
+            navSponsor.addView(ImageView(this).apply {
+                setImageBitmap(bmp)
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                contentDescription = c.sponsorName
+            }, lp(w, h).also { it.leftMargin = u(12) })
+            navSponsor.visibility = View.VISIBLE
+        }
+    }
+
+    /** Card "W2TV 24h • Agora" na fileira Ao Vivo (quando não tem live). */
+    private fun refreshTv24() {
+        if (!::tv24Box.isInitialized) return
+        Thread {
+            val cfg = DataFeed.cfg()
+            val now = if (cfg.tv24On) try { Tv24.now(cfg) } catch (e: Exception) { null } else null
+            runOnUiThread {
+                if (isFinishing) return@runOnUiThread
+                tv24Now = now
+                if (now == null || curLiveOn) { tv24Box.visibility = View.GONE; return@runOnUiThread }
+                tv24Title.text = now.current.title
+                (tv24Bar.layoutParams as? FrameLayout.LayoutParams)?.let {
+                    it.width = (u(220) * now.progress()).toInt().coerceAtLeast(u(4)); tv24Bar.layoutParams = it
+                }
+                tv24Box.visibility = View.VISIBLE
+            }
+        }.start()
+    }
+
+    /** Abre o canal 24h no ponto da grade de agora. */
+    private fun openTv24() {
+        Thread {
+            val cfg = DataFeed.cfg()
+            val now = try { Tv24.now(cfg) } catch (e: Exception) { null }
+            runOnUiThread {
+                if (isFinishing) return@runOnUiThread
+                if (now == null) { openPlayer(null); return@runOnUiThread }
+                val intent = Intent(this, PlayerActivity::class.java)
+                intent.putExtra(PlayerActivity.EXTRA_VIDEO_ID, now.current.id)
+                intent.putExtra(PlayerActivity.EXTRA_QUEUE_IDS, now.list.map { it.id }.toTypedArray())
+                intent.putExtra(PlayerActivity.EXTRA_QUEUE_TITLES, now.list.map { it.title }.toTypedArray())
+                intent.putExtra(PlayerActivity.EXTRA_QUEUE_TIMES, now.times().toTypedArray())
+                intent.putExtra(PlayerActivity.EXTRA_START_SEC, now.offsetSec)
+                intent.putExtra(PlayerActivity.EXTRA_TV24, true)
+                startActivity(intent)
+            }
+        }.start()
+    }
+
+    private fun buildHeroBanner(): View {
         val img = ImageView(this).apply {
             setImageResource(R.drawable.hero_banner)
             scaleType = ImageView.ScaleType.CENTER_CROP
@@ -746,8 +1037,42 @@ class MainActivity : Activity() {
             )
             visibility = View.GONE
         }
-        val card = makeCard(u(12), { openPlayer(liveVideoId) })
+        val card = makeCard(u(12), { if (!curLiveOn && tv24Now != null) openTv24() else openPlayer(liveVideoId) })
         card.addView(img, FrameLayout.LayoutParams(MATCH, MATCH))
+        // canal 24h: "W2TV 24h • Agora" + título + barrinha de progresso
+        tv24Title = TextView(this).apply {
+            setTextColor(Color.WHITE)
+            typeface = Typeface.DEFAULT_BOLD
+            px(22)
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+        }
+        val barBg = FrameLayout(this).apply {
+            background = GradientDrawable().apply { setColor(Color.argb(80, 255, 255, 255)); cornerRadius = u(3).toFloat() }
+        }
+        tv24Bar = View(this).apply {
+            background = GradientDrawable().apply { setColor(Color.rgb(229, 9, 20)); cornerRadius = u(3).toFloat() }
+        }
+        barBg.addView(tv24Bar, FrameLayout.LayoutParams(u(4), MATCH))
+        tv24Box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(u(18), 0, u(18), 0)
+            background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+                intArrayOf(Color.argb(240, 6, 9, 20), Color.argb(200, 6, 9, 20), Color.argb(40, 6, 9, 20)))
+            addView(TextView(this@MainActivity).apply {
+                text = DataFeed.cfg().tv24Name.uppercase() + "  •  AGORA"
+                setTextColor(Color.WHITE)
+                typeface = Typeface.DEFAULT_BOLD
+                px(16)
+                setPadding(u(10), u(3), u(10), u(3))
+                background = GradientDrawable().apply { setColor(Color.rgb(229, 9, 20)); cornerRadius = u(5).toFloat() }
+            }, lp(WRAP, WRAP))
+            addView(tv24Title, lp(MATCH, WRAP).also { it.topMargin = u(8) })
+            addView(barBg, lp(u(220), u(6)).also { it.topMargin = u(10) })
+            visibility = View.GONE
+        }
+        card.addView(tv24Box, FrameLayout.LayoutParams(MATCH, MATCH))
         card.addView(liveTitle, FrameLayout.LayoutParams(MATCH, WRAP, Gravity.TOP))
         val bl = FrameLayout.LayoutParams(WRAP, WRAP, Gravity.BOTTOM or Gravity.START)
         bl.leftMargin = u(16)
@@ -1203,6 +1528,10 @@ class MainActivity : Activity() {
         }
         refreshContinue()
         refreshMyList()
+        handler.removeCallbacks(tv24TickR)
+        handler.postDelayed(tv24TickR, 60_000L)
+        if (slides.size > 1) { handler.removeCallbacks(rotateR); handler.postDelayed(rotateR, 8_000L) }
+        if (videosLoaded) refreshTv24()
         if (!videosLoaded) loadVideos()
         if (!topLoaded) loadTop()
     }
@@ -1211,6 +1540,8 @@ class MainActivity : Activity() {
         super.onPause()
         running = false
         handler.removeCallbacks(liveCheck)
+        handler.removeCallbacks(rotateR)
+        handler.removeCallbacks(tv24TickR)
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
@@ -1285,6 +1616,11 @@ class MainActivity : Activity() {
             hideLiveAlert()
         }
         lastLive = live
+        if (curLiveOn != live || (live && slides.firstOrNull()?.id != liveVideoId)) {
+            curLiveOn = live
+            rebuildSlides()
+            refreshTv24()
+        }
     }
 
     // ---------- próximas lives ("Em breve"), lidas pela API
@@ -1404,6 +1740,9 @@ class MainActivity : Activity() {
                 loadingVideos = false
                 if (isFinishing) return@runOnUiThread
                 PlayerWarmup.start(this, result?.firstOrNull()?.id)
+                loadSponsor()
+                rebuildSlides()
+                refreshTv24()
                 if (result == null) {
                     ErrorLog.log("Rede", "Sem conexão ao carregar Últimos Vídeos")
                     if (recentAll.isEmpty()) {

@@ -295,6 +295,9 @@ class PlayerActivity : Activity() {
         const val EXTRA_PLAYLIST_ID = "playlist_id" // toca a playlist inteira (programa)
         const val EXTRA_QUEUE_IDS = "queue_ids" // fila de vídeos (ex.: Últimos Vídeos, Top 10)
         const val EXTRA_QUEUE_TITLES = "queue_titles"
+        const val EXTRA_START_SEC = "start_sec"       // começa neste ponto do 1º vídeo (canal 24h)
+        const val EXTRA_TV24 = "tv24"                 // tocando o canal W2TV 24h
+        const val EXTRA_QUEUE_TIMES = "queue_times"   // horário de cada vídeo da grade (canal 24h)
         private const val READY_TIMEOUT_MS = 20_000L
         private const val OVERLAY_HIDE_MS = 5_000L
         private const val SEEK_APPLY_MS = 450L
@@ -381,6 +384,16 @@ class PlayerActivity : Activity() {
     private val hideOverlayR = Runnable { hideOverlay() }
     private val hideSeekToastR = Runnable { seekToast.visibility = View.GONE }
     private lateinit var msgView: TextView
+
+    // ---- canal 24h, patrocinador e pular abertura
+    private var tv24 = false
+    private var tv24Name = "W2TV 24h"
+    private var startSec = 0
+    private var queueTimes = arrayOf<String>()
+    private lateinit var sponsorBox: LinearLayout
+    private lateinit var skipIntroBtn: TextView
+    private var introEnd = 0
+    private var introFor = ""
 
     // ---- fileira "vídeos desta lista" embaixo do player (aparece um pedaço com os botões; ↓ abre)
     private lateinit var bottomBarV: LinearLayout
@@ -480,6 +493,11 @@ class PlayerActivity : Activity() {
         playlistId = intent.getStringExtra(EXTRA_PLAYLIST_ID)
         queueIds = intent.getStringArrayExtra(EXTRA_QUEUE_IDS) ?: emptyArray()
         queueTitles = intent.getStringArrayExtra(EXTRA_QUEUE_TITLES) ?: emptyArray()
+        tv24 = intent.getBooleanExtra(EXTRA_TV24, false)
+        startSec = intent.getIntExtra(EXTRA_START_SEC, 0)
+        queueTimes = intent.getStringArrayExtra(EXTRA_QUEUE_TIMES) ?: emptyArray()
+        tv24Name = DataFeed.cfg().tv24Name
+        loadSponsor()
         if (queueIds.isNotEmpty() && queueIds[0] == videoId) {
             queueIndex = 0
             curTitle = queueTitles.getOrNull(0) ?: ""
@@ -660,6 +678,19 @@ class PlayerActivity : Activity() {
             tl.rightMargin = u(24)
             addView(titleBlock, tl)
             addView(listBox, LinearLayout.LayoutParams(WRAP_P, WRAP_P))
+            sponsorBox = LinearLayout(this@PlayerActivity).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(u(14), u(8), u(10), u(8))
+                background = GradientDrawable().apply {
+                    setColor(Color.argb(160, 0, 0, 0)); cornerRadius = u(10).toFloat()
+                    setStroke(Math.max(1, u(1)), Color.argb(70, 255, 255, 255))
+                }
+                visibility = View.GONE
+            }
+            val sbl = LinearLayout.LayoutParams(WRAP_P, WRAP_P)
+            sbl.leftMargin = u(18)
+            addView(sponsorBox, sbl)
             val gl = LinearLayout.LayoutParams(WRAP_P, WRAP_P)
             gl.leftMargin = u(22)
             addView(legBtn, gl)
@@ -836,6 +867,23 @@ class PlayerActivity : Activity() {
         }
         root.addView(msgView, FrameLayout.LayoutParams(WRAP_P, WRAP_P, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = u(48) })
 
+        // ---- "Pular abertura" (aparece durante a vinheta; OK pula)
+        skipIntroBtn = TextView(this).apply {
+            text = "Pular abertura  »"
+            setTextColor(Color.BLACK)
+            typeface = Typeface.DEFAULT_BOLD
+            px(26)
+            setPadding(u(30), u(16), u(30), u(16))
+            background = GradientDrawable().apply { setColor(yellow); cornerRadius = u(14).toFloat() }
+            elevation = u(10).toFloat()
+            isClickable = true
+            setOnClickListener { skipIntro() }
+            visibility = View.GONE
+        }
+        root.addView(skipIntroBtn, FrameLayout.LayoutParams(WRAP_P, WRAP_P, Gravity.BOTTOM or Gravity.END).apply {
+            rightMargin = u(64); bottomMargin = u(230)
+        })
+
         // ---- menu Opções
         val menuTitle = TextView(this).apply {
             text = "Opções do player"
@@ -990,6 +1038,56 @@ class PlayerActivity : Activity() {
         }.start()
     }
 
+    // ================= patrocinador e pular abertura =================
+
+    private fun loadSponsor() {
+        val c = DataFeed.cfg()
+        if (!c.sponsorOn || c.sponsorImg.isEmpty()) return
+        SponsorImg.load(this, c.sponsorImg) { bmp ->
+            if (isFinishing) return@load
+            sponsorBox.removeAllViews()
+            sponsorBox.addView(TextView(this).apply {
+                text = c.sponsorLabel.uppercase()
+                setTextColor(Color.argb(220, 255, 255, 255))
+                typeface = Typeface.DEFAULT_BOLD
+                px(15)
+                letterSpacing = 0.12f
+            })
+            val h = u(30)
+            val w = (h * bmp.width / Math.max(1, bmp.height)).coerceAtMost(u(220))
+            sponsorBox.addView(ImageView(this).apply {
+                setImageBitmap(bmp)
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                contentDescription = c.sponsorName
+            }, LinearLayout.LayoutParams(w, h).apply { leftMargin = u(12) })
+            sponsorBox.visibility = View.VISIBLE
+        }
+    }
+
+    /** Mostra "Pular abertura" nos primeiros segundos do vídeo (tempo vindo do site, por programa). */
+    private fun updateSkipIntro(t: Double, live: Boolean) {
+        if (!::skipIntroBtn.isInitialized) return
+        if (introFor != curId) {
+            introFor = curId
+            introEnd = if (live) 0 else DataFeed.cfg().introFor(curTitle)
+        }
+        val show = !live && introEnd > 0 && t >= 0.5 && t < introEnd - 1
+        if (show && skipIntroBtn.visibility != View.VISIBLE) {
+            skipIntroBtn.alpha = 0f
+            skipIntroBtn.visibility = View.VISIBLE
+            skipIntroBtn.animate().alpha(1f).setDuration(200).start()
+        } else if (!show && skipIntroBtn.visibility == View.VISIBLE) {
+            skipIntroBtn.visibility = View.GONE
+        }
+    }
+
+    private fun skipIntro() {
+        if (introEnd <= 0) return
+        webView.evaluateJavascript("seekTo($introEnd)", null)
+        curT = introEnd.toDouble()
+        skipIntroBtn.visibility = View.GONE
+    }
+
     // ================= fileira de vídeos da lista =================
 
     /** Monta a fileira com os vídeos da mesma lista (fila, programa ou últimos do canal). */
@@ -1033,7 +1131,7 @@ class PlayerActivity : Activity() {
             return
         }
         relLabel.text = when (mode) {
-            1 -> "Vídeos desta lista"
+            1 -> if (tv24) "Grade do $tv24Name" else "Vídeos desta lista"
             2 -> "Mais deste programa"
             else -> "Últimos vídeos"
         }
@@ -1042,7 +1140,11 @@ class PlayerActivity : Activity() {
         val from = if (cur < 0) 0 else Math.max(0, cur - 3)
         val to = Math.min(ids.size, from + 60)
         relCurPos = if (cur < 0) 0 else cur - from
-        for (i in from until to) relRow.addView(relCard(i, ids[i], titles.getOrNull(i) ?: "", i == cur))
+        for (i in from until to) {
+            val tm = if (tv24 && mode == 1) queueTimes.getOrNull(i) else null
+            val ttl = titles.getOrNull(i) ?: ""
+            relRow.addView(relCard(i, ids[i], if (tm != null) "$tm • $ttl" else ttl, i == cur))
+        }
         relBox.visibility = View.VISIBLE
         relBox.post {
             applyRelPosition(false)
@@ -1122,6 +1224,7 @@ class PlayerActivity : Activity() {
     /** Toca o vídeo escolhido na fileira. */
     private fun relPlay(i: Int) {
         if (i !in relIds.indices) return
+        if (tv24) { tv24 = false; queueTimes = emptyArray() } // escolheu outro vídeo: sai da grade
         if (relMode != 1) {
             // vira a fila do player (Próximo/Anterior e CH passam a seguir esta lista)
             queueIds = relIds
@@ -1179,6 +1282,8 @@ class PlayerActivity : Activity() {
     private fun refreshOverlay() {
         titleTv.text = if (curTitle.isNotEmpty()) curTitle else "W2TV"
         subTv.text = when {
+            tv24 && hasQueue() -> "● $tv24Name  •  A seguir: " + (queueTitles.getOrNull(queueIndex + 1) ?: "") +
+                (queueTimes.getOrNull(queueIndex + 1)?.let { " às $it" } ?: "")
             isPlaylist() && plLen > 0 && plIndex >= 0 -> "Vídeo " + (plIndex + 1) + " de " + plLen
             hasQueue() -> "Vídeo " + (queueIndex + 1) + " de " + queueIds.size
             curLive -> "Ao vivo"
@@ -1229,6 +1334,7 @@ class PlayerActivity : Activity() {
         plLen = plCount
         if (id.isNotEmpty()) curId = id
         if (title.isNotEmpty()) curTitle = title
+        updateSkipIntro(t, live)
         // só tira a tela de carregamento quando o vídeo TOCA (pausado no começo = tela do YouTube com o play vermelho)
         if (state == 1) {
             hideSplash()
@@ -1246,7 +1352,7 @@ class PlayerActivity : Activity() {
         val now = System.currentTimeMillis()
         if ((state == 1 || state == 2) && now - lastSave >= 5000) {
             lastSave = now
-            if (Settings.resume && !live && curId.isNotEmpty() && dur > 0.0) {
+            if (Settings.resume && !live && !tv24 && curId.isNotEmpty() && dur > 0.0) {
                 if (t > dur - 20.0) {
                     Settings.clearResume(curId)
                 } else if (t >= 10.0) {
@@ -1362,7 +1468,7 @@ class PlayerActivity : Activity() {
         curTitle = queueTitles.getOrNull(index) ?: ""
         curT = 0.0
         endedHandled = false
-        val start = if (Settings.resume) Settings.getResume(id) else 0
+        val start = if (Settings.resume && !tv24) Settings.getResume(id) else 0
         if (!safeId(id)) return
         webView.evaluateJavascript("loadId('$id', $start)", null)
         endCover.visibility = View.GONE
@@ -1371,7 +1477,9 @@ class PlayerActivity : Activity() {
     }
 
     private fun onEnded() {
-        if (isPlaylist()) return // a playlist do YouTube já passa para o próximo sozinha
+        if (isPlaylist()) return
+        // canal 24h: emenda o próximo da grade na hora, como uma TV
+        if (tv24 && hasQueue() && queueIndex + 1 < queueIds.size) { playQueue(queueIndex + 1); return } // a playlist do YouTube já passa para o próximo sozinha
         if (hasQueue() && queueIndex + 1 < queueIds.size && Settings.autoNext) startCountdown() else showOverlay()
     }
 
@@ -1601,6 +1709,8 @@ class PlayerActivity : Activity() {
     // ---------- player (HTML + YouTube IFrame API)
     /** Segundos salvos para retomar (só vídeos avulsos, nunca live nem playlist). */
     private fun resumeFor(videoId: String?, playlistId: String?): Int {
+        if (startSec > 0 && !videoId.isNullOrEmpty()) return startSec.also { startSec = 0 }
+        if (tv24) return 0
         if (!Settings.resume || !playlistId.isNullOrEmpty() || videoId.isNullOrEmpty()) return 0
         return Settings.getResume(videoId)
     }
@@ -1880,6 +1990,13 @@ class PlayerActivity : Activity() {
                     return super.dispatchKeyEvent(event)
                 }
             }
+        }
+
+        // "Pular abertura" na tela e botões escondidos: OK pula a abertura
+        if (::skipIntroBtn.isInitialized && skipIntroBtn.visibility == View.VISIBLE && !controlsVisible &&
+            (code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER)) {
+            if (!down) skipIntro()
+            return true
         }
 
         // ↓ nos botões de baixo abre a fileira de vídeos; ↑ (ou Voltar) dentro dela volta ao Play

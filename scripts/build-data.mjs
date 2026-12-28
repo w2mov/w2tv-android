@@ -1,6 +1,6 @@
 // Monta web/data.json com todos os vídeos do canal e as playlists dos programas.
 // Roda no GitHub Actions a cada 20 min; o site lê esse arquivo em vez de chamar a API do YouTube.
-import { writeFileSync } from "node:fs";
+import { writeFileSync, readFileSync } from "node:fs";
 
 const KEY = process.env.YT_API_KEY;
 if (!KEY) { console.error("YT_API_KEY ausente"); process.exit(1); }
@@ -61,5 +61,8 @@ for (const pl of PLAYLISTS) {
     for (const v of await details(missing)) { v.x = 1; videos.push(v); known.add(v.id); } // x = vídeo de playlist que não é upload do canal
   } catch (e) { console.error("playlist", pl, e.message); programs[pl] = []; }
 }
-writeFileSync("web/data.json", JSON.stringify({ t: Date.now(), videos, programs }));
+// patrocinador, aberturas e canal 24h (editáveis em web/app-config.json, sem atualizar o app)
+let cfg = {};
+try { cfg = JSON.parse(readFileSync("web/app-config.json", "utf8")); } catch (e) { console.error("app-config.json inválido:", e.message); }
+writeFileSync("web/data.json", JSON.stringify({ t: Date.now(), videos, programs, cfg }));
 console.log("ok:", videos.length, "vídeos,", Object.values(programs).map((a) => a.length).join("/"), "nas playlists");

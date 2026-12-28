@@ -1,0 +1,22 @@
+{
+  "sponsor": {
+    "on": true,
+    "label": "Oferecimento",
+    "name": "Supervendas",
+    "img": "https://w2tv.com.br/img/patrocinador.png"
+  },
+  "intro": {
+    "default": 0,
+    "match": {
+      "W2CAST": 10,
+      "PANORAMA": 10,
+      "INVESTIGA": 10,
+      "PATRONO": 10
+    }
+  },
+  "tv24": {
+    "on": true,
+    "name": "W2TV 24h",
+    "max": 60
+  }
+}

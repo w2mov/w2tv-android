@@ -21,6 +21,7 @@ object DataFeed {
         val byId: Map<String, Video>,
         val programs: Map<String, List<String>>,
         val t: Long,
+        val cfg: AppCfg = AppCfg(),
     )
 
     @Volatile private var data: Data? = null
@@ -87,7 +88,7 @@ object DataFeed {
                 programs[k] = (0 until a.length()).map { a.getString(it) }
             }
         }
-        return Data(videos, extra, byId, programs, j.optLong("t"))
+        return Data(videos, extra, byId, programs, j.optLong("t"), AppCfg.parse(j.optJSONObject("cfg")))
     }
 
     private fun playable(v: Video) =
@@ -122,6 +123,9 @@ object DataFeed {
     }
 
     fun find(id: String): Video? = data?.byId?.get(id)
+
+    /** Configurações do site (patrocinador, aberturas, canal 24h). Não bloqueia: usa o que já foi baixado. */
+    fun cfg(): AppCfg = data?.cfg ?: AppCfg()
 
     /** Live marcada como "no ar" no data.json, se a lista for recente (até 45 min). */
     fun liveNow(): Video? {
