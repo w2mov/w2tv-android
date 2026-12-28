@@ -1411,7 +1411,8 @@ class PlayerActivity : Activity() {
         val now = System.currentTimeMillis()
         if ((state == 1 || state == 2) && now - lastSave >= 5000) {
             lastSave = now
-            if (Settings.resume && !live && !tv24 && curId.isNotEmpty() && dur > 0.0) {
+            // salva o ponto também no canal 24h: ao abrir o episódio depois, ele continua de onde parou
+            if (Settings.resume && !live && curId.isNotEmpty() && dur > 0.0) {
                 if (t > dur - 20.0) {
                     Settings.clearResume(curId)
                 } else if (t >= 10.0) {

@@ -117,7 +117,7 @@ function tick() {
   $("#p-dur").textContent = live ? "" : fmtT(P.dur);
   $("#p-golive").hidden = !live;
   $("#p-golive").classList.toggle("behind", live && P.dur - P.cur > 30);
-  if (++saveCount % 20 === 0 && v && !live && !P.opts.tv24) saveWatch(v, P.cur, P.dur);
+  if (++saveCount % 20 === 0 && v && !live) saveWatch(v, P.cur, P.dur); // também no canal 24h
   // "Pular abertura" nos primeiros segundos (tempo por programa, vindo do site)
   if (v && P.introId !== v.id) { P.introId = v.id; P.intro = live ? 0 : introFor(v.title || ""); }
   $("#p-skip").hidden = !(P.intro > 0 && P.cur >= 0.5 && P.cur < P.intro - 1);
