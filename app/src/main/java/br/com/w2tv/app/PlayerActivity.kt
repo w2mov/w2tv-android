@@ -755,18 +755,20 @@ class PlayerActivity : Activity() {
             isFocusable = true
             isClickable = true
             background = StateListDrawable().apply {
-                addState(intArrayOf(android.R.attr.state_focused), GradientDrawable().apply {
-                    shape = GradientDrawable.OVAL; setColor(yellow); setStroke(u(4), Color.WHITE)
-                })
-                addState(intArrayOf(), GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(yellow) })
+                // só fica amarelo com o seletor em cima (igual aos outros botões)
+                addState(intArrayOf(android.R.attr.state_focused), GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(yellow) })
+                addState(intArrayOf(), GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.argb(46, 255, 255, 255)) })
             }
-            playIcon.color = Color.BLACK
+            playIcon.color = Color.WHITE
             addView(playIcon, FrameLayout.LayoutParams(u(40), u(40), Gravity.CENTER))
             setOnClickListener {
                 togglePlay(false)
                 scheduleHide()
             }
-            setOnFocusChangeListener { v, f -> v.animate().scaleX(if (f) 1.08f else 1f).scaleY(if (f) 1.08f else 1f).setDuration(120).start() }
+            setOnFocusChangeListener { v, f ->
+                playIcon.color = if (f) Color.BLACK else Color.WHITE
+                v.animate().scaleX(if (f) 1.1f else 1f).scaleY(if (f) 1.1f else 1f).setDuration(120).start()
+            }
         }
         curTimeTv = TextView(this).apply {
             setTextColor(Color.WHITE)

@@ -341,3 +341,7 @@ img{display:block}
   .pgrp{width:auto}.pgrp.l{order:2}.pgrp.r{order:3}
   .pctl::before{content:"";order:1;flex-basis:100%;height:0}
 }
+/* play só fica amarelo com o seletor/mouse em cima (igual aos outros botões) */
+.pc.big{background:#ffffff22;color:#fff}
+.pc.big:hover,.pc.big:focus-visible,.pc.big.focus{background:var(--y);color:#000;box-shadow:none;transform:scale(1.08)}
+.pc.big .pi{background:currentColor}
