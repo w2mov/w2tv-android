@@ -683,15 +683,17 @@ function heroHTML() {
   return `<section class="hx" id="hx"><div class="hxtrack">
     <div class="hxc"><div class="hxbg" id="hxbg"></div>
       <div class="hxt">
-        <div class="hxtags"><span class="hxtag ag" id="hxtag"></span><span class="hxtag hr" id="hxhr"></span></div>
         <div class="hxprog" id="hxprog"></div>
-        <h1 id="hxtitle">W2TV</h1>
         <div class="hxnext" id="hxnext"></div>
         <div class="hxbar" id="hxbarw"><i id="hxbar"></i></div>
         <div class="hxbtns">
           <button class="hxplay" data-nav data-live id="livebtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4l15 8-15 8z" fill="currentColor"/></svg><span id="livelbl">ASSISTIR AGORA</span></button>
           <button class="hxrb" data-nav id="hxlist" aria-label="Minha Lista">+</button>
           <button class="hxrb hxi" data-nav id="hxinfo" aria-label="Ver o programa">i</button>
+        </div>
+        <div class="hxinfo2">
+          <div class="hxtags"><span class="hxtag ag" id="hxtag"></span><span class="hxtag pg" id="hxpg"></span><span class="hxtag hr" id="hxhr"></span></div>
+          <h1 id="hxtitle">W2TV</h1>
         </div>
       </div>
     </div>
@@ -704,7 +706,7 @@ function progOf(v) {
   return -1;
 }
 function splitTitle(v) {
-  const t = (v.title || "").trim(), k = t.lastIndexOf(" - ");
+  const t = (v.title || "").trim(), k = Math.max(t.lastIndexOf(" - "), t.lastIndexOf(" | "));
   const pi = progOf(v);
   if (k > 3) return { t: t.slice(0, k), p: pi >= 0 ? PROGRAMS[pi].name : t.slice(k + 3), pi };
   return { t, p: pi >= 0 ? PROGRAMS[pi].name : "W2TV", pi };
@@ -719,7 +721,8 @@ function fillHero() {
   $("#hx").classList.toggle("onair", !!lv);
   if (!v) { $("#hxtag").textContent = "W2TV"; $("#hxtitle").textContent = "Sinal ao vivo da W2TV"; $("#hxbg").style.backgroundImage = "url(img/live_card.jpg)"; return; }
   const s = splitTitle(v);
-  $("#hxtag").textContent = lv ? "● AO VIVO" : "● AGORA NO " + n.name.toUpperCase();
+  $("#hxtag").textContent = lv ? "Ao vivo" : "Agora no " + n.name;
+  $("#hxpg").textContent = s.p;
   $("#hxprog").textContent = s.p.toUpperCase();
   $("#hxtitle").textContent = s.t;
   $("#livelbl").textContent = lv ? "ASSISTIR AO VIVO" : "ASSISTIR AGORA";
