@@ -15,6 +15,10 @@ shot 1-inicio 45
 # 2) tela inicial rolada (fileiras)
 if [ "$KIND" = "celular" ]; then adb shell input swipe 540 1900 540 900 800; sleep 2; else for i in 1 2 3 4; do adb shell input keyevent KEYCODE_DPAD_DOWN; sleep 1; done; fi
 shot 2-fileiras 6
+# 2b) menu ☰ (tecla Menu do controle)
+adb shell input keyevent KEYCODE_MENU
+shot 2b-menu 3
+adb shell input keyevent KEYCODE_BACK; sleep 1
 # 3) tela do programa W2CAST
 adb shell am start -a android.intent.action.VIEW -d "https://w2tv.com.br/#/programa/0" -n $P/.LinkActivity
 shot 3-programa 20
