@@ -452,3 +452,8 @@ img{display:block}
   #player .pc,#player #p-fs,#player #p-more{width:42px;height:42px}#player .pc.big{width:54px;height:54px}
   #player .pc:hover,#player .pc.focus{transform:none}
 }
+/* botão da capa durante a live: vermelho com o play piscando */
+.livebtn.onair{background:#e5242b;color:#fff}
+.livebtn.onair .pi{background:#fff;animation:onair 1.4s ease-in-out infinite}
+@keyframes onair{50%{opacity:.25}}
+@media (prefers-reduced-motion:reduce){.livebtn.onair .pi{animation:none}}

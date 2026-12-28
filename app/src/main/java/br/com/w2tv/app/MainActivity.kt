@@ -68,6 +68,8 @@ class MainActivity : Activity() {
     private lateinit var tv24Title: TextView
     private lateinit var tv24Bar: View
     private var tv24Now: Tv24.Now? = null
+    private var heroLiveLabel: TextView? = null
+    private var heroLiveIcon: ImageView? = null
     private var curLiveOn = false
     private val rotateR = Runnable { nextSlide() }
     private val tv24TickR = object : Runnable {
@@ -754,6 +756,33 @@ class MainActivity : Activity() {
         }
     }
 
+    /** Botão da capa: "AO VIVO AGORA" (vermelho, piscando) na live; fora dela, "ASSISTIR W2TV 24H". */
+    private var liveBtnState = -1
+    private fun updateLiveButton() {
+        val label = heroLiveLabel ?: return
+        val st = when { curLiveOn -> 0; tv24Now != null -> 1; else -> 2 }
+        if (st == liveBtnState) return
+        liveBtnState = st
+        val red = Color.rgb(229, 36, 43)
+        val fg = if (st == 0) Color.WHITE else Color.BLACK
+        label.text = when (st) {
+            0 -> "AO VIVO AGORA"
+            1 -> "ASSISTIR " + DataFeed.cfg().tv24Name.uppercase()
+            else -> "ASSISTIR AO VIVO"
+        }
+        label.setTextColor(fg)
+        heroLiveIcon?.setColorFilter(fg)
+        liveButton.background = liveButtonBg(if (st == 0) red else yellow)
+        heroLiveIcon?.animate()?.cancel()
+        heroLiveIcon?.alpha = 1f
+        if (st == 0) pulseIcon()
+    }
+    private fun pulseIcon() {
+        val ic = heroLiveIcon ?: return
+        if (liveBtnState != 0 || isFinishing) return
+        ic.animate().alpha(if (ic.alpha > 0.5f) 0.25f else 1f).setDuration(700).withEndAction { pulseIcon() }.start()
+    }
+
     /** Card "W2TV 24h • Agora" na fileira Ao Vivo (quando não tem live). */
     private fun refreshTv24() {
         if (!::tv24Box.isInitialized) return
@@ -763,6 +792,7 @@ class MainActivity : Activity() {
             runOnUiThread {
                 if (isFinishing) return@runOnUiThread
                 tv24Now = now
+                updateLiveButton()
                 if (now == null || curLiveOn) { tv24Box.visibility = View.GONE; return@runOnUiThread }
                 tv24Title.text = now.current.title
                 (tv24Bar.layoutParams as? FrameLayout.LayoutParams)?.let {
@@ -808,6 +838,9 @@ class MainActivity : Activity() {
             typeface = Typeface.DEFAULT_BOLD
             px(33)
         }
+        heroLiveLabel = playLabel
+        heroLiveIcon = playIcon
+        liveBtnState = -1
         liveButton = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
@@ -818,7 +851,8 @@ class MainActivity : Activity() {
             val tl = lp(WRAP, WRAP)
             tl.leftMargin = u(18)
             addView(playLabel, tl)
-            setOnClickListener { openPlayer(liveVideoId) }
+            setPadding(u(40), 0, u(44), 0)
+            setOnClickListener { if (!curLiveOn && tv24Now != null) openTv24() else openPlayer(liveVideoId) }
             setOnFocusChangeListener { v, focused ->
                 val sc = if (focused) 1.06f else 1f
                 v.animate().scaleX(sc).scaleY(sc).setDuration(120).start()
@@ -835,7 +869,7 @@ class MainActivity : Activity() {
             clipChildren = false
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            addView(liveButton, lp(u(405), u(72)))
+            addView(liveButton, lp(WRAP, u(72)))
             val sl = lp(Math.max(2, u(2)), u(38))
             sl.leftMargin = u(28)
             sl.rightMargin = u(24)
@@ -856,17 +890,17 @@ class MainActivity : Activity() {
     /** Em pé: a arte do topo inteira na largura da tela (formato 6,85:1). */
     private fun heroImgH(): Int = (resources.displayMetrics.widthPixels / 6.85f).toInt()
 
-    private fun liveButtonBg(): StateListDrawable {
+    private fun liveButtonBg(fill: Int = yellow): StateListDrawable {
         fun box(stroke: Int, w: Int): GradientDrawable = GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
             cornerRadius = u(36).toFloat()
-            setColor(yellow)
+            setColor(fill)
             if (w > 0) setStroke(w, stroke)
         }
         return StateListDrawable().apply {
             addState(
                 intArrayOf(android.R.attr.state_focused),
-                ringBg(yellow, Color.WHITE, u(36), Math.max(3, u(4)), Math.max(2, u(3)))
+                ringBg(fill, Color.WHITE, u(36), Math.max(3, u(4)), Math.max(2, u(3)))
             )
             addState(intArrayOf(), box(0, 0))
         }
@@ -1625,6 +1659,7 @@ class MainActivity : Activity() {
             rebuildSlides()
             refreshTv24()
         }
+        updateLiveButton()
     }
 
     // ---------- próximas lives ("Em breve"), lidas pela API

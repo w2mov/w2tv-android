@@ -326,7 +326,7 @@ async function home() {
       <div class="fdots" id="fdots"></div></div></div>
     <div class="rows">` : `
     <div class="hero"><div class="act">
-      <button class="livebtn" data-nav data-live id="livebtn"><i class="ico pi" style="--ico:url(img/ic_play.png)"></i>ASSISTIR AO VIVO</button>
+      <button class="livebtn${liveNow() ? " onair" : ""}" data-nav data-live id="livebtn"><i class="ico pi" style="--ico:url(img/ic_play.png)"></i><span id="livelbl">${liveBtnLabel()}</span></button>
       <span class="tag">${lv ? "Ao vivo agora: " + esc(lv.title) : "Sinal ao vivo da W2TV"}</span></div></div>
     <div class="rows">`) + `
       ${row("live", "Ao Vivo", "Acompanhe nossa programação em tempo real", liveInner)}
@@ -656,8 +656,15 @@ async function refreshLive() {
   updateLiveUI();
   if (!had && r) toast("A W2TV está AO VIVO agora!");
 }
+// botão da capa: "AO VIVO AGORA" na live; fora dela, o nome do canal 24h
+function liveBtnLabel() {
+  if (liveNow()) return "AO VIVO AGORA";
+  return tv24Now() ? "ASSISTIR " + ((DATA.cfg.tv24 || {}).name || "W2TV 24h").toUpperCase() : "ASSISTIR AO VIVO";
+}
 function updateLiveUI() {
   const lv = liveNow();
+  const lb = $("#livelbl");
+  if (lb) { lb.textContent = liveBtnLabel(); $("#livebtn").classList.toggle("onair", !!lv); }
   const tag = $(".hero .tag");
   if (tag) tag.textContent = lv ? "Ao vivo agora: " + lv.title : "Sinal ao vivo da W2TV";
   const card = $(".card.live[data-live]");
