@@ -360,3 +360,4 @@ img{display:block}
 #pmenu .pmi:hover,#pmenu .pmi:focus-visible,#pmenu .pmi.focus{background:#ffffff2e;color:#fff}
 #pmenu.pop{animation:pmPop .24s cubic-bezier(.2,1.1,.4,1)}
 @keyframes pmPop{from{opacity:0;transform:scale(.12)}to{opacity:1;transform:none}}
+#pmenu .pmi:hover small,#pmenu .pmi.focus small,#pmenu .pmi:hover:after,#pmenu .pmi.focus:after{color:#fffc}
