@@ -740,8 +740,9 @@ class MainActivity : Activity() {
         return FrameLayout(this).apply {
             clipChildren = false
             setBackgroundColor(bg)
-            addView(featImg, FrameLayout.LayoutParams(imgW, h, Gravity.END or Gravity.TOP))
-            addView(fadeL, FrameLayout.LayoutParams(u(520), h, Gravity.END or Gravity.TOP).also { it.rightMargin = imgW - u(520) })
+            clipChildren = true
+            addView(featImg, FrameLayout.LayoutParams(imgW, MATCH, Gravity.END or Gravity.TOP))
+            addView(fadeL, FrameLayout.LayoutParams(u(520), MATCH, Gravity.END or Gravity.TOP).also { it.rightMargin = imgW - u(520) })
             addView(fadeB, FrameLayout.LayoutParams(MATCH, u(220), Gravity.BOTTOM))
             // topo: logo à esquerda, patrocinador e relógio à direita
             addView(ImageView(this@MainActivity).apply {
