@@ -535,7 +535,7 @@ class MainActivity : Activity() {
     }
 
     // ---- capa com botão ASSISTIR AO VIVO
-    private fun buildHero(): View = if (portrait) buildHeroBanner() else buildHeroFeatured()
+    private fun buildHero(): View = buildHeroBanner() // capa fixa (o destaque rotativo foi retirado)
 
     /**
      * Destaque rotativo (TV): à direita a capa do vídeo, à esquerda selo, título e o botão.

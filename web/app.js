@@ -318,7 +318,7 @@ async function home() {
       <span class="badge">EM BREVE • ${new Date(v.start).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</span>
       <div class="ttl">${esc(v.title)}</div></div>`));
 
-  const wide = matchMedia("(min-width: 900px)").matches;
+  const wide = false; // capa fixa (o destaque rotativo foi retirado)
   view.innerHTML = (wide ? `
     <div class="hero feat" id="hero"><img class="fimg" id="fimg" alt=""><div class="fcol">
       <span class="fbadge" id="fbadge"></span><h2 id="ftitle">W2TV</h2><div class="fmeta" id="fmeta"></div>
