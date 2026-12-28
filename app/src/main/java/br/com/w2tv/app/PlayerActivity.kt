@@ -1915,12 +1915,14 @@ class PlayerActivity : Activity() {
     }
 
     private fun loadPlayer() {
+        val wasTv24Start = startSec > 0
+        // lido uma vez só (no canal 24h o ponto da grade é usado uma única vez)
         val r = resumeFor(videoId, playlistId)
-        if (r > 0) {
+        if (r > 0 && !wasTv24Start) {
             toast(String.format("Continuando de %d:%02d", r / 60, r % 60))
         }
         val origin = "https://" + packageName
-        webView.loadDataWithBaseURL(origin, buildHtml(videoId, playlistId, origin), "text/html", "UTF-8", null)
+        webView.loadDataWithBaseURL(origin, buildHtml(videoId, playlistId, origin, r), "text/html", "UTF-8", null)
     }
 
     private fun isPlaylist(): Boolean = !playlistId.isNullOrEmpty()
@@ -1928,12 +1930,11 @@ class PlayerActivity : Activity() {
     /** IDs de vídeo/playlist do YouTube: só letras, números, - e _ (evita código estranho no player). */
     private fun safeId(s: String?): Boolean = s != null && Regex("^[A-Za-z0-9_-]{1,64}$").matches(s)
 
-    private fun buildHtml(videoId0: String?, playlistId0: String?, origin: String): String {
+    private fun buildHtml(videoId0: String?, playlistId0: String?, origin: String, resume: Int): String {
         val videoId = videoId0?.takeIf { safeId(it) }
         val playlistId = playlistId0?.takeIf { safeId(it) }
         val cc = if (Settings.captions) "&cc_load_policy=1&cc_lang_pref=pt&hl=pt" else ""
         val params = "autoplay=1&playsinline=1&rel=0&enablejsapi=1&fs=0&modestbranding=1&iv_load_policy=3&controls=0&disablekb=1&origin=$origin$cc"
-        val resume = resumeFor(videoId, playlistId)
         val src = when {
             !playlistId.isNullOrEmpty() -> "https://www.youtube.com/embed/videoseries?list=$playlistId&$params"
             videoId.isNullOrEmpty() -> "https://www.youtube.com/embed/live_stream?channel=${Config.CHANNEL_ID}&$params"
