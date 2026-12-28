@@ -507,50 +507,91 @@ class MainActivity : Activity() {
     private var homeContent: ViewGroup? = null
 
     private fun buildDrawer(): FrameLayout {
+        val red = Color.rgb(242, 107, 107)
+        val textW = Color.rgb(241, 243, 247)
+        val grey = Color.rgb(139, 147, 165)
         val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Color.rgb(16, 19, 29))
-            setPadding(u(22), u(26), u(22), u(26))
-            elevation = u(12).toFloat()
+            setPadding(u(18), u(20), u(18), u(24))
         }
-        panel.addView(ImageView(this).apply {
-            setImageResource(R.drawable.w2tv_logo); setColorFilter(Color.WHITE); scaleType = ImageView.ScaleType.FIT_START
-        }, lp(u(120), u(40)).also { it.leftMargin = u(14); it.bottomMargin = u(18) })
-        fun item(label: String, red: Boolean = false, onClick: () -> Unit) {
-            panel.addView(TextView(this).apply {
-                text = label
-                px(24)
-                typeface = Typeface.DEFAULT_BOLD
+        fun focusBg() = StateListDrawable().apply {
+            addState(intArrayOf(android.R.attr.state_focused), GradientDrawable().apply {
+                setColor(Color.argb(26, 255, 255, 255)); cornerRadius = u(10).toFloat(); setStroke(Math.max(2, u(2)), yellow)
+            })
+            addState(intArrayOf(), ColorDrawable(Color.TRANSPARENT))
+        }
+        fun divider() = panel.addView(View(this).apply { setBackgroundColor(Color.argb(28, 255, 255, 255)) },
+            lp(MATCH, Math.max(1, u(1))).also { it.topMargin = u(8); it.bottomMargin = u(8); it.leftMargin = u(4); it.rightMargin = u(4) })
+        fun header(label: String) = panel.addView(TextView(this).apply {
+            text = label.uppercase(); px(15); letterSpacing = 0.06f; typeface = Typeface.DEFAULT_BOLD; setTextColor(grey)
+            setPadding(u(10), u(12), u(10), u(4))
+        }, lp(MATCH, WRAP))
+        fun item(icon: Int, label: String, color: Int = textW, sub: Boolean = false, badge: String? = null, onClick: () -> Unit) {
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
                 isFocusable = true
                 isClickable = true
-                setPadding(u(16), u(11), u(16), u(11))
-                val idle = if (red) Color.rgb(255, 107, 107) else Color.rgb(230, 233, 240)
-                setTextColor(android.content.res.ColorStateList(arrayOf(intArrayOf(android.R.attr.state_focused), intArrayOf()), intArrayOf(Color.BLACK, idle)))
+                background = focusBg()
+                setPadding(if (sub) u(18) else u(10), u(11), u(10), u(11))
+                addView(ImageView(this@MainActivity).apply { setImageResource(icon); setColorFilter(color) }, lp(if (sub) u(22) else u(24), if (sub) u(22) else u(24)))
+                addView(TextView(this@MainActivity).apply {
+                    text = label; setTextColor(color); typeface = Typeface.DEFAULT_BOLD; px(if (sub) 21 else 22)
+                }, LinearLayout.LayoutParams(0, WRAP, 1f).also { it.leftMargin = u(16) })
+                if (badge != null) addView(TextView(this@MainActivity).apply {
+                    text = badge; setTextColor(color); typeface = Typeface.DEFAULT_BOLD; px(16)
+                    setPadding(u(10), u(3), u(10), u(3))
+                    background = GradientDrawable().apply { setColor(Color.argb(46, 229, 36, 43)); cornerRadius = u(14).toFloat() }
+                }, lp(WRAP, WRAP))
+                setOnClickListener { openDrawer(false, focusHamb = false); onClick() }
+            }
+            panel.addView(row, lp(MATCH, WRAP))
+        }
+        // topo: logo + ✕
+        panel.addView(LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(u(6), 0, 0, u(8))
+            addView(ImageView(this@MainActivity).apply {
+                setImageResource(R.drawable.w2tv_logo); setColorFilter(Color.WHITE); scaleType = ImageView.ScaleType.FIT_START
+            }, LinearLayout.LayoutParams(0, u(36), 1f))
+            addView(ImageView(this@MainActivity).apply {
+                setImageResource(R.drawable.ic_m_close); setColorFilter(Color.rgb(207, 213, 226))
+                setPadding(u(9), u(9), u(9), u(9))
+                isFocusable = true; isClickable = true
                 background = StateListDrawable().apply {
-                    addState(intArrayOf(android.R.attr.state_focused), GradientDrawable().apply { setColor(yellow); cornerRadius = u(10).toFloat() })
+                    addState(intArrayOf(android.R.attr.state_focused), GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.argb(40, 255, 255, 255)); setStroke(Math.max(2, u(2)), yellow) })
                     addState(intArrayOf(), ColorDrawable(Color.TRANSPARENT))
                 }
-                setOnClickListener { openDrawer(false, focusHamb = false); onClick() }
-            }, lp(MATCH, WRAP))
-        }
-        fun header(label: String) {
-            panel.addView(TextView(this).apply {
-                text = label.uppercase(); px(15); letterSpacing = 0.14f; typeface = Typeface.DEFAULT_BOLD
-                setTextColor(Color.rgb(127, 138, 160)); setPadding(u(16), u(18), u(16), u(6))
-            }, lp(MATCH, WRAP))
-        }
-        item("Início") { liveButton.requestFocus() }
-        item("● " + DataFeed.cfg().tv24Name + " / Ao vivo", red = true) { if (!curLiveOn && tv24Now != null) openTv24() else openPlayer(liveVideoId) }
-        item("Buscar") { startActivity(Intent(this, SearchActivity::class.java)) }
-        item("Minha Lista") {
+                setOnClickListener { openDrawer(false) }
+            }, lp(u(44), u(44)))
+        }, lp(MATCH, WRAP))
+        divider()
+        item(R.drawable.ic_m_home, "Início") { liveButton.requestFocus() }
+        item(R.drawable.ic_m_live, "AO VIVO", color = red, badge = "24h") { if (!curLiveOn && tv24Now != null) openTv24() else openPlayer(liveVideoId) }
+        item(R.drawable.ic_m_search, "Buscar") { startActivity(Intent(this, SearchActivity::class.java)) }
+        item(R.drawable.ic_m_list, "Minha Lista") {
             if (myListWrap.visibility == View.VISIBLE) jumpToRow(myListRow)
             else Toast.makeText(this, "Sua lista está vazia. Use o + para salvar vídeos.", Toast.LENGTH_SHORT).show()
         }
-        header("Programas")
-        for ((name, id) in Config.PLAYLISTS) { if (id.isNotBlank()) item(name) { openProgram(name, id) } }
-        header("W2TV")
-        item("Configurações") { startActivity(Intent(this, SettingsActivity::class.java)) }
-        val scroll = ScrollView(this).apply { isVerticalScrollBarEnabled = false; addView(panel) }
+        divider()
+        header("Programação")
+        val progIcons = listOf(R.drawable.ic_m_mic, R.drawable.ic_m_screen, R.drawable.ic_m_inv, R.drawable.ic_m_chat)
+        Config.PLAYLISTS.forEachIndexed { i, (name, id) ->
+            if (id.isNotBlank()) item(progIcons.getOrElse(i) { R.drawable.ic_m_screen }, name, sub = true) { openProgram(name, id) }
+        }
+        divider()
+        header("Sobre a W2TV")
+        item(R.drawable.ic_m_gear, "Configurações") { startActivity(Intent(this, SettingsActivity::class.java)) }
+        val scroll = ScrollView(this).apply {
+            isVerticalScrollBarEnabled = false
+            background = GradientDrawable().apply {
+                setColor(Color.rgb(15, 18, 27))
+                val r = u(18).toFloat(); cornerRadii = floatArrayOf(0f, 0f, r, r, r, r, 0f, 0f)
+            }
+            elevation = u(12).toFloat()
+            addView(panel)
+        }
         drawerPanel = panel
         return FrameLayout(this).apply {
             setBackgroundColor(Color.argb(170, 0, 0, 0))

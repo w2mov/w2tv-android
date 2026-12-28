@@ -631,3 +631,24 @@ img{display:block}
 #nav .sponsor span{font-size:9px;letter-spacing:.1em}
 #nav .sponsor img{height:18px;max-width:130px}
 @media (max-width:700px){#nav .sponsor{padding:4px 7px;margin-right:4px}#nav .sponsor img{height:14px;max-width:90px}}
+
+/* menu ☰ no estilo da referência: ícones, linhas entre as seções, AO VIVO com selo 24h */
+.dw{width:min(340px,86vw);padding:18px 16px 26px;background:#0f121b;gap:0;border-radius:0 18px 18px 0}
+.dwtop{padding:2px 4px 14px}
+.dwtop img{height:30px}
+.dwx{display:flex;align-items:center;justify-content:center}
+.dwx svg{width:22px;height:22px;fill:none;stroke:#cfd5e2;stroke-width:2.2;stroke-linecap:round}
+.dw hr{border:0;border-top:1px solid #ffffff1c;margin:8px 4px}
+.dwi{display:flex;align-items:center;gap:14px;padding:12px 10px;font-size:17px;font-weight:600;color:#f1f3f7;border-radius:10px}
+.dwi svg{width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.dwi span{flex:1;min-width:0}
+.dwi.live{color:#f26b6b}
+.dwi.live em{font-style:normal;font-size:13px;font-weight:700;color:#f26b6b;background:#e5242b2e;padding:3px 9px;border-radius:12px}
+.dwi.sub{padding:10px 10px 10px 18px;font-size:16px}
+.dwi.sub svg{width:20px;height:20px}
+.dwi .ext{display:flex;color:#8b93a5}
+.dwi .ext svg{width:18px;height:18px}
+.dw h6{margin:12px 10px 4px;font-size:12.5px;font-weight:700;letter-spacing:.06em;color:#8b93a5}
+.dwi:hover,.dwi:focus-visible,.dwi.focus{background:#ffffff14;color:#fff}
+.dwi.live:hover,.dwi.live.focus,.dwi.live:focus-visible{color:#ff8080}
+.dwi.focus{box-shadow:inset 0 0 0 2px var(--y)}

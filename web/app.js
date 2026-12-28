@@ -566,10 +566,11 @@ const videoLink = (id) => SITE + "#/v/" + id;
 
 /* ---------- rotas ---------- */
 /* ---------- menu lateral ---------- */
+const DW_ICONS = ["<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><rect x=\"9\" y=\"3\" width=\"6\" height=\"11\" rx=\"3\"/><path d=\"M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21\"/></svg>", "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><rect x=\"3\" y=\"4\" width=\"18\" height=\"13\" rx=\"2\"/><path d=\"M8 21h8M10.5 8.5v5l4-2.5z\"/></svg>", "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><circle cx=\"10.5\" cy=\"10.5\" r=\"6.5\"/><path d=\"m15.5 15.5 5 5M7.8 10.6l1.9 1.9 3.4-3.6\"/></svg>", "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M3.5 5h11v8h-6l-3.5 3v-3H3.5zM14.5 9h6v8h-1.5v3l-3.5-3h-5v-4\"/></svg>"];
 function openDrawer(on) {
   const d = $("#drawer");
   if (on) {
-    $("#dwprogs").innerHTML = PROGRAMS.map((p, i) => `<a class="dwi" data-nav data-dw href="#/programa/${i}">${esc(p.name)}</a>`).join("");
+    $("#dwprogs").innerHTML = PROGRAMS.map((p, i) => `<a class="dwi sub" data-nav data-dw href="#/programa/${i}">${DW_ICONS[i] || ""}<span>${esc(p.name)}</span></a>`).join("");
     d.hidden = false; requestAnimationFrame(() => d.classList.add("on"));
     focusEl($(".dw .dwi"), true);
   } else {
