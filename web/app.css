@@ -345,3 +345,5 @@ img{display:block}
 .pc.big{background:#ffffff22;color:#fff}
 .pc.big:hover,.pc.big:focus-visible,.pc.big.focus{background:var(--y);color:#000;box-shadow:none;transform:scale(1.08)}
 .pc.big .pi{background:currentColor}
+/* player: textos sem sombra */
+.pinfo b,.pinfo span,#player .pp,#player .pbtn{text-shadow:none}

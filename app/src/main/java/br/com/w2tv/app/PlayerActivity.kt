@@ -606,7 +606,6 @@ class PlayerActivity : Activity() {
             setTextColor(Color.WHITE)
             typeface = Typeface.DEFAULT_BOLD
             px(24)
-            setShadowLayer(6f, 0f, 1f, Color.BLACK)
         }
         val ic = iconRes?.let { ImageView(this).apply { setImageResource(it); setColorFilter(Color.WHITE) } }
         return LinearLayout(this).apply {
@@ -839,9 +838,7 @@ class PlayerActivity : Activity() {
         }
         titleTv.px(40)
         titleTv.maxLines = 2
-        titleTv.setShadowLayer(10f, 0f, 2f, Color.BLACK)
         subTv.px(22)
-        subTv.setShadowLayer(8f, 0f, 2f, Color.BLACK)
         val bottomBar = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             clipChildren = false
