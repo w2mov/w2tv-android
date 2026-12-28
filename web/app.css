@@ -586,3 +586,19 @@ img{display:block}
   .hxinfo2 h1{font-size:20px;max-width:none}
   .hxtag{font-size:11px}
 }
+/* capa: botões e textos ainda menores; título em 1 linha */
+.hxplay{height:38px;padding:0 16px 0 13px;border-radius:10px;font-size:13px;gap:8px}
+.hxplay svg{width:13px;height:13px}
+.hxrb{width:38px;height:38px;flex-basis:38px;font-size:18px}
+.hxrb.hxi{font-size:15px}
+.hxbtns{gap:8px}
+.hxinfo2{margin-top:12px}
+.hxinfo2 .hxtags{gap:5px;margin-bottom:5px}
+.hxtag{font-size:11px;padding:3px 7px;border-radius:5px}
+.hxinfo2 h1{display:block;font-size:20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;-webkit-line-clamp:unset}
+@media (max-width:800px) and (orientation:portrait){
+  .hxplay{height:40px;font-size:13px;flex:0 1 auto;padding:0 18px}
+  .hxrb{width:40px;height:40px;flex-basis:40px}
+  .hxinfo2 h1{font-size:17px}
+  .hxtag{font-size:10px}
+}
