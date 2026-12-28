@@ -1,0 +1,10 @@
+<resources>
+    <style name="AppTheme" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:fontFamily">sans</item>
+        <item name="android:colorAccent">#FFD400</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowBackground">#080B12</item>
+        <!-- Android 15+: não desenhar por baixo da barra de status e da barra de navegação do celular -->
+        <item name="android:windowOptOutEdgeToEdgeEnforcement">true</item>
+    </style>
+</resources>

@@ -1531,7 +1531,11 @@ class MainActivity : Activity() {
         handler.removeCallbacks(tv24TickR)
         handler.postDelayed(tv24TickR, 60_000L)
         if (slides.size > 1) { handler.removeCallbacks(rotateR); handler.postDelayed(rotateR, 8_000L) }
-        if (videosLoaded) refreshTv24()
+        if (videosLoaded) {
+            refreshTv24()
+            // volta do player: aquece de novo o player escondido (alguns segundos depois, sem pesar)
+            handler.postDelayed({ if (running) PlayerWarmup.start(this, recentAll.firstOrNull()?.id) }, 4000)
+        }
         if (!videosLoaded) loadVideos()
         if (!topLoaded) loadTop()
     }

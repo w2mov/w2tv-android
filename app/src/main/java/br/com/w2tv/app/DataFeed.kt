@@ -28,6 +28,7 @@ object DataFeed {
 
     @Volatile private var data: Data? = null
     @Volatile private var fetchedAt = 0L
+    @Volatile private var failedAt = 0L // última vez que site e reserva falharam (espera 2 min para tentar de novo)
     private var file: File? = null
 
     fun init(c: Context) {
@@ -40,10 +41,15 @@ object DataFeed {
         val now = System.currentTimeMillis()
         val d = data
         if (!force && d != null && now - fetchedAt < MAX_AGE_MS) return d
+        if (!force && now - failedAt < 120_000L) {
+            // falhou há pouco: não trava de novo esperando a internet; usa o que já tem
+            return d ?: try { file?.takeIf { it.exists() }?.readText()?.let { parse(it) }?.also { data = it } } catch (e: Exception) { null }
+        }
         try {
             val parsed = download(URL_DATA + "?t=" + now / 60_000L, false)
             data = parsed
             fetchedAt = now
+            failedAt = 0L
             return parsed
         } catch (e: Exception) {
             val siteErr = e.message ?: e.javaClass.simpleName
@@ -54,6 +60,7 @@ object DataFeed {
                 ErrorLog.log("Lista", "Site não abriu ($siteErr); usou a cópia reserva do GitHub")
                 return parsed
             } catch (e2: Exception) {
+                failedAt = now
                 ErrorLog.log("Lista", "Não baixou a lista do site: $siteErr  •  reserva: " + (e2.message ?: e2.javaClass.simpleName))
             }
         }

@@ -553,6 +553,7 @@ class PlayerActivity : Activity() {
         queueIds = intent.getStringArrayExtra(EXTRA_QUEUE_IDS) ?: emptyArray()
         queueTitles = intent.getStringArrayExtra(EXTRA_QUEUE_TITLES) ?: emptyArray()
         tv24 = intent.getBooleanExtra(EXTRA_TV24, false)
+        PlayerWarmup.release() // o player de verdade já vai abrir: libera a memória do pré-aquecido
         startSec = intent.getIntExtra(EXTRA_START_SEC, 0)
         queueTimes = intent.getStringArrayExtra(EXTRA_QUEUE_TIMES) ?: emptyArray()
         tv24Name = DataFeed.cfg().tv24Name
@@ -1245,6 +1246,14 @@ class PlayerActivity : Activity() {
         }
     }
 
+    /** Pulou de vídeo na mão: sai da grade do 24h (os horários de "A seguir" deixam de valer). */
+    private fun leaveTv24() {
+        if (!tv24) return
+        tv24 = false
+        queueTimes = emptyArray()
+        relSig = ""
+    }
+
     private fun skipIntro() {
         if (introEnd <= 0) return
         webView.evaluateJavascript("seekTo($introEnd)", null)
@@ -1548,6 +1557,7 @@ class PlayerActivity : Activity() {
      * Se o vídeo foi aberto sozinho (sem fila), usa a lista do canal: próximo = o mais antigo seguinte.
      */
     private fun channelStep(dir: Int) {
+        leaveTv24()
         if (isPlaylist()) {
             if (dir > 0) nextAction() else prevAction()
             chShow(dir)
@@ -1593,6 +1603,7 @@ class PlayerActivity : Activity() {
     private fun hasQueue(): Boolean = queueIds.isNotEmpty()
 
     private fun nextAction() {
+        leaveTv24()
         when {
             isPlaylist() -> {
                 webView.evaluateJavascript("nextV()", null)
@@ -1604,6 +1615,7 @@ class PlayerActivity : Activity() {
     }
 
     private fun prevAction() {
+        leaveTv24()
         when {
             isPlaylist() -> {
                 webView.evaluateJavascript("prevV()", null)
@@ -2311,7 +2323,13 @@ class PlayerActivity : Activity() {
         return super.dispatchKeyEvent(event)
     }
 
+    private var pausedByApp = false
+
     override fun onPause() {
+        // ao sair do app (botão Home, outro app), pausa o vídeo: o som não continua tocando escondido
+        pausedByApp = curState == 1 || curState == 3
+        if (pausedByApp) webView.evaluateJavascript("pauseV()", null)
+        if (Settings.resume && !curLive && curId.isNotEmpty() && curDur > 0.0 && curT > 5) Settings.saveResume(curId, curT.toInt())
         super.onPause()
         webView.onPause()
         // "Continuar assistindo" da tela inicial da TV
@@ -2325,6 +2343,7 @@ class PlayerActivity : Activity() {
     override fun onResume() {
         super.onResume()
         webView.onResume()
+        if (pausedByApp) { pausedByApp = false; webView.evaluateJavascript("playV()", null) }
     }
 
     override fun onDestroy() {

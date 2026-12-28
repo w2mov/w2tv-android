@@ -15,6 +15,14 @@ object PlayerWarmup {
     private var wv: WebView? = null
     private var warmedAt = 0L
 
+    /** Libera o player escondido (o app volta a aquecê-lo na próxima vez que carregar a tela inicial). */
+    fun release() {
+        val w = wv ?: return
+        wv = null
+        warmedAt = 0L
+        try { w.loadUrl("about:blank"); w.destroy() } catch (e: Throwable) {}
+    }
+
     fun start(a: Activity, videoId: String?) {
         val now = System.currentTimeMillis()
         if (wv != null && now - warmedAt < 30 * 60_000L) return
