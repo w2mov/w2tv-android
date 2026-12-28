@@ -13,6 +13,8 @@ import java.net.URL
  */
 object DataFeed {
     private const val URL_DATA = "https://w2tv.com.br/data.json"
+    // reserva: a mesma lista guardada no GitHub (outro endereço, outra rede), usada se o site não abrir
+    private const val URL_BACKUP = "https://api.github.com/repos/" + Config.UPDATE_REPO + "/contents/data.json?ref=data"
     private const val MAX_AGE_MS = 10 * 60_000L
 
     class Data(
@@ -39,23 +41,44 @@ object DataFeed {
         val d = data
         if (!force && d != null && now - fetchedAt < MAX_AGE_MS) return d
         try {
-            val conn = URL(URL_DATA + "?t=" + now / 60_000L).openConnection() as HttpURLConnection
-            conn.connectTimeout = 10_000
-            conn.readTimeout = 20_000
-            conn.setRequestProperty("Cache-Control", "no-cache")
-            val txt = try { conn.inputStream.bufferedReader().use { it.readText() } } finally { conn.disconnect() }
-            val parsed = parse(txt)
+            val parsed = download(URL_DATA + "?t=" + now / 60_000L, false)
             data = parsed
             fetchedAt = now
-            try { file?.writeText(txt) } catch (e: Exception) {}
             return parsed
         } catch (e: Exception) {
-            ErrorLog.log("Lista", "Não baixou a lista do site: " + (e.message ?: e.javaClass.simpleName))
+            val siteErr = e.message ?: e.javaClass.simpleName
+            try {
+                val parsed = download(URL_BACKUP, true)
+                data = parsed
+                fetchedAt = now
+                ErrorLog.log("Lista", "Site não abriu ($siteErr); usou a cópia reserva do GitHub")
+                return parsed
+            } catch (e2: Exception) {
+                ErrorLog.log("Lista", "Não baixou a lista do site: $siteErr  •  reserva: " + (e2.message ?: e2.javaClass.simpleName))
+            }
         }
         if (d != null) return d
         return try {
             file?.takeIf { it.exists() }?.readText()?.let { parse(it) }?.also { data = it }
         } catch (e: Exception) { null }
+    }
+
+    private fun download(url: String, github: Boolean): Data {
+        val conn = URL(url).openConnection() as HttpURLConnection
+        conn.connectTimeout = 10_000
+        conn.readTimeout = 20_000
+        conn.setRequestProperty("Cache-Control", "no-cache")
+        if (github) {
+            conn.setRequestProperty("Accept", "application/vnd.github.raw")
+            conn.setRequestProperty("User-Agent", "W2TV-App")
+        }
+        val txt = try {
+            if (conn.responseCode !in 200..299) throw java.io.IOException("HTTP " + conn.responseCode)
+            conn.inputStream.bufferedReader().use { it.readText() }
+        } finally { conn.disconnect() }
+        val parsed = parse(txt)
+        try { file?.writeText(txt) } catch (e: Exception) {}
+        return parsed
     }
 
     private fun parse(txt: String): Data {

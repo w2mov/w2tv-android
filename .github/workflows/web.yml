@@ -8,7 +8,7 @@ on:
     - cron: "*/20 * * * *"   # atualiza a lista de vídeos a cada 20 min
 
 permissions:
-  contents: read
+  contents: write
   pages: write
   id-token: write
 
@@ -31,6 +31,18 @@ jobs:
         env:
           YT_API_KEY: ${{ secrets.YT_API_KEY }}
         run: node scripts/build-data.mjs
+      - name: Cópia reserva da lista (branch "data", lida pelo app se o site não abrir)
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          d=$(mktemp -d)
+          cp web/data.json "$d/"
+          cd "$d"
+          git init -q -b data
+          git add data.json
+          git -c user.name="w2tv-bot" -c user.email="bot@w2tv.com.br" commit -qm "Lista de vídeos (reserva)"
+          git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" data
       - name: Versão do cache
         run: |
           echo 'window.W2TV_CONFIG = { apiKey: "" };' > web/config.js
