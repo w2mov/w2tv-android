@@ -314,7 +314,14 @@ class MainActivity : Activity() {
             return FrameLayout(this).apply {
                 setBackgroundColor(bg)
                 addView(scroll, FrameLayout.LayoutParams(MATCH, MATCH))
-                addView(buildTopRight(), FrameLayout.LayoutParams(WRAP, WRAP, Gravity.TOP or Gravity.END).also { it.topMargin = u(46); it.rightMargin = u(64) })
+                val topRight = buildTopRight()
+                addView(topRight, FrameLayout.LayoutParams(WRAP, WRAP, Gravity.TOP or Gravity.END).also { it.topMargin = u(46); it.rightMargin = u(64) })
+                // ao descer a tela, o canto de cima (patrocinador, busca, relógio) some para não ficar por cima das fileiras
+                scroll.setOnScrollChangeListener { _, _, y, _, _ ->
+                    val a = (1f - y / u(160).toFloat()).coerceIn(0f, 1f)
+                    topRight.alpha = a
+                    topRight.visibility = if (a <= 0.01f) View.INVISIBLE else View.VISIBLE
+                }
                 addView(buildSidebar(), FrameLayout.LayoutParams(u(270), MATCH, Gravity.START))
                 val bp = FrameLayout.LayoutParams(WRAP, WRAP, Gravity.TOP or Gravity.CENTER_HORIZONTAL)
                 bp.topMargin = u(40)
@@ -1317,7 +1324,7 @@ class MainActivity : Activity() {
         val imgW = (sw * 0.50f).toInt()
         box.addView(tvImg, FrameLayout.LayoutParams(imgW, MATCH, Gravity.END))
         val a = { al: Int -> Color.argb(al, Color.red(dark), Color.green(dark), Color.blue(dark)) }
-        box.addView(View(this).apply { background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(a(255), a(200), a(70), a(0), a(0))) },
+        box.addView(View(this).apply { background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(a(255), a(245), a(185), a(80), a(0), a(0))) },
             FrameLayout.LayoutParams(imgW, MATCH, Gravity.END))
         box.addView(View(this).apply { background = GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP, intArrayOf(a(255), a(90), a(0), a(0))) },
             FrameLayout.LayoutParams(MATCH, MATCH))
@@ -1381,9 +1388,9 @@ class MainActivity : Activity() {
         // card ao vivo
         val card = makeCard(u(14), { if (curLiveOn) openPlayer(liveVideoId) else openTv24() })
         card.background = GradientDrawable().apply { setColor(Color.rgb(17, 20, 28)); cornerRadius = u(14).toFloat(); setStroke(Math.max(2, u(2)), Color.argb(90, 229, 36, 43)) }
-        lvImg = ImageView(this).apply { scaleType = ImageView.ScaleType.CENTER_CROP; alpha = 0.5f }
+        lvImg = ImageView(this).apply { scaleType = ImageView.ScaleType.CENTER_CROP; alpha = 0.32f }
         card.addView(lvImg, FrameLayout.LayoutParams(MATCH, MATCH))
-        card.addView(View(this).apply { background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(Color.rgb(13, 16, 24), Color.argb(200, 13, 16, 24), Color.argb(0, 13, 16, 24))) },
+        card.addView(View(this).apply { background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(Color.rgb(13, 16, 24), Color.rgb(13, 16, 24), Color.argb(210, 13, 16, 24), Color.argb(40, 13, 16, 24))) },
             FrameLayout.LayoutParams(MATCH, MATCH))
         lvBadge = TextView(this).apply {
             text = "● W2TV 24H"; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD; px(14); letterSpacing = 0.08f
@@ -1951,7 +1958,7 @@ class MainActivity : Activity() {
                 .setDuration(260).start()
         }
         val sc = topRow.parent as? HorizontalScrollView ?: return
-        sc.post { sc.smoothScrollTo(Math.max(0, focused.left - u(70)), 0) }
+        sc.post { sc.smoothScrollTo(Math.max(0, focused.left - topRow.paddingLeft - u(18)), 0) } // não passa por baixo do menu lateral
     }
 
     /** Seletor saiu do Top 10: todos os vídeos voltam ao normal. */
