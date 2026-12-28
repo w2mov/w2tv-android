@@ -38,7 +38,8 @@ W2TV. Sempre ligada. Sempre com você.
 - `icone-512.png` — ícone 512×512
 - `feature-graphic-1024x500.png` — imagem de destaque
 - `banner-tv-1280x720.png` — banner do Android TV
-- **Faltam**: capturas de tela. Para TV: pelo menos 1 em 1920×1080 (tela inicial, programa, player). Para celular: 2 a 8 capturas em pé.
+- `previas/` — capturas prontas para a loja (atualizadas em 28/12/2026, com a capa nova e o menu ☰): `tv-1` a `tv-4` (1920×1080, aba Android TV) e `celular-1` a `celular-4` (1080×1920, aba Telefone).
+- `carrossel/` — a mesma coisa em versão "carrossel" (o fundo continua de uma imagem para a outra). Use **uma** das duas pastas, na ordem 1 → 4.
 
 ## Respostas do formulário "Segurança dos dados"
 - O app coleta ou compartilha dados do usuário? **Não** (tudo fica no aparelho).
@@ -52,7 +53,7 @@ Responder o questionário IARC. O conteúdo é jornalístico/entrevistas; sem vi
 Maiores de 13 anos (não é para crianças).
 
 ## ANTES DE ENVIAR (obrigatório)
-1. **Tirar o atualizador interno** (Updater, InstallReceiver e a permissão `REQUEST_INSTALL_PACKAGES`). A Play Store proíbe apps que se atualizam sozinhos fora da loja. Peça ao Claude: "prepare a versão da Play Store sem o atualizador".
+1. ✅ **Atualizador interno**: a versão da loja já sai sem ele (desde a 1.18). O arquivo para enviar fica em Releases → rascunho "playstore-v…".
 2. **Chave privada**: criar os 4 segredos do GitHub (veja o arquivo de instruções que você recebeu). Com eles, todo build gera `W2TV-playstore.aab` na aba Actions (artefato "W2TV-PlayStore").
 3. **Assinatura pelo Google Play**: ao enviar o primeiro .aab, aceite o "Play App Signing". A sua chave vira só a "chave de envio"; se perder, o Google deixa trocar.
 4. **Conta de desenvolvedor**: play.google.com/console (taxa única de US$ 25). Contas pessoais novas precisam fazer um **teste fechado com pelo menos 12 testadores por 14 dias** antes de publicar.
