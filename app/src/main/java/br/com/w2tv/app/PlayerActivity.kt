@@ -2089,7 +2089,8 @@ class PlayerActivity : Activity() {
         val pl = playlistId
         ErrorLog.log("Player", "Abriu no app do YouTube (" + (if (id.isNotEmpty()) "vídeo $id" else if (!pl.isNullOrEmpty()) "playlist $pl" else "live do canal") + ")")
         val links = when {
-            id.isNotEmpty() -> listOf("vnd.youtube:$id", "https://www.youtube.com/watch?v=$id")
+            // endereço normal primeiro: o app do YouTube para TV fecha com o "vnd.youtube:" em alguns aparelhos
+            id.isNotEmpty() -> listOf("https://www.youtube.com/watch?v=$id", "vnd.youtube:$id")
             !pl.isNullOrEmpty() -> listOf("https://www.youtube.com/playlist?list=$pl")
             else -> listOf("https://www.youtube.com/channel/${Config.CHANNEL_ID}/live")
         }
