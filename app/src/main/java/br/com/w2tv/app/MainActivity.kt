@@ -311,9 +311,12 @@ class MainActivity : Activity() {
         homeScroll = scroll
         if (!portrait) {
             // TV: menu fixo à esquerda + busca, patrocinador e relógio no canto de cima
+            // o menu fica AO LADO do conteúdo: as fileiras começam depois dele e não passam por baixo
+            val area = FrameLayout(this).apply { clipChildren = true; clipToPadding = true }
+            area.addView(scroll, FrameLayout.LayoutParams(MATCH, MATCH))
             return FrameLayout(this).apply {
                 setBackgroundColor(bg)
-                addView(scroll, FrameLayout.LayoutParams(MATCH, MATCH))
+                addView(area, FrameLayout.LayoutParams(MATCH, MATCH).also { it.leftMargin = u(270) })
                 val topRight = buildTopRight()
                 addView(topRight, FrameLayout.LayoutParams(WRAP, WRAP, Gravity.TOP or Gravity.END).also { it.topMargin = u(46); it.rightMargin = u(64) })
                 // ao descer a tela, o canto de cima (patrocinador, busca, relógio) some para não ficar por cima das fileiras
@@ -1202,8 +1205,10 @@ class MainActivity : Activity() {
         val col = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(u(22), u(50), u(22), u(40))
-            background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
-                intArrayOf(Color.rgb(7, 9, 14), Color.argb(242, 7, 9, 14), Color.argb(200, 7, 9, 14), Color.TRANSPARENT))
+            background = android.graphics.drawable.LayerDrawable(arrayOf(
+                ColorDrawable(Color.rgb(7, 9, 14)),
+                GradientDrawable(GradientDrawable.Orientation.RIGHT_LEFT, intArrayOf(Color.argb(22, 255, 255, 255), Color.TRANSPARENT)).apply { }
+            )).apply { setLayerInset(1, u(268), 0, 0, 0) }
         }
         col.addView(ImageView(this).apply {
             setImageResource(R.drawable.w2tv_logo); setColorFilter(Color.WHITE)
@@ -1317,14 +1322,14 @@ class MainActivity : Activity() {
 
     /** Destaque da TV: texto à esquerda, imagem à direita. */
     private fun buildHeroTv(): View {
-        val sw = resources.displayMetrics.widthPixels
+        val sw = resources.displayMetrics.widthPixels - u(270) // área de conteúdo (sem o menu)
         val dark = bg
         val box = FrameLayout(this).apply { clipChildren = false; clipToPadding = false }
         tvImg = ImageView(this).apply { scaleType = ImageView.ScaleType.CENTER_CROP; setImageResource(R.drawable.live_card) }
-        val imgW = (sw * 0.50f).toInt()
+        val imgW = (sw * 0.62f).toInt()
         box.addView(tvImg, FrameLayout.LayoutParams(imgW, MATCH, Gravity.END))
         val a = { al: Int -> Color.argb(al, Color.red(dark), Color.green(dark), Color.blue(dark)) }
-        box.addView(View(this).apply { background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(a(255), a(245), a(185), a(80), a(0), a(0))) },
+        box.addView(View(this).apply { background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(a(255), a(255), a(230), a(150), a(50), a(0), a(0))) },
             FrameLayout.LayoutParams(imgW, MATCH, Gravity.END))
         box.addView(View(this).apply { background = GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP, intArrayOf(a(255), a(90), a(0), a(0))) },
             FrameLayout.LayoutParams(MATCH, MATCH))
@@ -1338,7 +1343,7 @@ class MainActivity : Activity() {
             addView(tvKick, lp(WRAP, WRAP).also { it.leftMargin = u(12) })
         }
         tvTitle = TextView(this).apply {
-            setTextColor(tvTxt); typeface = Typeface.DEFAULT_BOLD; px(70); maxLines = 2
+            setTextColor(tvTxt); typeface = Typeface.DEFAULT_BOLD; px(58); maxLines = 2
             ellipsize = TextUtils.TruncateAt.END; setLineSpacing(0f, 0.92f); letterSpacing = -0.02f
         }
         tvSoonTxt = TextView(this).apply { setTextColor(Color.rgb(255, 179, 179)); px(19) }
@@ -1376,7 +1381,8 @@ class MainActivity : Activity() {
             addView(tvMeta, lp(MATCH, WRAP).also { it.topMargin = u(18) })
             addView(btns, lp(WRAP, WRAP).also { it.topMargin = u(32) })
         }
-        box.addView(col, FrameLayout.LayoutParams(u(820), WRAP, Gravity.BOTTOM or Gravity.START).also { it.leftMargin = u(340); it.bottomMargin = u(40) })
+        // texto ocupa só a parte esquerda (até onde a imagem começa a aparecer)
+        box.addView(col, FrameLayout.LayoutParams((sw * 0.46f).toInt(), WRAP, Gravity.BOTTOM or Gravity.START).also { it.leftMargin = u(64); it.bottomMargin = u(40) })
         tvKick.text = "W2TV"; tvTitle.text = "Carregando…"
         tagline = TextView(this) // usado pelo aviso de live; na TV o destaque faz esse papel
         return box
@@ -1432,7 +1438,7 @@ class MainActivity : Activity() {
         }
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL; clipChildren = false; clipToPadding = false
-            setPadding(u(340), u(10), u(52), u(18))
+            setPadding(u(64), u(10), u(52), u(18))
             addView(liveCol, lp(WRAP, WRAP))
             addView(progCol, lp(WRAP, WRAP).also { it.leftMargin = u(40) })
         }
@@ -1672,12 +1678,12 @@ class MainActivity : Activity() {
             setTextColor(Color.WHITE)
             typeface = Typeface.DEFAULT_BOLD
             px(28)
-            setPadding(if (portrait) u(62) else u(340), u(14), u(24), 0)
+            setPadding(if (portrait) u(62) else u(64), u(14), u(24), 0)
         }
         val cards = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(if (portrait) u(52) else u(340), u(10), u(52), u(14))
+            setPadding(if (portrait) u(52) else u(64), u(10), u(52), u(14))
             clipChildren = false
             clipToPadding = false
         }
