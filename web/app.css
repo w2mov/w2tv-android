@@ -752,3 +752,6 @@ img{display:block}
   .hcpeek.l{margin-right:0;margin-left:-24px;cursor:pointer}
   .hcpeek{cursor:pointer}
 }
+
+/* destaque só com as etiquetas e o nome (estilo Globoplay) */
+#hcsub,#hcbarw,#hchint{display:none!important}

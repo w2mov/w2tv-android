@@ -1492,7 +1492,7 @@ class MainActivity : Activity() {
         hcBarW = FrameLayout(this).apply { background = GradientDrawable().apply { setColor(Color.argb(70, 255, 255, 255)); cornerRadius = u(3).toFloat() } }
         hcBar = View(this).apply { background = GradientDrawable().apply { setColor(liveRed); cornerRadius = u(3).toFloat() } }
         hcBarW.addView(hcBar, FrameLayout.LayoutParams(u(4), MATCH))
-        hcHint = TextView(this).apply { setTextColor(yellow); typeface = Typeface.DEFAULT_BOLD; px(16); visibility = View.INVISIBLE }
+        hcHint = TextView(this).apply { setTextColor(yellow); typeface = Typeface.DEFAULT_BOLD; px(16); visibility = View.GONE }
         hcText = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             addView(tags, lp(WRAP, WRAP))
@@ -1525,7 +1525,7 @@ class MainActivity : Activity() {
         val ring = GradientDrawable().apply { cornerRadius = u(22).toFloat(); setStroke(Math.max(3, u(4)), Color.WHITE) }
         hcCard.setOnFocusChangeListener { _, f ->
             hcCard.foreground = if (f) ring else null
-            hcHint.visibility = if (f && !portrait) View.VISIBLE else View.INVISIBLE
+            hcHint.visibility = View.GONE
             if (f) homeScroll?.post { homeScroll?.smoothScrollTo(0, 0) }
         }
         hcCard.setOnClickListener { heroTvAction() }
@@ -1568,7 +1568,8 @@ class MainActivity : Activity() {
             hcHour.text = s.hour; hcHour.visibility = if (s.hour.isBlank()) View.GONE else View.VISIBLE
             hcTitle.text = s.title
             hcSub.text = s.sub
-            if (s.progress >= 0f) {
+            hcSub.visibility = View.GONE // destaque só com as etiquetas e o nome
+            if (false && s.progress >= 0f) {
                 hcBarW.visibility = View.VISIBLE
                 (hcBar.layoutParams as? FrameLayout.LayoutParams)?.let { it.width = (u(320) * s.progress).toInt().coerceAtLeast(u(4)); hcBar.layoutParams = it }
             } else hcBarW.visibility = View.GONE
