@@ -1722,14 +1722,16 @@ class MainActivity : Activity() {
         val cards = AnchorRow(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(if (portrait) u(52) else u(64), u(10), u(52), u(14))
+            // TV: a fileira tem uma borda fixa na esquerda (alinhada ao título); o card que passa dela é cortado
+            // enquanto anda — some por inteiro sem deixar buraco
+            setPadding(if (portrait) u(52) else u(14), u(10), u(52), u(14))
             clipChildren = false
             clipToPadding = false
         }
         val scroller = HorizontalScrollView(this).apply {
             isHorizontalScrollBarEnabled = false
             overScrollMode = View.OVER_SCROLL_NEVER
-            clipChildren = false
+            clipChildren = portrait.not()
             clipToPadding = false
             addView(cards, FrameLayout.LayoutParams(WRAP, WRAP))
         }
@@ -1737,7 +1739,7 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             clipChildren = false
             addView(titleView, lp(MATCH, WRAP))
-            addView(scroller, lp(MATCH, WRAP))
+            addView(scroller, lp(MATCH, WRAP).also { if (!portrait) it.leftMargin = u(64) - u(14) })
         }
         cards.rowWrap = wrap
         rowCards.add(cards)
@@ -1760,13 +1762,6 @@ class MainActivity : Activity() {
                 val max = Math.max(0, width - sc.width)
                 val target = (child.left - paddingLeft).coerceIn(0, max) // para no fim da fileira
                 sc.smoothScrollTo(target, 0)
-                // os cards que ficam antes do começo da fileira somem por inteiro (nada aparece cortado na esquerda)
-                val line = target + paddingLeft - u(4)
-                for (i in 0 until childCount) {
-                    val c = getChildAt(i)
-                    val a = if (c.left < line) 0f else 1f
-                    if (c.alpha != a) c.animate().alpha(a).setDuration(180).start()
-                }
             }
         }
     }
