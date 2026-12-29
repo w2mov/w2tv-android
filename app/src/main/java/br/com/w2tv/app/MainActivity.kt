@@ -1493,7 +1493,7 @@ class MainActivity : Activity() {
             hcHint.visibility = if (f) View.VISIBLE else View.INVISIBLE
             if (f) homeScroll?.post { homeScroll?.smoothScrollTo(0, 0) }
         }
-        hcCard.setOnClickListener { heroAction() }
+        hcCard.setOnClickListener { heroTvAction() }
         hcCard.setOnKeyListener { _, code, ev ->
             if (ev.action != android.view.KeyEvent.ACTION_DOWN) return@setOnKeyListener false
             when (code) {
@@ -1511,7 +1511,7 @@ class MainActivity : Activity() {
         return box
     }
 
-    private fun heroAction() {
+    private fun heroTvAction() {
         val s = heroSlides.getOrNull(heroIdx) ?: run { openTv24(); return }
         when (s.kind) {
             SL_LIVE -> if (curLiveOn) openPlayer(liveVideoId) else openTv24()
