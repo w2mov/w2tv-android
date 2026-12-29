@@ -267,7 +267,7 @@ class MainActivity : Activity() {
         }
         if (portrait) {
             content.addView(buildNav(), lp(MATCH, u(74)))
-            content.addView(buildHero(), lp(MATCH, heroImgH16() + u(250)))
+            content.addView(buildHeroTv(), lp(MATCH, heroImgH16() + u(360))) // mesmo destaque com slides da TV
         } else {
             // TV: destaque grande (texto à esquerda, imagem à direita) + linha "Ao vivo agora" e "Programas"
             content.addView(buildHeroTv(), lp(MATCH, u(600)))
@@ -983,7 +983,7 @@ class MainActivity : Activity() {
             val heroId = if (curLiveOn) liveVideoId else now?.current?.id
             val pi = try { progIndexOf(heroId) } catch (e: Exception) { -1 }
             // TV: o destaque mostra a live, a live agendada (até 2 h antes) ou o episódio mais novo
-            val latest = if (portrait) null else try {
+            val latest = try {
                 // destaque: a última LIVE publicada (se não achar, o vídeo mais novo)
                 DataFeed.recent(60).let { l ->
                     val ok = l.filter { it.status != "live" && it.status != "upcoming" && it.durationSec > Config.SHORTS_MAX_SEC }
@@ -1000,7 +1000,7 @@ class MainActivity : Activity() {
                 tv24Now = now
                 updateLiveButton()
                 fillHero(now, pi)
-                if (!portrait) fillHeroTv(now, npi, latest, soon, hpi)
+                fillHeroTv(now, npi, latest, soon, hpi)
                 if (now == null || curLiveOn) { tv24Box.visibility = View.GONE; return@runOnUiThread }
                 tv24Title.text = now.current.title
                 (tv24Bar.layoutParams as? FrameLayout.LayoutParams)?.let {
@@ -1441,13 +1441,13 @@ class MainActivity : Activity() {
     }
 
     private fun buildHeroTv(): View {
-        val contentW = resources.displayMetrics.widthPixels - SIDE_MIN()
-        val peekW = u(84)
+        val contentW = resources.displayMetrics.widthPixels - (if (portrait) 0 else SIDE_MIN())
+        val peekW = if (portrait) 0 else u(84)
         val box = FrameLayout(this).apply { clipChildren = false; clipToPadding = false; setPadding(0, u(24), 0, u(10)) }
         // pedaço do próximo slide (na direita)
         hcPeek = ImageView(this).apply { scaleType = ImageView.ScaleType.CENTER_CROP; alpha = 0.45f; setBackgroundColor(Color.rgb(20, 24, 34)) }
         roundClip(hcPeek, u(20))
-        box.addView(hcPeek, FrameLayout.LayoutParams(peekW + u(40), MATCH, Gravity.END).also { it.rightMargin = -u(40) })
+        if (!portrait) box.addView(hcPeek, FrameLayout.LayoutParams(peekW + u(40), MATCH, Gravity.END).also { it.rightMargin = -u(40) })
         // card principal
         hcCard = FrameLayout(this).apply {
             isFocusable = true; isClickable = true
@@ -1455,10 +1455,17 @@ class MainActivity : Activity() {
         }
         roundClip(hcCard, u(22))
         hcImg = ImageView(this).apply { scaleType = ImageView.ScaleType.CENTER_CROP; setImageResource(R.drawable.live_card) }
-        hcCard.addView(hcImg, FrameLayout.LayoutParams(MATCH, MATCH))
         val d = { al: Int -> Color.argb(al, 8, 10, 16) }
-        hcCard.addView(View(this).apply { background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(d(235), d(200), d(110), d(20), d(0))) }, FrameLayout.LayoutParams(MATCH, MATCH))
-        hcCard.addView(View(this).apply { background = GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP, intArrayOf(d(230), d(120), d(0), d(0))) }, FrameLayout.LayoutParams(MATCH, MATCH))
+        if (portrait) {
+            // celular em pé: imagem em cima (16:9) e as informações embaixo, sem nada por cima da imagem
+            val imgH = heroImgH16()
+            hcCard.addView(hcImg, FrameLayout.LayoutParams(MATCH, imgH, Gravity.TOP))
+            hcCard.addView(View(this).apply { background = GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP, intArrayOf(d(255), d(0))) }, FrameLayout.LayoutParams(MATCH, u(70), Gravity.TOP).also { it.topMargin = imgH - u(70) })
+        } else {
+            hcCard.addView(hcImg, FrameLayout.LayoutParams(MATCH, MATCH))
+            hcCard.addView(View(this).apply { background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(d(235), d(200), d(110), d(20), d(0))) }, FrameLayout.LayoutParams(MATCH, MATCH))
+            hcCard.addView(View(this).apply { background = GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP, intArrayOf(d(230), d(120), d(0), d(0))) }, FrameLayout.LayoutParams(MATCH, MATCH))
+        }
         hcTag = hcPill(liveRed, Color.WHITE)
         hcProg = hcPill(Color.rgb(27, 111, 245), Color.WHITE)
         hcHour = hcPill(Color.argb(60, 255, 255, 255), Color.rgb(230, 233, 240))
@@ -1485,10 +1492,26 @@ class MainActivity : Activity() {
             addView(hcBarW, lp(u(320), u(5)).also { it.topMargin = u(16) })
             addView(hcHint, lp(WRAP, WRAP).also { it.topMargin = u(16) })
         }
-        val cardW = contentW - CONTENT_L() - peekW - u(24)
-        hcCard.addView(hcText, FrameLayout.LayoutParams((cardW * 0.56f).toInt(), WRAP, Gravity.BOTTOM or Gravity.START).also { it.leftMargin = u(44); it.bottomMargin = u(38) })
+        val cardW = if (portrait) contentW - u(62) else contentW - CONTENT_L() - peekW - u(24)
+        if (portrait) {
+            hcTitle.px(34); hcSub.px(18)
+            hcCard.addView(hcText, FrameLayout.LayoutParams(MATCH, WRAP, Gravity.TOP).also { it.topMargin = heroImgH16() - u(30); it.leftMargin = u(26); it.rightMargin = u(26) })
+        } else hcCard.addView(hcText, FrameLayout.LayoutParams((cardW * 0.56f).toInt(), WRAP, Gravity.BOTTOM or Gravity.START).also { it.leftMargin = u(44); it.bottomMargin = u(38) })
         hcDots = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        hcCard.addView(hcDots, FrameLayout.LayoutParams(WRAP, WRAP, Gravity.BOTTOM or Gravity.END).also { it.rightMargin = u(36); it.bottomMargin = u(40) })
+        hcCard.addView(hcDots, if (portrait) FrameLayout.LayoutParams(WRAP, WRAP, Gravity.TOP or Gravity.END).also { it.rightMargin = u(22); it.topMargin = u(20) }
+            else FrameLayout.LayoutParams(WRAP, WRAP, Gravity.BOTTOM or Gravity.END).also { it.rightMargin = u(36); it.bottomMargin = u(40) })
+        // celular: arrastar para o lado troca o slide
+        var downX = 0f; var swiped = false
+        hcCard.setOnTouchListener { _, ev ->
+            when (ev.action) {
+                android.view.MotionEvent.ACTION_DOWN -> { downX = ev.x; swiped = false }
+                android.view.MotionEvent.ACTION_UP -> {
+                    val dx = ev.x - downX
+                    if (Math.abs(dx) > u(60) && heroSlides.size > 1) { swiped = true; showHeroSlide((heroIdx + (if (dx < 0) 1 else -1) + heroSlides.size) % heroSlides.size, true); return@setOnTouchListener true }
+                }
+            }
+            false
+        }
         // borda branca quando o seletor está no card
         val ring = GradientDrawable().apply { cornerRadius = u(22).toFloat(); setStroke(Math.max(3, u(4)), Color.WHITE) }
         hcCard.setOnFocusChangeListener { _, f ->
@@ -1505,7 +1528,7 @@ class MainActivity : Activity() {
                 else -> false
             }
         }
-        box.addView(hcCard, FrameLayout.LayoutParams(cardW, MATCH, Gravity.START).also { it.leftMargin = CONTENT_L() })
+        box.addView(hcCard, FrameLayout.LayoutParams(cardW, MATCH, Gravity.START).also { it.leftMargin = if (portrait) u(31) else CONTENT_L() })
         liveButton = hcCard
         tagline = TextView(this) // usado pelo aviso de live; na TV o destaque faz esse papel
         hcTag.text = "W2TV"; hcProg.visibility = View.GONE; hcHour.visibility = View.GONE
