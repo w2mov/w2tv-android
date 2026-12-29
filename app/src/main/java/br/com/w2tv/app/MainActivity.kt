@@ -1280,9 +1280,15 @@ class MainActivity : Activity() {
             if (myListWrap.visibility == View.VISIBLE) jumpToRow(myListRow)
             else Toast.makeText(this, "Sua lista está vazia. Use o + para salvar vídeos.", Toast.LENGTH_SHORT).show()
         }, lp(MATCH, u(56)).also { it.bottomMargin = u(4) })
-        col.addView(item(R.drawable.ic_m_search, "Buscar") { startActivity(Intent(this, SearchActivity::class.java)) }, lp(MATCH, u(56)))
+        val busca = item(R.drawable.ic_m_search, "Buscar") { startActivity(Intent(this, SearchActivity::class.java)) }
+        col.addView(busca, lp(MATCH, u(56)))
         col.addView(View(this), LinearLayout.LayoutParams(1, 0, 1f))
-        col.addView(item(R.drawable.ic_m_gear, "Configurações") { startActivity(Intent(this, SettingsActivity::class.java)) }, lp(MATCH, u(56)))
+        val config = item(R.drawable.ic_m_gear, "Configurações") { startActivity(Intent(this, SettingsActivity::class.java)) }
+        col.addView(config, lp(MATCH, u(56)))
+        // ↓ em "Buscar" vai direto para "Configurações" (e ↑ volta), mesmo com o espaço entre eles
+        busca.id = View.generateViewId(); config.id = View.generateViewId()
+        busca.nextFocusDownId = config.id; config.nextFocusUpId = busca.id
+        config.nextFocusDownId = config.id
         sideCol = col
         return col
     }
@@ -1317,7 +1323,7 @@ class MainActivity : Activity() {
         return LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            addView(navSponsor, lp(WRAP, WRAP).also { it.rightMargin = u(24) })
+            // selo "Oferecimento" retirado da TV (navSponsor continua existindo, só não aparece)
             addView(search, lp(u(50), u(50)).also { it.rightMargin = u(20) })
             addView(clock)
         }
