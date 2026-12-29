@@ -402,6 +402,7 @@ class PlayerActivity : Activity() {
     private lateinit var bottomMask: View
     private lateinit var endCover: View
     private var maskPaused = false
+    private lateinit var pauseBadge: View
     private lateinit var controls: View
     private lateinit var titleTv: TextView
     private lateinit var subTv: TextView
@@ -759,6 +760,19 @@ class PlayerActivity : Activity() {
     private fun buildUi(): View {
         val root = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }
         root.addView(webView, FrameLayout.LayoutParams(MATCH_P, MATCH_P))
+        // tampa o ícone de play/pausa que o próprio YouTube desenha no meio do vídeo
+        pauseBadge = object : View(this) {
+            val bg = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(235, 12, 14, 20) }
+            val fg = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
+            override fun onDraw(c: android.graphics.Canvas) {
+                val w = width.toFloat(); val h = height.toFloat(); val r = Math.min(w, h) / 2f
+                c.drawCircle(w / 2f, h / 2f, r, bg)
+                val bw = r * 0.16f; val bh = r * 0.62f; val gap = r * 0.14f
+                c.drawRoundRect(w / 2f - gap - bw, h / 2f - bh / 2f, w / 2f - gap, h / 2f + bh / 2f, bw / 3f, bw / 3f, fg)
+                c.drawRoundRect(w / 2f + gap, h / 2f - bh / 2f, w / 2f + gap + bw, h / 2f + bh / 2f, bw / 3f, bw / 3f, fg)
+            }
+        }.apply { visibility = View.GONE; isFocusable = false }
+        root.addView(pauseBadge, FrameLayout.LayoutParams(u(190), u(190), Gravity.CENTER))
 
         // capa preta: esconde a tela de carregamento do YouTube (capa + play vermelho)
         // ao trocar de vídeo, até ele começar a tocar de verdade
@@ -1492,6 +1506,12 @@ class PlayerActivity : Activity() {
         } else if (state != 2 && maskPaused) {
             maskPaused = false
             maskTop(2500)
+        }
+        // pausado: mostra o nosso ícone por cima do play do YouTube; ao voltar a tocar, some aos poucos
+        if (state == 2 && splash.visibility != View.VISIBLE) {
+            if (pauseBadge.visibility != View.VISIBLE) { pauseBadge.animate().cancel(); pauseBadge.alpha = 1f; pauseBadge.visibility = View.VISIBLE }
+        } else if (pauseBadge.visibility == View.VISIBLE && pauseBadge.alpha == 1f) {
+            pauseBadge.animate().alpha(0f).setStartDelay(900).setDuration(250).withEndAction { pauseBadge.visibility = View.GONE }.start()
         }
         if (state == 0) endCover.visibility = View.VISIBLE else if (state == 1) endCover.visibility = View.GONE
         curState = state
