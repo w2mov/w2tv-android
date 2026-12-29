@@ -924,7 +924,8 @@ class MainActivity : Activity() {
     /** Patrocinador na barra de cima (logo vinda do site). */
     private fun loadSponsor() {
         val c = DataFeed.cfg()
-        if (!c.sponsorOn || c.sponsorImg.isEmpty()) { navSponsor.visibility = View.GONE; return }
+        // selo "Oferecimento" retirado de todas as versões (TV e celular)
+        if (true || !c.sponsorOn || c.sponsorImg.isEmpty()) { navSponsor.visibility = View.GONE; return }
         SponsorImg.load(this, c.sponsorImg) { bmp ->
             if (isFinishing) return@load
             navSponsor.removeAllViews()
