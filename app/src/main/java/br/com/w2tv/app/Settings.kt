@@ -17,6 +17,28 @@ class W2App : Application() {
         VideoCache.init(this)
         MyList.init(this)
         Thumbs.init(this)
+        // Android 15/16: a tela vai até as bordas; afasta o conteúdo das barras do sistema e do recorte da câmera
+        registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
+            override fun onActivityCreated(a: android.app.Activity, b: android.os.Bundle?) {
+                if (android.os.Build.VERSION.SDK_INT < 35) return
+                try {
+                    a.window.decorView.setBackgroundColor(android.graphics.Color.BLACK)
+                    val content = a.window.decorView.findViewById<android.view.View>(android.R.id.content) ?: return
+                    content.setOnApplyWindowInsetsListener { v, ins ->
+                        val t = android.view.WindowInsets.Type.systemBars() or android.view.WindowInsets.Type.displayCutout()
+                        val i = ins.getInsets(t)
+                        v.setPadding(i.left, i.top, i.right, i.bottom)
+                        ins
+                    }
+                } catch (e: Throwable) {}
+            }
+            override fun onActivityStarted(a: android.app.Activity) {}
+            override fun onActivityResumed(a: android.app.Activity) {}
+            override fun onActivityPaused(a: android.app.Activity) {}
+            override fun onActivityStopped(a: android.app.Activity) {}
+            override fun onActivitySaveInstanceState(a: android.app.Activity, b: android.os.Bundle) {}
+            override fun onActivityDestroyed(a: android.app.Activity) {}
+        })
         val prev = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { t, e ->
             ErrorLog.crash(e)

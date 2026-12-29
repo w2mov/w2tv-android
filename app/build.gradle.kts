@@ -5,14 +5,14 @@ plugins {
 
 android {
     namespace = "br.com.w2tv.app"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "br.com.w2tv.app"
         minSdk = 23
-        targetSdk = 35
-        versionCode = 142
-        versionName = "1.42"
+        targetSdk = 36
+        versionCode = 143
+        versionName = "1.43"
         // Chave da YouTube Data API v3: vem do segredo YT_API_KEY do GitHub (vazia = sem API).
         val ytKey = (System.getenv("YT_API_KEY") ?: "").trim()
         buildConfigField("String", "YT_API_KEY", "\"" + ytKey + "\"")

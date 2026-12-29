@@ -21,7 +21,10 @@
         android:banner="@drawable/tv_banner"
         android:label="W2TV"
         android:theme="@style/AppTheme"
-        android:usesCleartextTraffic="false">
+        android:usesCleartextTraffic="false"
+        android:enableOnBackInvokedCallback="false">
+        <!-- Android 16: mantém a orientação escolhida pelo app também em tablets -->
+        <property android:name="android.window.PROPERTY_COMPAT_ALLOW_RESTRICTED_RESIZABILITY" android:value="true" />
         <activity
             android:name=".SplashActivity"
             android:screenOrientation="fullUser"
