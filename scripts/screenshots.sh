@@ -12,6 +12,8 @@ if [ "$KIND" = "celular" ]; then adb shell settings put system accelerometer_rot
 # 1) tela inicial (abertura + carregamento)
 adb shell am start -n $P/.SplashActivity
 shot 1-inicio 45
+echo "----- tela atual -----"; adb shell dumpsys activity activities | grep -E "mResumedActivity|topResumedActivity" | head -3 || true
+echo "----- log do app -----"; adb logcat -d | grep -iE "w2tv|ActivityTaskManager|ActivityManager: (Process|Kill)|WindowManager.*w2tv|AndroidRuntime|DEBUG" | tail -60 || true
 # 1b) TV: anda pela fileira "Novos episódios" (efeito do card parado no começo e o "Mostrar mais" no fim)
 if [ "$KIND" = "tv" ]; then
   adb shell input keyevent KEYCODE_DPAD_DOWN; sleep 1; adb shell input keyevent KEYCODE_DPAD_DOWN; sleep 2
