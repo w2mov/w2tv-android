@@ -335,7 +335,14 @@ class MainActivity : Activity() {
                 buildTopRight() // não vai para a tela: a lupa e o relógio em cima do destaque saíram (a busca fica no menu)
                 addView(buildSidebar(), FrameLayout.LayoutParams(SIDE_MIN(), MATCH, Gravity.START))
                 // o menu abre quando o seletor entra nele e fecha quando sai
-                viewTreeObserver.addOnGlobalFocusChangeListener { _, nf -> val sc = sideCol; if (sc != null && nf != null) setSideOpen(isInside(nf, sc)) }
+                viewTreeObserver.addOnGlobalFocusChangeListener { of, nf ->
+                    val sc = sideCol ?: return@addOnGlobalFocusChangeListener
+                    if (nf == null) return@addOnGlobalFocusChangeListener
+                    val inSide = isInside(nf, sc)
+                    // vindo do conteúdo, o seletor entra sempre no "Início"
+                    if (inSide && (of == null || !isInside(of, sc)) && nf !== sideFirst) { sideFirst?.requestFocus(); return@addOnGlobalFocusChangeListener }
+                    setSideOpen(inSide)
+                }
                 post { setSideOpen(false, anim = false) }
                 val bp = FrameLayout.LayoutParams(WRAP, WRAP, Gravity.TOP or Gravity.CENTER_HORIZONTAL)
                 bp.topMargin = u(40)
@@ -1308,6 +1315,9 @@ class MainActivity : Activity() {
                 setOnClickListener { onClick() }
             }
         }
+        // Buscar fica em cima do Início (mas ao entrar no menu o seletor cai no Início)
+        val busca = item(R.drawable.ic_m_search, "Buscar") { startActivity(Intent(this, SearchActivity::class.java)) }
+        col.addView(busca, lp(MATCH, u(56)).also { it.bottomMargin = u(4) })
         val home = item(R.drawable.ic_m_home, "Início", current = true) { homeScroll?.smoothScrollTo(0, 0); liveButton.requestFocus() }
         sideFirst = home
         col.addView(home, lp(MATCH, u(56)).also { it.bottomMargin = u(4) })
@@ -1319,18 +1329,18 @@ class MainActivity : Activity() {
         live.addView(sideLiveDot, lp(u(16), u(16)))
         col.addView(live, lp(MATCH, u(56)).also { it.bottomMargin = u(4) })
         col.addView(item(R.drawable.ic_m_programs, "Programas") { firstProgCard?.requestFocus() }, lp(MATCH, u(56)).also { it.bottomMargin = u(4) })
-        col.addView(item(R.drawable.ic_m_list, "Minha Lista") {
+        val minha = item(R.drawable.ic_m_list, "Minha Lista") {
             if (myListWrap.visibility == View.VISIBLE) jumpToRow(myListRow)
             else Toast.makeText(this, "Sua lista está vazia. Use o + para salvar vídeos.", Toast.LENGTH_SHORT).show()
-        }, lp(MATCH, u(56)).also { it.bottomMargin = u(4) })
-        val busca = item(R.drawable.ic_m_search, "Buscar") { startActivity(Intent(this, SearchActivity::class.java)) }
-        col.addView(busca, lp(MATCH, u(56)))
+        }
+        col.addView(minha, lp(MATCH, u(56)))
         col.addView(View(this), LinearLayout.LayoutParams(1, 0, 1f))
         val config = item(R.drawable.ic_m_gear, "Configurações") { startActivity(Intent(this, SettingsActivity::class.java)) }
         col.addView(config, lp(MATCH, u(56)))
-        // ↓ em "Buscar" vai direto para "Configurações" (e ↑ volta), mesmo com o espaço entre eles
-        busca.id = View.generateViewId(); config.id = View.generateViewId()
-        busca.nextFocusDownId = config.id; config.nextFocusUpId = busca.id
+        // ↓ em "Minha Lista" vai direto para "Configurações" (e ↑ volta), mesmo com o espaço entre eles
+        minha.id = View.generateViewId(); config.id = View.generateViewId(); busca.id = View.generateViewId()
+        minha.nextFocusDownId = config.id; config.nextFocusUpId = minha.id
+        busca.nextFocusUpId = busca.id
         config.nextFocusDownId = config.id
         sideCol = col
         return col
