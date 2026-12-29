@@ -383,7 +383,7 @@ async function program(i) {
     <div class="phero"><div class="img" id="pimg" style="background-image:url(${latest ? thumb(latest.id, true) : p.img})"></div>
       <a class="back" data-nav href="#/" tabindex="0">←</a>
       <div class="txt"><h1>${esc(p.name)}</h1>
-        <div class="chips"><span class="chip">Programa</span><span class="chip">${list.length} vídeos</span>${years ? `<span class="chip">${years}</span>` : ""}${latest ? `<span class="chip">Último: ${fmtDate(latest.pub)}</span>` : ""}</div>
+        <div class="chips"><span class="chip">Programa</span><span class="chip">${list.length} ${list.length === 1 ? "vídeo" : "vídeos"}</span>${years ? `<span class="chip">${years}</span>` : ""}${latest ? `<span class="chip">Último: ${fmtDate(latest.pub)}</span>` : ""}</div>
         <p class="desc" id="pdesc">${esc(p.desc)}</p>
         <div class="btns"><button class="btn" data-nav id="pplay"><i class="ico pi" style="--ico:url(img/ic_play.png)"></i>${cont ? "Continuar assistindo" : "Assistir o mais recente"}</button>
         <button class="btn ghost" data-nav id="psort">Ordem: ${desc ? "mais recentes" : "mais antigos"}</button>

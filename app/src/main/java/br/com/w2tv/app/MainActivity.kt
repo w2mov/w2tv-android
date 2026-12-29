@@ -267,7 +267,7 @@ class MainActivity : Activity() {
         }
         if (portrait) {
             content.addView(buildNav(), lp(MATCH, u(74)))
-            content.addView(buildHeroTv(), lp(MATCH, heroImgH16() + u(360))) // mesmo destaque com slides da TV
+            content.addView(buildHeroTv(), lp(MATCH, heroImgH16() + u(215))) // mesmo destaque com slides da TV
         } else {
             // TV: destaque grande (texto à esquerda, imagem à direita) + linha "Ao vivo agora" e "Programas"
             content.addView(buildHeroTv(), lp(MATCH, u(600)))
@@ -294,7 +294,7 @@ class MainActivity : Activity() {
         contWrap.visibility = View.GONE
         content.addView(contWrap, lp(MATCH, WRAP))
 
-        val (videosWrap, cards) = makeRow(R.drawable.ic_clapper, if (portrait) "Últimos Vídeos" else "Novos episódios", "Assista aos conteúdos mais recentes da W2TV")
+        val (videosWrap, cards) = makeRow(R.drawable.ic_clapper, "Novos episódios", "Assista aos conteúdos mais recentes da W2TV")
         videosRow = cards
         showVideosMessage("Carregando vídeos...")
         content.addView(videosWrap, lp(MATCH, WRAP))
@@ -1517,7 +1517,7 @@ class MainActivity : Activity() {
         val ring = GradientDrawable().apply { cornerRadius = u(22).toFloat(); setStroke(Math.max(3, u(4)), Color.WHITE) }
         hcCard.setOnFocusChangeListener { _, f ->
             hcCard.foreground = if (f) ring else null
-            hcHint.visibility = if (f) View.VISIBLE else View.INVISIBLE
+            hcHint.visibility = if (f && !portrait) View.VISIBLE else View.INVISIBLE
             if (f) homeScroll?.post { homeScroll?.smoothScrollTo(0, 0) }
         }
         hcCard.setOnClickListener { heroTvAction() }
