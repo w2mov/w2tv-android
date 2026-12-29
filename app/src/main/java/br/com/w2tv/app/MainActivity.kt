@@ -1572,7 +1572,7 @@ class MainActivity : Activity() {
             hcHour.text = s.hour; hcHour.visibility = if (!isLive || s.hour.isBlank()) View.GONE else View.VISIBLE
             hcTitle.text = s.title
             hcSub.text = s.sub
-            hcSub.visibility = if (isLive && s.sub.isNotBlank()) View.VISIBLE else View.GONE
+            hcSub.visibility = if (s.sub.isNotBlank()) View.VISIBLE else View.GONE
             if (isLive && s.progress >= 0f) {
                 hcBarW.visibility = View.VISIBLE
                 (hcBar.layoutParams as? FrameLayout.LayoutParams)?.let { it.width = (u(320) * s.progress).toInt().coerceAtLeast(u(4)); hcBar.layoutParams = it }

@@ -793,7 +793,7 @@ function showHeroSlide(i, anim) {
     $("#hchour").textContent = s.hour; $("#hchour").hidden = !isLive || !s.hour;
     $(".hctags").hidden = !isLive;
     $("#hctitle").textContent = s.title;
-    $("#hcsub").textContent = s.sub; $("#hcsub").hidden = !isLive || !s.sub;
+    $("#hcsub").textContent = s.sub; $("#hcsub").hidden = !s.sub;
     $("#hcbarw").hidden = !isLive || s.pct < 0; if (s.pct >= 0) $("#hcbar").style.width = Math.round(s.pct * 100) + "%";
     $("#hchint").textContent = (s.k === 1 ? "OK • Ver quando começa" : s.k === 0 ? "OK • Assistir agora" : "OK • Assistir") + (HC.slides.length > 1 ? "   ◀ ▶ trocar" : "");
     const img = $("#hcimg");
