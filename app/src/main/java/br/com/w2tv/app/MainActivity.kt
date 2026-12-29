@@ -1744,9 +1744,20 @@ class MainActivity : Activity() {
         return Pair(wrap, cards)
     }
 
-    /** Fileira comum (o efeito Globoplay de fixar o card no começo foi retirado a pedido; a rolagem volta a ser a normal). */
+    /**
+     * Fileira estilo Globoplay (só na horizontal): o card selecionado fica parado no começo da fileira,
+     * os anteriores saem pela esquerda e os próximos entram. No fim a fileira para (não passa do último)
+     * e o seletor segue até o botão "Mostrar mais". A tela NÃO sobe junto.
+     */
     private inner class AnchorRow(c: android.content.Context, val horizontal: Boolean = true) : LinearLayout(c) {
         var rowWrap: View? = null
+        override fun requestChildFocus(child: View?, focused: View?) {
+            super.requestChildFocus(child, focused)
+            if (child == null || !horizontal) return
+            if (::topRow.isInitialized && this === topRow) return // o Top 10 tem o seu próprio movimento
+            val sc = parent as? HorizontalScrollView ?: return
+            sc.post { sc.smoothScrollTo(Math.max(0, child.left - paddingLeft), 0) } // smoothScrollTo já para no fim
+        }
     }
 
     private fun roundClip(v: View, radius: Int) {
@@ -2262,31 +2273,40 @@ class MainActivity : Activity() {
         if (focusNew) first?.requestFocus()
     }
 
+    /** Botão redondo "Mostrar mais" no fim da fileira (estilo Globoplay). */
     private fun buildMoreCard(onMore: () -> Unit): View {
-        val arrow = TextView(this).apply {
-            text = "›"
-            setTextColor(yellow)
-            typeface = Typeface.DEFAULT_BOLD
+        val circle = TextView(this).apply {
+            text = "→"
             gravity = Gravity.CENTER
-            px(78)
+            typeface = Typeface.DEFAULT_BOLD
+            px(34)
             includeFontPadding = false
+            setTextColor(Color.WHITE)
+            background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.argb(46, 255, 255, 255)) }
         }
         val label = TextView(this).apply {
-            text = "Ver mais"
-            setTextColor(Color.WHITE)
+            text = "Mostrar mais"
+            setTextColor(Color.rgb(190, 196, 208))
+            typeface = Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER
-            px(20)
+            px(18)
         }
-        val box = LinearLayout(this).apply {
+        return LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            addView(arrow, lp(WRAP, WRAP))
-            addView(label, lp(WRAP, WRAP))
+            isFocusable = true
+            isClickable = true
+            addView(circle, lp(u(70), u(70)))
+            addView(label, lp(WRAP, WRAP).also { it.topMargin = u(10) })
+            setOnClickListener { onMore() }
+            setOnFocusChangeListener { v, f ->
+                (circle.background as GradientDrawable).setColor(if (f) yellow else Color.argb(46, 255, 255, 255))
+                circle.setTextColor(if (f) Color.BLACK else Color.WHITE)
+                label.setTextColor(if (f) Color.WHITE else Color.rgb(190, 196, 208))
+                val sc = if (f) 1.08f else 1f
+                v.animate().scaleX(sc).scaleY(sc).setDuration(150).start()
+            }
         }
-        val card = makeCard(u(12), { onMore() })
-        card.setBackgroundColor(Color.rgb(20, 26, 38))
-        card.addView(box, FrameLayout.LayoutParams(MATCH, MATCH))
-        return card
     }
 
     // ---------- ciclo de vida: checagem periódica da live
