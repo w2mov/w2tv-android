@@ -1807,7 +1807,6 @@ class MainActivity : Activity() {
         override fun requestChildFocus(child: View?, focused: View?) {
             super.requestChildFocus(child, focused)
             if (child == null || !horizontal) return
-            if (::topRow.isInitialized && this === topRow) return // o Top 10 tem o seu próprio movimento
             val sc = parent as? HorizontalScrollView ?: return
             sc.post {
                 val max = Math.max(0, width - sc.width)
@@ -2055,7 +2054,7 @@ class MainActivity : Activity() {
         val prevFocus = card.onFocusChangeListener
         card.setOnFocusChangeListener { view, f ->
             prevFocus?.onFocusChange(view, f)
-            if (f) topCarousel(view) else topRow.postDelayed({ if (topRow.findFocus() == null) topCarouselReset() }, 60)
+            // Top 10 agora usa o mesmo efeito das outras fileiras (card no começo, trava no fim)
         }
         return card
     }
@@ -2244,7 +2243,7 @@ class MainActivity : Activity() {
     }
 
     private fun refreshMyList() {
-        val saved = MyList.list().take(30)
+        val saved = MyList.list()
         myListRow.removeAllViews()
         if (saved.isEmpty()) {
             myListWrap.visibility = View.GONE
@@ -2252,7 +2251,7 @@ class MainActivity : Activity() {
         }
         myListWrap.visibility = View.VISIBLE
         val vids = saved.map { Video(it.id, it.title, "") }
-        for (v in vids) {
+        fillPaged(myListRow, vids, 0, false) { v ->
             val card = buildVideoCard(v, vids)
             // segurar o OK tira o vídeo da lista
             card.setOnLongClickListener {
@@ -2262,7 +2261,7 @@ class MainActivity : Activity() {
                 myListRow.getChildAt(0)?.requestFocus()
                 true
             }
-            myListRow.addView(card, cardLp(u(291), u(140)))
+            card
         }
     }
 
@@ -2273,8 +2272,18 @@ class MainActivity : Activity() {
     }
 
     /** Fileira "Continuar assistindo": vídeos que você começou e não terminou, com a barra do quanto já viu. */
+    /** Põe os cards de 10 em 10; no fim aparece o botão "Mostrar mais" (ele carrega mais 10 e some quando acabar). */
+    private fun <T> fillPaged(row: LinearLayout, items: List<T>, from: Int, focusNew: Boolean, build: (T) -> View) {
+        if (from > 0 && row.childCount > 0) row.removeViewAt(row.childCount - 1) // tira o "Mostrar mais" anterior
+        val to = minOf(from + Config.RECENT_PAGE, items.size)
+        var first: View? = null
+        for (i in from until to) { val c = build(items[i]); row.addView(c, cardLp(u(291), u(140))); if (first == null) first = c }
+        if (to < items.size) row.addView(buildMoreCard { fillPaged(row, items, to, true, build) }, cardLp(u(150), u(140)))
+        if (focusNew) first?.requestFocus()
+    }
+
     private fun refreshContinue() {
-        val list = Settings.watchList(10)
+        val list = Settings.watchList(60)
         continueRow.removeAllViews()
         if (list.isEmpty() || !Settings.resume) {
             continueWrap.visibility = View.GONE
@@ -2282,7 +2291,7 @@ class MainActivity : Activity() {
             return
         }
         continueWrap.visibility = View.VISIBLE
-        for (w in list) {
+        fillPaged(continueRow, list, 0, false) { w ->
             val card = buildVideoCard(Video(w.id, w.title, ""), null)
             card.setOnClickListener {
                 continueClicked = true
@@ -2293,7 +2302,7 @@ class MainActivity : Activity() {
                 val bar = View(this).apply { setBackgroundColor(yellow) }
                 card.addView(bar, FrameLayout.LayoutParams(Math.max(2, (u(291) * frac).toInt()), Math.max(3, u(5)), Gravity.BOTTOM or Gravity.START))
             }
-            continueRow.addView(card, cardLp(u(291), u(140)))
+            card
         }
         if (continueClicked) {
             continueClicked = false
