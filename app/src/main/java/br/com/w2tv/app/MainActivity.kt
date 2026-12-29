@@ -1180,6 +1180,7 @@ class MainActivity : Activity() {
     private var tvHeroVideo: Video? = null
     private var tvHeroProg = -1
     private var tvImgId: String? = null
+    private var tvImgOk = false
 
     private lateinit var lvImg: ImageView
     private lateinit var lvBadge: TextView
@@ -1533,9 +1534,14 @@ class MainActivity : Activity() {
                     refreshMyList()
                 }
             }
-            if (v.id != tvImgId) {
+            // troca a imagem quando muda o vídeo; se a anterior não carregou (internet lenta), tenta de novo
+            if (v.id != tvImgId || !tvImgOk) {
                 tvImgId = v.id
-                Thumbs.loadUrl("https://i.ytimg.com/vi/${v.id}/maxresdefault.jpg", "https://i.ytimg.com/vi/${v.id}/hqdefault.jpg") { bmp -> tvImg.setImageBitmap(bmp) }
+                tvImgOk = false
+                val want = v.id
+                Thumbs.loadUrl("https://i.ytimg.com/vi/${v.id}/maxresdefault.jpg", "https://i.ytimg.com/vi/${v.id}/hqdefault.jpg") { bmp ->
+                    if (tvImgId == want) { tvImg.setImageBitmap(bmp); tvImgOk = true }
+                }
             }
         }
         tvBtn3.visibility = if (heroProg >= 0) View.VISIBLE else View.GONE
