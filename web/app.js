@@ -296,6 +296,20 @@ function row(icon, title, sub, inner, cls = "") {
 }
 let QUEUES = {};
 
+/* fileiras de 10 em 10: no fim o botão redondo "Mostrar mais" põe mais 10 */
+const PAGE = 10;
+const moreBtn = (q, from) => `<button class="more" data-nav data-more="${q}" data-from="${from}" tabindex="0"><i>→</i>Mostrar mais</button>`;
+function paged(list, q) { return list.slice(0, PAGE).map((v) => videoCard(v, q)).join("") + (list.length > PAGE ? moreBtn(q, PAGE) : ""); }
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-more]");
+  if (!b) return;
+  e.preventDefault();
+  const q = b.dataset.more, from = +b.dataset.from, list = QUEUES[q] || [];
+  const html = list.slice(from, from + PAGE).map((v) => videoCard(v, q)).join("") + (list.length > from + PAGE ? moreBtn(q, from + PAGE) : "");
+  const sc = b.parentElement; b.insertAdjacentHTML("afterend", html); b.remove();
+  const first = $$(`[data-q="${q}"]`, sc)[from]; if (first) focusEl(first, !document.body.dataset.kbd);
+});
+
 /* ---------- telas ---------- */
 function loading() { view.innerHTML = '<div class="loading"><div class="spin"></div></div>'; }
 
@@ -307,7 +321,7 @@ async function home() {
     return;
   }
   const lv = liveNow(), up = upcoming().slice(0, 4), rec = recent(), top = top10();
-  const cont = Object.values(watch()).sort((a, b) => b.ts - a.ts).slice(0, 12).map((w) => DATA.byId[w.id] || { id: w.id, title: w.title, pub: "", dur: w.dur, live: "none" });
+  const cont = Object.values(watch()).sort((a, b) => b.ts - a.ts).slice(0, 60).map((w) => DATA.byId[w.id] || { id: w.id, title: w.title, pub: "", dur: w.dur, live: "none" });
   const mine = myList().map((m) => DATA.byId[m.id] || { ...m, live: "none" });
   QUEUES = { rec, top, cont, mine, live: lv ? [lv] : [] };
 
@@ -334,10 +348,10 @@ async function home() {
       ${up.length ? row("live", "Em breve", "As próximas lives da W2TV", upInner) : ""}
       ${row("programs", "Programas", "Nossos programas, podcasts e entrevistas exclusivas",
         PROGRAMS.filter((p) => p.list).map((p, i) => `<a class="card prog" data-nav href="#/programa/${i}" tabindex="0"><picture><source media="(max-width:800px) and (orientation:portrait)" srcset="${p.img.replace("prog_", "poster_")}"><img src="${p.img}" alt="${esc(p.name)}"></picture></a>`).join(""))}
-      ${cont.length ? row("play", "Continuar assistindo", "Retome de onde você parou", cont.map((v) => videoCard(v, "cont")).join("")) : ""}
-      ${row("clapper", "Últimos Vídeos", "Assista aos conteúdos mais recentes da W2TV", rec.slice(0, 40).map((v) => videoCard(v, "rec")).join(""))}
+      ${cont.length ? row("play", "Continuar assistindo", "Retome de onde você parou", paged(cont, "cont")) : ""}
+      ${row("clapper", "Novos episódios", "Assista aos conteúdos mais recentes da W2TV", paged(rec, "rec"))}
       ${row("play", "Top 10 • Mais Vistos", "Os vídeos mais assistidos do canal W2TV", top.map(topCard).join(""), "toprow")}
-      ${mine.length ? row("play", "Minha Lista", "Os vídeos que você salvou", mine.map((v) => videoCard(v, "mine")).join("")) : ""}
+      ${mine.length ? row("play", "Minha Lista", "Os vídeos que você salvou", paged(mine, "mine")) : ""}
     </div>`;
   wireRows();
   fillHero();
@@ -456,18 +470,6 @@ function wireRows() {
     $(".arrow.l", t).onclick = () => sc.scrollBy({ left: -sc.clientWidth * 0.8, behavior: "smooth" });
     $(".arrow.r", t).onclick = () => sc.scrollBy({ left: sc.clientWidth * 0.8, behavior: "smooth" });
   });
-  const tr = $(".toprow .scroller");
-  if (tr) {
-    const cards = $$(".card", tr);
-    const set = (c) => {
-      const i = cards.indexOf(c);
-      tr.classList.add("carousel");
-      cards.forEach((x, j) => { x.classList.toggle("cur", j === i); x.classList.toggle("near", Math.abs(j - i) === 1); });
-      tr.scrollTo({ left: Math.max(0, c.offsetLeft - 70), behavior: "smooth" });
-    };
-    tr.addEventListener("focusin", (e) => { const c = e.target.closest(".card"); if (c) set(c); });
-    tr.addEventListener("focusout", () => setTimeout(() => { if (!tr.contains(document.activeElement)) tr.classList.remove("carousel"); }, 50));
-  }
 }
 
 /* o player fica em player.js */
@@ -498,9 +500,10 @@ function focusEl(el, quiet) {
   const r = el.getBoundingClientRect();
   if (r.top < 90 || r.bottom > innerHeight - 20) el.scrollIntoView({ block: "center", behavior: "smooth" });
   const sc = el.closest(".scroller");
-  if (sc && !sc.parentElement.closest(".toprow")) {
-    const a = el.offsetLeft - sc.scrollLeft;
-    if (a < 0 || a + el.offsetWidth > sc.clientWidth) sc.scrollTo({ left: el.offsetLeft - 40, behavior: "smooth" });
+  if (sc && !el.closest("#player")) {
+    // estilo Globoplay: o selecionado fica no começo da fileira; no fim a fileira trava (scrollTo já para no máximo)
+    const pad = parseFloat(getComputedStyle(sc).paddingLeft) || 0;
+    sc.scrollTo({ left: Math.max(0, el.offsetLeft - pad), behavior: "smooth" });
   }
 }
 function moveFocus(dir) {
@@ -509,8 +512,10 @@ function moveFocus(dir) {
   if (!cur) return focusEl(all[0]);
   const a = cur.getBoundingClientRect(), ax = a.left + a.width / 2, ay = a.top + a.height / 2;
   let best = null, bd = Infinity;
+  const sideEl = $("#side"), inSide = sideEl && sideEl.contains(cur);
   for (const el of all) {
     if (el === cur) continue;
+    if ((dir === "ArrowUp" || dir === "ArrowDown") && sideEl && !inSide && sideEl.contains(el)) continue;
     const b = el.getBoundingClientRect(), bx = b.left + b.width / 2, by = b.top + b.height / 2;
     const dx = bx - ax, dy = by - ay;
     let main, side;
@@ -585,7 +590,19 @@ $("#dwback").onclick = () => openDrawer(false);
 document.addEventListener("click", (e) => { if (e.target.closest("[data-dw]")) openDrawer(false); });
 document.addEventListener("keydown", (e) => { if ((e.key === "Escape" || e.key === "Backspace") && !$("#drawer").hidden) { e.preventDefault(); e.stopPropagation(); openDrawer(false); } }, true);
 
+// vindo do conteúdo, o seletor entra no menu sempre pelo "Início"
+document.addEventListener("focusin", (e) => {
+  const side = $("#side"); if (!side || !side.contains(e.target)) return;
+  if (e.relatedTarget && side.contains(e.relatedTarget)) return;
+  const home = $("#si-home"); if (e.target !== home && document.body.dataset.kbd) focusEl(home);
+});
+$("#si-progs") && ($("#si-progs").onclick = (e) => {
+  e.preventDefault();
+  const go = () => { const c = $(".card.prog"); if (c) focusEl(c); };
+  if (location.hash && location.hash !== "#/") { location.hash = "#/"; setTimeout(go, 600); } else go();
+});
 function setNav(w) {
+  ["home", "search", "list"].forEach((k) => { const s = $("#si-" + k); if (s) s.classList.toggle("on", w === k); });
   ["home", "search", "list"].forEach((k) => { const t = $("#tab-" + k); if (t) t.classList.toggle("on", w === k); });
   $("#nav-home").classList.toggle("on", w === "home");
   $("#nav-search").classList.toggle("on", w === "search");
@@ -681,24 +698,20 @@ async function refreshLive() {
 }
 /* ---------- capa: card grande com o que está passando agora (live ou W2TV 24h) ---------- */
 function heroHTML() {
-  return `<section class="hx" id="hx"><div class="hxtrack">
-    <div class="hxc"><div class="hxbg" id="hxbg"></div>
-      <div class="hxt">
-        <div class="hxprog" id="hxprog"></div>
-        <div class="hxbtns">
-          <button class="hxplay" data-nav data-live id="livebtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4l15 8-15 8z" fill="currentColor"/></svg><span id="livelbl">ASSISTIR AGORA</span></button>
-          <button class="hxrb" data-nav id="hxlist" aria-label="Minha Lista">+</button>
-          <button class="hxrb hxi" data-nav id="hxinfo" aria-label="Ver o programa">i</button>
-        </div>
-        <div class="hxinfo2">
-          <div class="hxtags"><span class="hxtag ag" id="hxtag"></span><span class="hxtag pg" id="hxpg"></span><span class="hxtag hr" id="hxhr"></span></div>
-          <h1 id="hxtitle">W2TV</h1>
-          <div class="hxbar" id="hxbarw"><i id="hxbar"></i></div>
-          <div class="hxnext" id="hxnext"></div>
-        </div>
+  return `<section class="hc" id="hx"><div class="hcwrap">
+    <div class="hcc" data-nav tabindex="0" id="livebtn" role="button" aria-label="Destaque">
+      <div class="hcimg" id="hcimg"></div><div class="hcshade"></div>
+      <div class="hct" id="hct">
+        <div class="hctags"><span class="hctag red" id="hctag">W2TV</span><span class="hctag blue" id="hcprog" hidden></span><span class="hctag" id="hchour" hidden></span></div>
+        <h1 id="hctitle">Carregando…</h1>
+        <div class="hcsub" id="hcsub"></div>
+        <div class="hcbar" id="hcbarw" hidden><i id="hcbar"></i></div>
+        <div class="hchint" id="hchint"></div>
       </div>
+      <div class="hcdots" id="hcdots"></div>
+      <button class="hcarr l" id="hcprev" tabindex="-1" aria-label="Anterior">‹</button><button class="hcarr r" id="hcnext" tabindex="-1" aria-label="Próximo">›</button>
     </div>
-    <div class="hxpeek" id="hxpeek" data-live></div>
+    <div class="hcpeek" id="hcpeek" hidden></div>
   </div></section>`;
 }
 // "GERALDO RODRIGUES - W2CAST" → título "GERALDO RODRIGUES", programa "W2CAST"
@@ -713,50 +726,107 @@ function splitTitle(v) {
   return { t, p: pi >= 0 ? PROGRAMS[pi].name : "W2TV", pi };
 }
 const hhmm = (ms) => new Date(ms).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
-let HX = null; // vídeo que está na capa
+/* ---------- destaque estilo Globoplay: slides (programação ao vivo, live agendada, última live) ---------- */
+let HX = null, HC = { slides: [], i: 0, timer: 0 };
+function buildHeroSlides() {
+  const out = [], lv = liveNow();
+  if (lv) {
+    const s = splitTitle(lv);
+    out.push({ k: 0, v: lv, tag: "● Ao vivo agora", red: true, prog: s.p, hour: "", title: s.t, sub: "Transmissão ao vivo no canal da W2TV", pct: -1 });
+  } else {
+    const n = tv24Now();
+    if (n) {
+      const s = splitTitle(n.cur), start = Date.now() - n.offset * 1000, end = start + n.cur.dur * 1000, nx = n.list[1];
+      out.push({ k: 0, v: n.cur, tag: "● Agora no " + n.name, red: true, prog: s.p, hour: hhmm(start) + " – " + hhmm(end), title: s.t,
+        sub: nx ? `A seguir, às ${hhmm(end)}: ${splitTitle(nx).t}` : "Programação ao vivo da W2TV", pct: n.progress });
+    }
+  }
+  const now = Date.now();
+  const soon = !lv && upcoming().find((v) => { const st = new Date(v.start).getTime(); return st > now - 600000 && st - now < 2 * 3600000; });
+  if (soon) {
+    const s = splitTitle(soon), st = new Date(soon.start).getTime(), m = Math.max(0, Math.round((st - now) / 60000));
+    out.push({ k: 1, v: soon, tag: "Live agendada", red: true, prog: s.p, hour: "Hoje às " + hhmm(st), title: s.t,
+      sub: (m <= 0 ? "Começa agora" : m >= 60 ? `Começa em ${Math.floor(m / 60)}h ${m % 60}min` : `Começa em ${m} min`) + " • ao vivo no canal da W2TV", pct: -1 });
+  }
+  const ok = recent();
+  const last = ok.find((v) => v.wl) || ok[0];
+  if (last && (!lv || last.id !== lv.id)) {
+    const s = splitTitle(last);
+    out.push({ k: 2, v: last, tag: last.wl ? "Última live" : "Novo episódio", red: false, prog: s.p, hour: fmtDate(last.pub), title: s.t,
+      sub: [last.wl ? "Gravada ao vivo" : "", last.dur ? fmtDur(last.dur) : ""].filter(Boolean).join(" • "), pct: -1 });
+  }
+  return out;
+}
 function fillHero() {
   if (!$("#hx")) return;
-  const lv = liveNow(), n = lv ? null : tv24Now();
-  const v = lv || (n && n.cur);
-  HX = v || null;
-  $("#hx").classList.toggle("onair", !!lv);
-  if (!v) { $("#hxtag").textContent = "W2TV"; $("#hxtitle").textContent = "Sinal ao vivo da W2TV"; $("#hxbg").style.backgroundImage = "url(img/live_card.jpg)"; return; }
-  const s = splitTitle(v);
-  $("#hxtag").textContent = lv ? "Ao vivo" : "Agora no " + n.name;
-  $("#hxpg").textContent = s.p;
-  $("#hxprog").textContent = s.p.toUpperCase();
-  $("#hxtitle").textContent = s.t;
-  $("#livelbl").textContent = lv ? "ASSISTIR AO VIVO" : "ASSISTIR AGORA";
-  if (lv) {
-    $("#hxhr").hidden = true; $("#hxbarw").hidden = true;
-    $("#hxnext").textContent = "Ao vivo agora no canal da W2TV";
-    $("#hxpeek").style.backgroundImage = "";
-  } else {
-    const start = Date.now() - n.offset * 1000, end = start + n.cur.dur * 1000, nx = n.list[1];
-    $("#hxhr").hidden = false; $("#hxbarw").hidden = false;
-    $("#hxhr").textContent = hhmm(start) + " – " + hhmm(end);
-    $("#hxbar").style.width = Math.round(n.progress * 100) + "%";
-    $("#hxnext").innerHTML = nx ? `A seguir, às ${hhmm(end)}: <b>${esc(splitTitle(nx).t)}</b>` : "";
-    $("#hxpeek").style.backgroundImage = nx ? `url(${thumb(nx.id)})` : "";
-  }
-  const bg = $("#hxbg"), want = thumb(v.id, true);
-  if (bg.dataset.id !== v.id) {
-    bg.dataset.id = v.id;
-    // maxres nem sempre existe: testa e cai para a hq
-    const im = new Image();
-    im.onload = () => { bg.style.backgroundImage = `url(${im.naturalWidth > 200 ? want : thumb(v.id)})`; };
-    im.onerror = () => { bg.style.backgroundImage = `url(${thumb(v.id)})`; };
-    im.src = want;
-  }
-  const inL = myList().some((x) => x.id === v.id);
-  $("#hxlist").textContent = inL ? "✓" : "+";
-  $("#hxlist").classList.toggle("on", inL);
-  $("#hxinfo").hidden = s.pi < 0;
+  const list = buildHeroSlides(), same = list.map((x) => x.k).join() === HC.slides.map((x) => x.k).join();
+  HC.slides = list;
+  showHeroSlide(same ? Math.min(HC.i, list.length - 1) : 0, false);
+  clearInterval(HC.timer);
+  HC.timer = setInterval(() => {
+    const c = $(".hcc");
+    if (!c || !document.contains(c)) return clearInterval(HC.timer);
+    if (HC.slides.length > 1 && !c.matches(":hover") && document.activeElement !== c && $("#player").hidden) showHeroSlide((HC.i + 1) % HC.slides.length, true);
+  }, 9000);
+}
+function showHeroSlide(i, anim) {
+  const s = HC.slides[i];
+  if (!s || !$("#hct")) return;
+  HC.i = i; HX = s.v;
+  const apply = () => {
+    const tg = $("#hctag"); tg.textContent = s.tag; tg.className = "hctag" + (s.red ? " red" : "");
+    $("#hcprog").textContent = s.prog; $("#hcprog").hidden = !s.prog;
+    $("#hchour").textContent = s.hour; $("#hchour").hidden = !s.hour;
+    $("#hctitle").textContent = s.title;
+    $("#hcsub").textContent = s.sub;
+    $("#hcbarw").hidden = s.pct < 0; if (s.pct >= 0) $("#hcbar").style.width = Math.round(s.pct * 100) + "%";
+    $("#hchint").textContent = (s.k === 1 ? "OK • Ver quando começa" : s.k === 0 ? "OK • Assistir agora" : "OK • Assistir") + (HC.slides.length > 1 ? "   ◀ ▶ trocar" : "");
+    const img = $("#hcimg");
+    if (img.dataset.id !== s.v.id) {
+      img.dataset.id = s.v.id;
+      const want = thumb(s.v.id, true), im = new Image();
+      im.onload = () => { if (img.dataset.id === s.v.id) img.style.backgroundImage = `url(${im.naturalWidth > 200 ? want : thumb(s.v.id)})`; };
+      im.onerror = () => { if (img.dataset.id === s.v.id) img.style.backgroundImage = `url(${thumb(s.v.id)})`; };
+      im.src = want;
+    }
+    const nx = HC.slides.length > 1 ? HC.slides[(i + 1) % HC.slides.length] : null;
+    $("#hcpeek").hidden = !nx; if (nx) $("#hcpeek").style.backgroundImage = `url(${thumb(nx.v.id)})`;
+    $("#hcdots").innerHTML = HC.slides.length > 1 ? HC.slides.map((_, k) => `<i class="${k === i ? "on" : ""}"></i>`).join("") : "";
+  };
+  if (!anim) return apply();
+  const tx = $("#hct"); tx.classList.add("out");
+  setTimeout(() => { apply(); tx.classList.remove("out"); }, 160);
+}
+function heroGo(d) { if (HC.slides.length > 1) showHeroSlide((HC.i + d + HC.slides.length) % HC.slides.length, true); }
+function heroAction() {
+  const s = HC.slides[HC.i];
+  if (!s) return liveNow() ? play(liveNow().id, [liveNow()]) : tv24Now() ? playTv24() : play("", [], true);
+  if (s.k === 0) { const lv = liveNow(); return lv ? play(lv.id, [lv]) : tv24Now() ? playTv24() : play("", [], true); }
+  if (s.k === 1) return toast("A live começa " + s.hour.toLowerCase() + ". Volte no horário!");
+  play(s.v.id, [s.v]);
 }
 document.addEventListener("click", (e) => {
-  if (e.target.closest("#hxlist")) { e.preventDefault(); if (HX) { toggleList(HX); fillHero(); } }
-  if (e.target.closest("#hxinfo")) { e.preventDefault(); if (HX) { const pi = progOf(HX); if (pi >= 0) location.hash = "#/programa/" + pi; } }
-});
+  if (e.target.closest("#hcprev")) { e.preventDefault(); e.stopPropagation(); return heroGo(-1); }
+  if (e.target.closest("#hcnext")) { e.preventDefault(); e.stopPropagation(); return heroGo(1); }
+  if (e.target.closest(".hcc")) { e.preventDefault(); rememberFocus($(".hcc")); return heroAction(); }
+  if (e.target.closest("#hcpeek")) { e.preventDefault(); return heroGo(1); }
+}, true);
+// setas no destaque: ▶ troca; ◀ volta (no 1º slide vai para o menu)
+document.addEventListener("keydown", (e) => {
+  if (!$("#player").hidden || document.activeElement !== $(".hcc")) return;
+  if (e.key === "ArrowRight" && HC.slides.length > 1) { e.preventDefault(); e.stopPropagation(); heroGo(1); }
+  else if (e.key === "ArrowLeft" && HC.i > 0) { e.preventDefault(); e.stopPropagation(); heroGo(-1); }
+}, true);
+// celular: arrastar para o lado troca o slide
+(() => {
+  let x0 = null;
+  document.addEventListener("touchstart", (e) => { x0 = e.target.closest(".hcc") ? e.touches[0].clientX : null; }, { passive: true });
+  document.addEventListener("touchend", (e) => {
+    if (x0 === null) return; const dx = e.changedTouches[0].clientX - x0; x0 = null;
+    if (Math.abs(dx) > 45) { heroGo(dx < 0 ? 1 : -1); HC.swiped = Date.now(); }
+  }, { passive: true });
+  document.addEventListener("click", (e) => { if (HC.swiped && Date.now() - HC.swiped < 400 && e.target.closest(".hcc")) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+})();
 
 // botão da capa: "AO VIVO AGORA" na live; fora dela, o nome do canal 24h
 function liveBtnLabel() {
