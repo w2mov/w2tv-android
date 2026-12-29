@@ -133,6 +133,18 @@ class MainActivity : Activity() {
     /** Atalhos do controle da TV: CH ∧/∨ pulam de fileira, ≡ abre o menu ☰, busca abre Buscar. */
     override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
         val first = event.action == android.view.KeyEvent.ACTION_DOWN && event.repeatCount == 0
+        // TV: ↑/↓ no conteúdo não entram no menu lateral (para ir ao menu, use ←)
+        if (!portrait && event.action == android.view.KeyEvent.ACTION_DOWN &&
+            (event.keyCode == android.view.KeyEvent.KEYCODE_DPAD_DOWN || event.keyCode == android.view.KeyEvent.KEYCODE_DPAD_UP)) {
+            val side = sideCol
+            val cur = currentFocus
+            if (side != null && cur != null && !isInside(cur, side)) {
+                val dir = if (event.keyCode == android.view.KeyEvent.KEYCODE_DPAD_DOWN) View.FOCUS_DOWN else View.FOCUS_UP
+                val root = window.decorView as? ViewGroup
+                val next = root?.let { android.view.FocusFinder.getInstance().findNextFocus(it, cur, dir) }
+                if (next == null || isInside(next, side)) return true
+            }
+        }
         when (event.keyCode) {
             android.view.KeyEvent.KEYCODE_CHANNEL_UP, android.view.KeyEvent.KEYCODE_CHANNEL_DOWN,
             android.view.KeyEvent.KEYCODE_PAGE_UP, android.view.KeyEvent.KEYCODE_PAGE_DOWN -> {
@@ -1160,6 +1172,13 @@ class MainActivity : Activity() {
     // =====================================================================
     private var homeScroll: ScrollView? = null
     private var sideFirst: View? = null
+    private var sideCol: View? = null
+    private fun isInside(v: View, parent: View): Boolean {
+        var p: android.view.ViewParent? = v.parent
+        if (v === parent) return true
+        while (p != null) { if (p === parent) return true; p = p.parent }
+        return false
+    }
     private var sideLiveDot: View? = null
     private var upcomingList: List<Video> = emptyList()
     private var firstProgCard: View? = null
@@ -1264,6 +1283,7 @@ class MainActivity : Activity() {
         col.addView(item(R.drawable.ic_m_search, "Buscar") { startActivity(Intent(this, SearchActivity::class.java)) }, lp(MATCH, u(56)))
         col.addView(View(this), LinearLayout.LayoutParams(1, 0, 1f))
         col.addView(item(R.drawable.ic_m_gear, "Configurações") { startActivity(Intent(this, SettingsActivity::class.java)) }, lp(MATCH, u(56)))
+        sideCol = col
         return col
     }
 
