@@ -263,8 +263,7 @@ class MainActivity : Activity() {
             clipChildren = false
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(bg)
-            // TV: espaço no fim para a última fileira também conseguir subir até o topo (efeito Globoplay)
-            setPadding(0, 0, 0, if (portrait) u(10) else (resources.displayMetrics.heightPixels * 0.62f).toInt())
+            setPadding(0, 0, 0, u(10))
         }
         if (portrait) {
             content.addView(buildNav(), lp(MATCH, u(74)))
@@ -1481,16 +1480,6 @@ class MainActivity : Activity() {
             clipChildren = false; clipToPadding = false
             addView(row, FrameLayout.LayoutParams(WRAP, WRAP))
         }
-        row.rowWrap = hsv
-        // programas: o selecionado também fica parado no começo da linha
-        for (i in 0 until progs.childCount) {
-            val c = progs.getChildAt(i)
-            val old = c.onFocusChangeListener
-            c.setOnFocusChangeListener { v, f ->
-                old?.onFocusChange(v, f)
-                if (f) hsv.post { hsv.smoothScrollTo(if (i == 0) 0 else Math.max(0, progCol.left + v.left - u(64)), 0) }
-            }
-        }
         return hsv
     }
 
@@ -1755,23 +1744,9 @@ class MainActivity : Activity() {
         return Pair(wrap, cards)
     }
 
-    /**
-     * Efeito Globoplay: o card selecionado fica parado no começo da fileira (os outros correm),
-     * e na TV a fileira selecionada sobe para a mesma altura, logo abaixo do topo.
-     */
+    /** Fileira comum (o efeito Globoplay de fixar o card no começo foi retirado a pedido; a rolagem volta a ser a normal). */
     private inner class AnchorRow(c: android.content.Context, val horizontal: Boolean = true) : LinearLayout(c) {
         var rowWrap: View? = null
-        override fun requestChildFocus(child: View?, focused: View?) {
-            super.requestChildFocus(child, focused)
-            if (child == null) return
-            val isTop = ::topRow.isInitialized && this === topRow // o Top 10 já tem o seu próprio movimento
-            if (horizontal && !isTop) {
-                val sc = parent as? HorizontalScrollView
-                sc?.post { sc.smoothScrollTo(Math.max(0, child.left - paddingLeft), 0) }
-            }
-            val w = rowWrap
-            if (!portrait && w != null) homeScroll?.let { hs -> hs.post { hs.smoothScrollTo(0, Math.max(0, w.top - u(20))) } }
-        }
     }
 
     private fun roundClip(v: View, radius: Int) {
