@@ -1316,7 +1316,10 @@ class MainActivity : Activity() {
             addView(iv, lp(u(20), u(20)))
             addView(tv, lp(WRAP, WRAP).also { it.leftMargin = u(12) })
             setOnClickListener { onClick() }
-            setOnFocusChangeListener { v, f -> val sc = if (f) 1.05f else 1f; v.animate().scaleX(sc).scaleY(sc).setDuration(120).start() }
+            setOnFocusChangeListener { v, f ->
+                val sc = if (f) 1.05f else 1f; v.animate().scaleX(sc).scaleY(sc).setDuration(120).start()
+                if (f) homeScroll?.post { homeScroll?.smoothScrollTo(0, 0) } // voltou ao destaque: tela sobe até o topo
+            }
         }
         return Triple(b, iv, tv)
     }
@@ -1440,17 +1443,28 @@ class MainActivity : Activity() {
             addView(title("Programas"), lp(WRAP, WRAP).also { it.bottomMargin = u(14) })
             addView(progs, lp(WRAP, WRAP))
         }
-        val row = LinearLayout(this).apply {
+        val row = AnchorRow(this, horizontal = false).apply {
             orientation = LinearLayout.HORIZONTAL; clipChildren = false; clipToPadding = false
             setPadding(u(64), u(10), u(52), u(18))
             addView(liveCol, lp(WRAP, WRAP))
             addView(progCol, lp(WRAP, WRAP).also { it.leftMargin = u(40) })
         }
-        return HorizontalScrollView(this).apply {
+        val hsv = HorizontalScrollView(this).apply {
             isHorizontalScrollBarEnabled = false; overScrollMode = View.OVER_SCROLL_NEVER
             clipChildren = false; clipToPadding = false
             addView(row, FrameLayout.LayoutParams(WRAP, WRAP))
         }
+        row.rowWrap = hsv
+        // programas: o selecionado também fica parado no começo da linha
+        for (i in 0 until progs.childCount) {
+            val c = progs.getChildAt(i)
+            val old = c.onFocusChangeListener
+            c.setOnFocusChangeListener { v, f ->
+                old?.onFocusChange(v, f)
+                if (f) hsv.post { hsv.smoothScrollTo(if (i == 0) 0 else Math.max(0, progCol.left + v.left - u(64)), 0) }
+            }
+        }
+        return hsv
     }
 
     private fun shortTitle(raw: String): Pair<String, String?> {
@@ -1689,7 +1703,7 @@ class MainActivity : Activity() {
             px(28)
             setPadding(if (portrait) u(62) else u(64), u(14), u(24), 0)
         }
-        val cards = LinearLayout(this).apply {
+        val cards = AnchorRow(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(if (portrait) u(52) else u(64), u(10), u(52), u(14))
@@ -1709,8 +1723,28 @@ class MainActivity : Activity() {
             addView(titleView, lp(MATCH, WRAP))
             addView(scroller, lp(MATCH, WRAP))
         }
+        cards.rowWrap = wrap
         rowCards.add(cards)
         return Pair(wrap, cards)
+    }
+
+    /**
+     * Efeito Globoplay: o card selecionado fica parado no começo da fileira (os outros correm),
+     * e na TV a fileira selecionada sobe para a mesma altura, logo abaixo do topo.
+     */
+    private inner class AnchorRow(c: android.content.Context, val horizontal: Boolean = true) : LinearLayout(c) {
+        var rowWrap: View? = null
+        override fun requestChildFocus(child: View?, focused: View?) {
+            super.requestChildFocus(child, focused)
+            if (child == null) return
+            val isTop = ::topRow.isInitialized && this === topRow // o Top 10 já tem o seu próprio movimento
+            if (horizontal && !isTop) {
+                val sc = parent as? HorizontalScrollView
+                sc?.post { sc.smoothScrollTo(Math.max(0, child.left - paddingLeft), 0) }
+            }
+            val w = rowWrap
+            if (!portrait && w != null) homeScroll?.let { hs -> hs.post { hs.smoothScrollTo(0, Math.max(0, w.top - u(20))) } }
+        }
     }
 
     private fun roundClip(v: View, radius: Int) {
@@ -1973,7 +2007,7 @@ class MainActivity : Activity() {
                 .setDuration(260).start()
         }
         val sc = topRow.parent as? HorizontalScrollView ?: return
-        sc.post { sc.smoothScrollTo(Math.max(0, focused.left - topRow.paddingLeft - u(18)), 0) } // não passa por baixo do menu lateral
+        sc.post { sc.smoothScrollTo(Math.max(0, focused.left - topRow.paddingLeft), 0) } // não passa por baixo do menu lateral
     }
 
     /** Seletor saiu do Top 10: todos os vídeos voltam ao normal. */
