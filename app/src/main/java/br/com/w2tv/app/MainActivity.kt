@@ -1788,7 +1788,7 @@ class MainActivity : Activity() {
         }
         val wrap = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            clipChildren = portrait // TV: corta a fileira na borda esquerda (o card anterior some por inteiro)
+            clipChildren = !portrait // TV: corta a fileira na borda esquerda (o card anterior some por inteiro)
             addView(titleView, lp(MATCH, WRAP))
             addView(scroller, lp(MATCH, WRAP).also { if (!portrait) it.leftMargin = CONTENT_L() - u(14) })
         }
