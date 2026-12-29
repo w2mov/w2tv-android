@@ -1207,6 +1207,7 @@ class PlayerActivity : Activity() {
 
     private fun loadSponsor() {
         val c = DataFeed.cfg()
+        if (true) return // selo "Oferecimento" retirado do player (a pedido)
         if (!c.sponsorOn || c.sponsorImg.isEmpty()) return
         SponsorImg.load(this, c.sponsorImg) { bmp ->
             if (isFinishing) return@load

@@ -332,14 +332,7 @@ class MainActivity : Activity() {
                 // véu escuro por cima do conteúdo quando o menu abre
                 sideScrim = View(this@MainActivity).apply { setBackgroundColor(Color.argb(170, 0, 0, 0)); alpha = 0f; visibility = View.GONE }
                 addView(sideScrim, FrameLayout.LayoutParams(MATCH, MATCH))
-                val topRight = buildTopRight()
-                addView(topRight, FrameLayout.LayoutParams(WRAP, WRAP, Gravity.TOP or Gravity.END).also { it.topMargin = u(46); it.rightMargin = u(64) })
-                // ao descer a tela, o canto de cima (patrocinador, busca, relógio) some para não ficar por cima das fileiras
-                scroll.setOnScrollChangeListener { _, _, y, _, _ ->
-                    val a = (1f - y / u(160).toFloat()).coerceIn(0f, 1f)
-                    topRight.alpha = a
-                    topRight.visibility = if (a <= 0.01f) View.INVISIBLE else View.VISIBLE
-                }
+                buildTopRight() // não vai para a tela: a lupa e o relógio em cima do destaque saíram (a busca fica no menu)
                 addView(buildSidebar(), FrameLayout.LayoutParams(SIDE_MIN(), MATCH, Gravity.START))
                 // o menu abre quando o seletor entra nele e fecha quando sai
                 viewTreeObserver.addOnGlobalFocusChangeListener { _, nf -> val sc = sideCol; if (sc != null && nf != null) setSideOpen(isInside(nf, sc)) }

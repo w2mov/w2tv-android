@@ -658,3 +658,6 @@ img{display:block}
 .hxinfo2 .hxbar[hidden]{display:none}
 .hxinfo2 .hxnext{display:-webkit-box;margin-top:6px;font-size:13px;color:#c3cad8}
 @media (max-width:800px) and (orientation:portrait){.hxinfo2 .hxbar{width:100%}.hxinfo2 .hxnext{font-size:12px}}
+
+/* player: sem o selo "Oferecimento" */
+#p-sponsor{display:none!important}
