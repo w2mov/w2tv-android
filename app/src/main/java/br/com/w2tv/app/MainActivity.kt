@@ -1327,7 +1327,10 @@ class MainActivity : Activity() {
         val box = FrameLayout(this).apply { clipChildren = false; clipToPadding = false }
         tvImg = ImageView(this).apply { scaleType = ImageView.ScaleType.CENTER_CROP; setImageResource(R.drawable.live_card) }
         val imgW = (sw * 0.62f).toInt()
-        box.addView(tvImg, FrameLayout.LayoutParams(imgW, MATCH, Gravity.END))
+        // a imagem fica dentro de uma moldura que corta o que sobra (senão ela vaza para a esquerda)
+        val imgClip = FrameLayout(this).apply { clipChildren = true; clipToPadding = true }
+        imgClip.addView(tvImg, FrameLayout.LayoutParams(MATCH, MATCH))
+        box.addView(imgClip, FrameLayout.LayoutParams(imgW, MATCH, Gravity.END))
         val a = { al: Int -> Color.argb(al, Color.red(dark), Color.green(dark), Color.blue(dark)) }
         box.addView(View(this).apply { background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(a(255), a(255), a(230), a(150), a(50), a(0), a(0))) },
             FrameLayout.LayoutParams(imgW, MATCH, Gravity.END))
