@@ -106,7 +106,8 @@ function sponsorHTML() {
 }
 function renderSponsor() {
   const h = sponsorHTML();
-  for (const el of [$("#sponsor"), $("#p-sponsor")]) { if (!el) continue; el.innerHTML = h; el.hidden = !h; }
+  // selo "Oferecimento" retirado do site (celular e computador)
+  for (const el of [$("#sponsor"), $("#p-sponsor")]) { if (!el) continue; el.innerHTML = ""; el.hidden = true; }
 }
 
 /* ---------- destaque rotativo da capa (tela larga) ---------- */

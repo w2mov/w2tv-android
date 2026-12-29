@@ -742,3 +742,6 @@ img{display:block}
 .more i{width:64px;height:64px;border-radius:50%;background:#ffffff2e;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:28px;color:#fff;transition:background .15s,color .15s,transform .15s}
 .more:hover i,.more.focus i,.more:focus-visible i{background:var(--y);color:#000;transform:scale(1.08)}
 .more:hover,.more.focus,.more:focus-visible{color:#fff}
+
+/* selo Oferecimento retirado do site */
+#sponsor,#p-sponsor,.sponsor{display:none!important}
