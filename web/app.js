@@ -700,6 +700,7 @@ async function refreshLive() {
 /* ---------- capa: card grande com o que está passando agora (live ou W2TV 24h) ---------- */
 function heroHTML() {
   return `<section class="hc" id="hx"><div class="hcwrap">
+    <div class="hcpeek l" id="hcpeekl" hidden></div>
     <div class="hcc" data-nav tabindex="0" id="livebtn" role="button" aria-label="Destaque">
       <div class="hcimg" id="hcimg"></div><div class="hcshade"></div>
       <div class="hct" id="hct">
@@ -754,15 +755,25 @@ function buildHeroSlides() {
   if (last && (!lv || last.id !== lv.id)) {
     const s = splitTitle(last);
     out.push({ k: 2, v: last, tag: last.wl ? "Última live" : "Novo episódio", red: false, prog: s.p, hour: fmtDate(last.pub), title: s.t,
-      sub: [last.wl ? "Gravada ao vivo" : "", last.dur ? fmtDur(last.dur) : ""].filter(Boolean).join(" • "), pct: -1 });
+      sub: [last.wl ? "Gravado ao vivo" : "", last.dur ? fmtDur(last.dur) : ""].filter(Boolean).join(" • "), pct: -1 });
   }
-  return out;
+  // mais um card: o episódio mais novo que não foi live
+  const ep = ok.find((v) => !v.wl && (!last || v.id !== last.id) && (!lv || v.id !== lv.id));
+  if (ep) {
+    const s = splitTitle(ep);
+    out.push({ k: 3, v: ep, tag: "Novo episódio", red: false, prog: s.p, hour: fmtDate(ep.pub), title: s.t,
+      sub: ep.dur ? fmtDur(ep.dur) : "", pct: -1 });
+  }
+  // ordem estilo Globoplay: última live à esquerda, AO VIVO no meio, agendada/novo episódio à direita
+  const by = (k) => out.filter((x) => x.k === k);
+  return [...by(2), ...by(0), ...by(1), ...by(3)];
 }
 function fillHero() {
   if (!$("#hx")) return;
   const list = buildHeroSlides(), same = list.map((x) => x.k).join() === HC.slides.map((x) => x.k).join();
   HC.slides = list;
-  showHeroSlide(same ? Math.min(HC.i, list.length - 1) : 0, false);
+  const mid = Math.max(0, list.findIndex((x) => x.k === 0));
+  showHeroSlide(same ? Math.min(HC.i, list.length - 1) : mid, false);
   clearInterval(HC.timer);
   HC.timer = setInterval(() => {
     const c = $(".hcc");
@@ -792,6 +803,8 @@ function showHeroSlide(i, anim) {
     }
     const nx = HC.slides.length > 1 ? HC.slides[(i + 1) % HC.slides.length] : null;
     $("#hcpeek").hidden = !nx; if (nx) $("#hcpeek").style.backgroundImage = `url(${thumb(nx.v.id)})`;
+    const pv = HC.slides.length > 1 ? HC.slides[(i - 1 + HC.slides.length) % HC.slides.length] : null;
+    $("#hcpeekl").hidden = !pv; if (pv) $("#hcpeekl").style.backgroundImage = `url(${thumb(pv.v.id)})`;
     $("#hcdots").innerHTML = HC.slides.length > 1 ? HC.slides.map((_, k) => `<i class="${k === i ? "on" : ""}"></i>`).join("") : "";
   };
   if (!anim) return apply();
@@ -811,6 +824,7 @@ document.addEventListener("click", (e) => {
   if (e.target.closest("#hcnext")) { e.preventDefault(); e.stopPropagation(); return heroGo(1); }
   if (e.target.closest(".hcc")) { e.preventDefault(); rememberFocus($(".hcc")); return heroAction(); }
   if (e.target.closest("#hcpeek")) { e.preventDefault(); return heroGo(1); }
+  if (e.target.closest("#hcpeekl")) { e.preventDefault(); return heroGo(-1); }
 }, true);
 // setas no destaque: ▶ troca; ◀ volta (no 1º slide vai para o menu)
 document.addEventListener("keydown", (e) => {

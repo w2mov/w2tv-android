@@ -988,6 +988,7 @@ class MainActivity : Activity() {
                 // destaque: a última LIVE publicada (se não achar, o vídeo mais novo)
                 DataFeed.recent(60).let { l ->
                     val ok = l.filter { it.status != "live" && it.status != "upcoming" && it.durationSec > Config.SHORTS_MAX_SEC }
+                    heroNewEp = ok.firstOrNull { !it.wasLive }
                     ok.firstOrNull { it.wasLive } ?: ok.firstOrNull()
                 }
             } catch (e: Exception) { null }
@@ -1408,7 +1409,7 @@ class MainActivity : Activity() {
     // ---------- DESTAQUE ESTILO GLOBOPLAY: card grande com slides (programação ao vivo, live agendada, última live)
     private class HeroSlide(val kind: Int, val video: Video, val tag: String, val tagRed: Boolean, val prog: String,
                             val hour: String, val title: String, val sub: String, val progress: Float)
-    private val SL_LIVE = 0; private val SL_SOON = 1; private val SL_LAST = 2
+    private val SL_LIVE = 0; private val SL_SOON = 1; private val SL_LAST = 2; private val SL_NEW = 3
     private var heroSlides: List<HeroSlide> = emptyList()
     private var heroIdx = 0
     private lateinit var hcCard: FrameLayout
@@ -1424,6 +1425,9 @@ class MainActivity : Activity() {
     private lateinit var hcDots: LinearLayout
     private lateinit var hcText: LinearLayout
     private lateinit var hcPeek: ImageView
+    private lateinit var hcPeekL: ImageView
+    private var hcPeekLId: String? = null
+    private var heroNewEp: Video? = null
     private var hcImgId: String? = null
     private var hcPeekId: String? = null
     private val heroAuto = object : Runnable {
@@ -1443,12 +1447,16 @@ class MainActivity : Activity() {
 
     private fun buildHeroTv(): View {
         val contentW = resources.displayMetrics.widthPixels - (if (portrait) 0 else SIDE_MIN())
-        val peekW = if (portrait) 0 else u(84)
+        val peekW = if (portrait) 0 else u(70)
         val box = FrameLayout(this).apply { clipChildren = false; clipToPadding = false; setPadding(0, u(24), 0, u(10)) }
         // pedaço do próximo slide (na direita)
         hcPeek = ImageView(this).apply { scaleType = ImageView.ScaleType.CENTER_CROP; alpha = 0.45f; setBackgroundColor(Color.rgb(20, 24, 34)) }
         roundClip(hcPeek, u(20))
         if (!portrait) box.addView(hcPeek, FrameLayout.LayoutParams(peekW + u(40), MATCH, Gravity.END).also { it.rightMargin = -u(40) })
+        // pedaço do slide anterior (na esquerda) — o AO VIVO fica no meio, como no Globoplay
+        hcPeekL = ImageView(this).apply { scaleType = ImageView.ScaleType.CENTER_CROP; alpha = 0.45f; setBackgroundColor(Color.rgb(20, 24, 34)); visibility = View.INVISIBLE }
+        roundClip(hcPeekL, u(20))
+        if (!portrait) box.addView(hcPeekL, FrameLayout.LayoutParams(peekW + u(40), MATCH, Gravity.START).also { it.leftMargin = -u(40) })
         // card principal
         hcCard = FrameLayout(this).apply {
             isFocusable = true; isClickable = true
@@ -1493,7 +1501,7 @@ class MainActivity : Activity() {
             addView(hcBarW, lp(u(320), u(5)).also { it.topMargin = u(16) })
             addView(hcHint, lp(WRAP, WRAP).also { it.topMargin = u(16) })
         }
-        val cardW = if (portrait) contentW - u(62) else contentW - CONTENT_L() - peekW - u(24)
+        val cardW = if (portrait) contentW - u(62) else contentW - 2 * (peekW + u(24))
         if (portrait) {
             hcTitle.px(34); hcSub.px(18)
             hcCard.addView(hcText, FrameLayout.LayoutParams(MATCH, WRAP, Gravity.TOP).also { it.topMargin = heroImgH16() - u(30); it.leftMargin = u(26); it.rightMargin = u(26) })
@@ -1529,7 +1537,7 @@ class MainActivity : Activity() {
                 else -> false
             }
         }
-        box.addView(hcCard, FrameLayout.LayoutParams(cardW, MATCH, Gravity.START).also { it.leftMargin = if (portrait) u(31) else CONTENT_L() })
+        box.addView(hcCard, FrameLayout.LayoutParams(cardW, MATCH, Gravity.START).also { it.leftMargin = if (portrait) u(31) else peekW + u(24) })
         liveButton = hcCard
         tagline = TextView(this) // usado pelo aviso de live; na TV o destaque faz esse papel
         hcTag.text = "W2TV"; hcProg.visibility = View.GONE; hcHour.visibility = View.GONE
@@ -1581,6 +1589,12 @@ class MainActivity : Activity() {
             if (nx != null && nx.video.id != hcPeekId) {
                 hcPeekId = nx.video.id
                 Thumbs.loadUrl("https://i.ytimg.com/vi/${nx.video.id}/hqdefault.jpg", null) { bmp -> hcPeek.setImageBitmap(bmp) }
+            }
+            val pv = if (heroSlides.size > 1 && i > 0) heroSlides[i - 1] else null
+            hcPeekL.visibility = if (pv != null) View.VISIBLE else View.INVISIBLE
+            if (pv != null && pv.video.id != hcPeekLId) {
+                hcPeekLId = pv.video.id
+                Thumbs.loadUrl("https://i.ytimg.com/vi/${pv.video.id}/hqdefault.jpg", null) { bmp -> hcPeekL.setImageBitmap(bmp) }
             }
             hcDots.removeAllViews()
             if (heroSlides.size > 1) for (k in heroSlides.indices) hcDots.addView(View(this).apply {
@@ -1666,12 +1680,23 @@ class MainActivity : Activity() {
             val (t, p) = shortTitle(latest.title)
             val date = YouTubeFeed.parseIso(latest.published).let { if (it > 0) java.text.SimpleDateFormat("dd/MM/yyyy", java.util.Locale("pt", "BR")).format(java.util.Date(it)) else "" }
             list.add(HeroSlide(SL_LAST, latest, if (latest.wasLive) "Última live" else "Novo episódio", false, p ?: "W2TV", date, t,
-                listOf(if (latest.wasLive) "Gravada ao vivo" else "", fmtDur(latest.durationSec)).filter { it.isNotBlank() }.joinToString("  •  "), -1f))
+                listOf(if (latest.wasLive) "Gravado ao vivo" else "", fmtDur(latest.durationSec)).filter { it.isNotBlank() }.joinToString("  •  "), -1f))
         }
-        val sameKinds = list.map { it.kind } == heroSlides.map { it.kind }
-        heroSlides = list
-        if (list.isEmpty()) return
-        showHeroSlide(if (sameKinds) heroIdx.coerceIn(0, list.size - 1) else 0, false)
+        // mais um card: o episódio mais novo que não foi live
+        val ep = heroNewEp
+        if (ep != null && ep.id != latest?.id && ep.id != lv?.id) {
+            val (t, p) = shortTitle(ep.title)
+            val date = YouTubeFeed.parseIso(ep.published).let { if (it > 0) java.text.SimpleDateFormat("dd/MM/yyyy", java.util.Locale("pt", "BR")).format(java.util.Date(it)) else "" }
+            list.add(HeroSlide(SL_NEW, ep, "Novo episódio", false, p ?: "W2TV", date, t, fmtDur(ep.durationSec), -1f))
+        }
+        // ordem estilo Globoplay: última live à esquerda, AO VIVO no meio, agendada / novo episódio à direita
+        val order = listOf(SL_LAST, SL_LIVE, SL_SOON, SL_NEW)
+        val sorted = list.sortedBy { order.indexOf(it.kind) }
+        val sameKinds = sorted.map { it.kind } == heroSlides.map { it.kind }
+        heroSlides = sorted
+        if (sorted.isEmpty()) return
+        val mid = sorted.indexOfFirst { it.kind == SL_LIVE }.coerceAtLeast(0)
+        showHeroSlide(if (sameKinds) heroIdx.coerceIn(0, sorted.size - 1) else mid, false)
     }
 
     /** Preenche a capa com a live (se tiver) ou com o que está passando no W2TV 24h. */

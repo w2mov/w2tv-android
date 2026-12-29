@@ -745,3 +745,10 @@ img{display:block}
 
 /* selo Oferecimento retirado do site */
 #sponsor,#p-sponsor,.sponsor{display:none!important}
+
+/* destaque com cards dos dois lados (AO VIVO no meio) */
+@media (min-width:801px){
+  .hcwrap{padding:0}
+  .hcpeek.l{margin-right:0;margin-left:-24px;cursor:pointer}
+  .hcpeek{cursor:pointer}
+}
