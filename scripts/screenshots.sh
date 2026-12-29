@@ -12,6 +12,15 @@ if [ "$KIND" = "celular" ]; then adb shell settings put system accelerometer_rot
 # 1) tela inicial (abertura + carregamento)
 adb shell am start -n $P/.SplashActivity
 shot 1-inicio 45
+# 1b) TV: anda pela fileira "Novos episódios" (efeito do card parado no começo e o "Mostrar mais" no fim)
+if [ "$KIND" = "tv" ]; then
+  adb shell input keyevent KEYCODE_DPAD_DOWN; sleep 1; adb shell input keyevent KEYCODE_DPAD_DOWN; sleep 2
+  for i in 1 2 3; do adb shell input keyevent KEYCODE_DPAD_RIGHT; sleep 1; done
+  shot 1b-fileira-meio 2
+  for i in 1 2 3 4 5 6 7; do adb shell input keyevent KEYCODE_DPAD_RIGHT; sleep 1; done
+  shot 1c-fileira-fim 2
+  adb shell input keyevent KEYCODE_DPAD_UP; sleep 1; adb shell input keyevent KEYCODE_DPAD_UP; sleep 2
+fi
 # 2) tela inicial rolada (fileiras)
 if [ "$KIND" = "celular" ]; then adb shell input swipe 540 1900 540 900 800; sleep 2; else for i in 1 2 3 4; do adb shell input keyevent KEYCODE_DPAD_DOWN; sleep 1; done; fi
 shot 2-fileiras 6
