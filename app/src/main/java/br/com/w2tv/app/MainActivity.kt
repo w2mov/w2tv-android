@@ -251,7 +251,8 @@ class MainActivity : Activity() {
             clipChildren = false
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(bg)
-            setPadding(0, 0, 0, u(10))
+            // TV: espaço no fim para a última fileira também conseguir subir até o topo (efeito Globoplay)
+            setPadding(0, 0, 0, if (portrait) u(10) else (resources.displayMetrics.heightPixels * 0.62f).toInt())
         }
         if (portrait) {
             content.addView(buildNav(), lp(MATCH, u(74)))
