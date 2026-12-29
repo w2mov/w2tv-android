@@ -988,8 +988,8 @@ class MainActivity : Activity() {
                 // destaque: a última LIVE publicada (se não achar, o vídeo mais novo)
                 DataFeed.recent(60).let { l ->
                     val ok = l.filter { it.status != "live" && it.status != "upcoming" && it.durationSec > Config.SHORTS_MAX_SEC }
-                    heroNewEp = ok.firstOrNull { !it.wasLive }
-                    ok.firstOrNull { it.wasLive } ?: ok.firstOrNull()
+                    heroLives = ok.filter { it.wasLive }.take(3)
+                    ok.firstOrNull { it.wasLive }
                 }
             } catch (e: Exception) { null }
             val soon = upcomingList.filter { val st = YouTubeFeed.parseIso(it.startTime); st > System.currentTimeMillis() - 10 * 60_000L && st - System.currentTimeMillis() < 2 * 3600_000L }
@@ -1427,7 +1427,7 @@ class MainActivity : Activity() {
     private lateinit var hcPeek: ImageView
     private lateinit var hcPeekL: ImageView
     private var hcPeekLId: String? = null
-    private var heroNewEp: Video? = null
+    private var heroLives: List<Video> = emptyList()
     private var hcImgId: String? = null
     private var hcPeekId: String? = null
     private val heroAuto = object : Runnable {
@@ -1688,11 +1688,13 @@ class MainActivity : Activity() {
                 listOf(if (latest.wasLive) "Gravado ao vivo" else "", fmtDur(latest.durationSec)).filter { it.isNotBlank() }.joinToString("  •  "), -1f))
         }
         // mais um card: o episódio mais novo que não foi live
-        val ep = heroNewEp
-        if (ep != null && ep.id != latest?.id && ep.id != lv?.id) {
+        // lives anteriores (só transmissões ao vivo nos destaques)
+        for (ep in heroLives.drop(1)) {
+            if (ep.id == lv?.id || ep.id == latest?.id) continue
             val (t, p) = shortTitle(ep.title)
             val date = YouTubeFeed.parseIso(ep.published).let { if (it > 0) java.text.SimpleDateFormat("dd/MM/yyyy", java.util.Locale("pt", "BR")).format(java.util.Date(it)) else "" }
-            list.add(HeroSlide(SL_NEW, ep, "Novo episódio", false, p ?: "W2TV", date, t, fmtDur(ep.durationSec), -1f))
+            list.add(HeroSlide(SL_NEW, ep, "Última live", false, p ?: "W2TV", date, t,
+                listOf("Gravado ao vivo", fmtDur(ep.durationSec)).filter { it.isNotBlank() }.joinToString("  •  "), -1f))
         }
         // ordem estilo Globoplay: última live à esquerda, AO VIVO no meio, agendada / novo episódio à direita
         val order = listOf(SL_LAST, SL_LIVE, SL_SOON, SL_NEW)

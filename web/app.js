@@ -751,20 +751,14 @@ function buildHeroSlides() {
       sub: (m <= 0 ? "Começa agora" : m >= 60 ? `Começa em ${Math.floor(m / 60)}h ${m % 60}min` : `Começa em ${m} min`) + " • ao vivo no canal da W2TV", pct: -1 });
   }
   const ok = recent();
-  const last = ok.find((v) => v.wl) || ok[0];
-  if (last && (!lv || last.id !== lv.id)) {
-    const s = splitTitle(last);
-    out.push({ k: 2, v: last, tag: last.wl ? "Última live" : "Novo episódio", red: false, prog: s.p, hour: fmtDate(last.pub), title: s.t,
-      sub: [last.wl ? "Gravado ao vivo" : "", last.dur ? fmtDur(last.dur) : ""].filter(Boolean).join(" • "), pct: -1 });
-  }
-  // mais um card: o episódio mais novo que não foi live
-  const ep = ok.find((v) => !v.wl && (!last || v.id !== last.id) && (!lv || v.id !== lv.id));
-  if (ep) {
-    const s = splitTitle(ep);
-    out.push({ k: 3, v: ep, tag: "Novo episódio", red: false, prog: s.p, hour: fmtDate(ep.pub), title: s.t,
-      sub: ep.dur ? fmtDur(ep.dur) : "", pct: -1 });
-  }
-  // ordem estilo Globoplay: última live à esquerda, AO VIVO no meio, agendada/novo episódio à direita
+  // só transmissões ao vivo: as 3 últimas lives gravadas
+  const lives = ok.filter((v) => v.wl && (!lv || v.id !== lv.id)).slice(0, 3);
+  lives.forEach((v, n) => {
+    const s = splitTitle(v);
+    out.push({ k: n === 0 ? 2 : 3, v, tag: "Última live", red: false, prog: s.p, hour: fmtDate(v.pub), title: s.t,
+      sub: ["Gravado ao vivo", v.dur ? fmtDur(v.dur) : ""].filter(Boolean).join(" • "), pct: -1 });
+  });
+  // ordem estilo Globoplay: última live à esquerda, AO VIVO no meio, agendada e lives anteriores à direita
   const by = (k) => out.filter((x) => x.k === k);
   return [...by(2), ...by(0), ...by(1), ...by(3)];
 }
