@@ -1756,7 +1756,18 @@ class MainActivity : Activity() {
             if (child == null || !horizontal) return
             if (::topRow.isInitialized && this === topRow) return // o Top 10 tem o seu próprio movimento
             val sc = parent as? HorizontalScrollView ?: return
-            sc.post { sc.smoothScrollTo(Math.max(0, child.left - paddingLeft), 0) } // smoothScrollTo já para no fim
+            sc.post {
+                val max = Math.max(0, width - sc.width)
+                val target = (child.left - paddingLeft).coerceIn(0, max) // para no fim da fileira
+                sc.smoothScrollTo(target, 0)
+                // os cards que ficam antes do começo da fileira somem por inteiro (nada aparece cortado na esquerda)
+                val line = target + paddingLeft - u(4)
+                for (i in 0 until childCount) {
+                    val c = getChildAt(i)
+                    val a = if (c.left < line) 0f else 1f
+                    if (c.alpha != a) c.animate().alpha(a).setDuration(180).start()
+                }
+            }
         }
     }
 
