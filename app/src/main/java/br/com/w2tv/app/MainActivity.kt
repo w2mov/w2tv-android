@@ -1562,14 +1562,18 @@ class MainActivity : Activity() {
         val s = heroSlides.getOrNull(i) ?: return
         heroIdx = i
         val apply = {
+            // etiquetas só no destaque ao vivo / W2TV 24h ("Agora no…" e horário); nos outros, só o nome
+            val isLive = s.kind == SL_LIVE
             hcTag.text = s.tag
             (hcTag.background as GradientDrawable).setColor(if (s.tagRed) liveRed else Color.argb(70, 255, 255, 255))
-            hcProg.text = s.prog; hcProg.visibility = if (s.prog.isBlank()) View.GONE else View.VISIBLE
-            hcHour.text = s.hour; hcHour.visibility = if (s.hour.isBlank()) View.GONE else View.VISIBLE
+            hcTag.visibility = if (isLive) View.VISIBLE else View.GONE
+            (hcTag.parent as? View)?.visibility = if (isLive) View.VISIBLE else View.GONE
+            hcProg.text = s.prog; hcProg.visibility = View.GONE
+            hcHour.text = s.hour; hcHour.visibility = if (!isLive || s.hour.isBlank()) View.GONE else View.VISIBLE
             hcTitle.text = s.title
             hcSub.text = s.sub
-            hcSub.visibility = View.GONE // destaque só com as etiquetas e o nome
-            if (false && s.progress >= 0f) {
+            hcSub.visibility = if (isLive && s.sub.isNotBlank()) View.VISIBLE else View.GONE
+            if (isLive && s.progress >= 0f) {
                 hcBarW.visibility = View.VISIBLE
                 (hcBar.layoutParams as? FrameLayout.LayoutParams)?.let { it.width = (u(320) * s.progress).toInt().coerceAtLeast(u(4)); hcBar.layoutParams = it }
             } else hcBarW.visibility = View.GONE

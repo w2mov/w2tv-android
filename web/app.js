@@ -786,12 +786,15 @@ function showHeroSlide(i, anim) {
   if (!s || !$("#hct")) return;
   HC.i = i; HX = s.v;
   const apply = () => {
-    const tg = $("#hctag"); tg.textContent = s.tag; tg.className = "hctag" + (s.red ? " red" : "");
-    $("#hcprog").textContent = s.prog; $("#hcprog").hidden = !s.prog;
-    $("#hchour").textContent = s.hour; $("#hchour").hidden = !s.hour;
+    // etiquetas só no destaque ao vivo / W2TV 24h ("Agora no…" e horário); nos outros, só o nome
+    const isLive = s.k === 0;
+    const tg = $("#hctag"); tg.textContent = s.tag; tg.className = "hctag" + (s.red ? " red" : ""); tg.hidden = !isLive;
+    $("#hcprog").textContent = s.prog; $("#hcprog").hidden = true;
+    $("#hchour").textContent = s.hour; $("#hchour").hidden = !isLive || !s.hour;
+    $(".hctags").hidden = !isLive;
     $("#hctitle").textContent = s.title;
-    $("#hcsub").textContent = s.sub;
-    $("#hcbarw").hidden = s.pct < 0; if (s.pct >= 0) $("#hcbar").style.width = Math.round(s.pct * 100) + "%";
+    $("#hcsub").textContent = s.sub; $("#hcsub").hidden = !isLive || !s.sub;
+    $("#hcbarw").hidden = !isLive || s.pct < 0; if (s.pct >= 0) $("#hcbar").style.width = Math.round(s.pct * 100) + "%";
     $("#hchint").textContent = (s.k === 1 ? "OK • Ver quando começa" : s.k === 0 ? "OK • Assistir agora" : "OK • Assistir") + (HC.slides.length > 1 ? "   ◀ ▶ trocar" : "");
     const img = $("#hcimg");
     if (img.dataset.id !== s.v.id) {
