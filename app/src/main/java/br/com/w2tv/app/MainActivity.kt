@@ -1588,7 +1588,7 @@ class MainActivity : Activity() {
             addView(progs, FrameLayout.LayoutParams(WRAP, WRAP))
         }
         return LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL; clipChildren = false
+            orientation = LinearLayout.VERTICAL; clipChildren = true
             addView(TextView(this@MainActivity).apply {
                 text = "Programas"; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD; px(28)
                 setPadding(CONTENT_L(), u(14), u(24), 0)
@@ -1768,7 +1768,7 @@ class MainActivity : Activity() {
             setTextColor(Color.WHITE)
             typeface = Typeface.DEFAULT_BOLD
             px(28)
-            setPadding(if (portrait) u(62) else u(64), u(14), u(24), 0)
+            setPadding(if (portrait) u(62) else CONTENT_L(), u(14), u(24), 0)
         }
         val cards = AnchorRow(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -1788,9 +1788,9 @@ class MainActivity : Activity() {
         }
         val wrap = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            clipChildren = false
+            clipChildren = portrait // TV: corta a fileira na borda esquerda (o card anterior some por inteiro)
             addView(titleView, lp(MATCH, WRAP))
-            addView(scroller, lp(MATCH, WRAP).also { if (!portrait) it.leftMargin = u(64) - u(14) })
+            addView(scroller, lp(MATCH, WRAP).also { if (!portrait) it.leftMargin = CONTENT_L() - u(14) })
         }
         cards.rowWrap = wrap
         rowCards.add(cards)
