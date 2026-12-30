@@ -670,7 +670,10 @@ function checkLiveNow() {
       const id = d.video_id;
       if (!id) { if (final) fin(null); return false; }
       const known = DATA.byId[id];
-      const isLive = d.isLive === true || (d.isLive === undefined && !(known && known.live !== "live"));
+      // só aceita vídeo que já conhecemos do canal ou live confirmada de autor do canal W2
+      // (antes um vídeo desconhecido, como uma recomendação de outro canal, contava como live)
+      const ours = !!known || /w2/i.test(d.author || "");
+      const isLive = ours && (d.isLive === true || (known && known.live === "live"));
       fin(isLive ? { id, title: d.title || (known && known.title) || "W2TV ao vivo", live: "live", pub: "", dur: 0 } : null);
       return true;
     };

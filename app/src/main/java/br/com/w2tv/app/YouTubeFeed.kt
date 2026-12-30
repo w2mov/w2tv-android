@@ -120,12 +120,20 @@ object YouTubeFeed {
                 val conn = open("https://www.youtube.com/channel/${Config.CHANNEL_ID}/live", ua)
                 conn.setRequestProperty("Cookie", "CONSENT=YES+1; SOCS=CAI")
                 val html = try { conn.inputStream.bufferedReader().use { it.readText() } } finally { conn.disconnect() }
+                // Só vale se a página /live virou a página do vídeo (endereço canônico /watch?v=...)
+                // E se esse vídeo é do próprio canal e está ao vivo. Antes, pegava o primeiro vídeo
+                // que aparecesse no HTML — às vezes uma recomendação de outro canal (ex.: ESPN).
+                val canon = Regex("rel=\"canonical\" href=\"https://(?:www|m)\\.youtube\\.com/watch\\?v=([A-Za-z0-9_-]{11})")
+                    .find(html)?.groupValues?.get(1) ?: continue
+                val det = Regex("\"videoDetails\":\\{\"videoId\":\"" + canon + "\"(.{0,6000}?)\"channelId\":\"(UC[A-Za-z0-9_-]{22})\"")
+                    .find(html)
+                val owner = det?.groupValues?.get(2)
+                    ?: Regex("\"externalChannelId\":\"(UC[A-Za-z0-9_-]{22})\"").find(html)?.groupValues?.get(1)
+                if (owner != Config.CHANNEL_ID) continue
                 val live = html.contains("\"isLiveNow\":true") ||
-                    html.contains("\"isLive\":true")
+                    (det != null && det.groupValues[1].contains("\"isLive\":true"))
                 if (!live) continue
-                val m = Regex("rel=\"canonical\" href=\"https://(?:www|m)\\.youtube\\.com/watch\\?v=([A-Za-z0-9_-]{11})")
-                    .find(html) ?: Regex("\"videoId\":\"([A-Za-z0-9_-]{11})\"").find(html)
-                return Pair(true, m?.groupValues?.get(1))
+                return Pair(true, canon)
             } catch (e: Exception) {
                 lastErr = e
             }
