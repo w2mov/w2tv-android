@@ -1524,18 +1524,52 @@ class MainActivity : Activity() {
         hcDots = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         hcCard.addView(hcDots, if (portrait) FrameLayout.LayoutParams(WRAP, WRAP, Gravity.TOP or Gravity.END).also { it.rightMargin = u(22); it.topMargin = u(20) }
             else FrameLayout.LayoutParams(WRAP, WRAP, Gravity.BOTTOM or Gravity.END).also { it.rightMargin = u(36); it.bottomMargin = u(40) })
-        // celular: arrastar para o lado troca o slide
-        var downX = 0f; var swiped = false
-        hcCard.setOnTouchListener { _, ev ->
-            when (ev.action) {
-                android.view.MotionEvent.ACTION_DOWN -> { downX = ev.x; swiped = false }
-                android.view.MotionEvent.ACTION_UP -> {
-                    val dx = ev.x - downX
-                    if (Math.abs(dx) > u(60) && heroSlides.size > 1) { swiped = true; showHeroSlide((heroIdx + (if (dx < 0) 1 else -1) + heroSlides.size) % heroSlides.size, true); return@setOnTouchListener true }
+        // celular e tablet: arrastar com o dedo troca o slide (o card acompanha o dedo)
+        var downX = 0f; var downY = 0f; var dragging = false
+        val slop = android.view.ViewConfiguration.get(this).scaledTouchSlop
+        hcCard.setOnTouchListener { v, ev ->
+            when (ev.actionMasked) {
+                android.view.MotionEvent.ACTION_DOWN -> {
+                    downX = ev.rawX; downY = ev.rawY; dragging = false
+                    handler.removeCallbacks(heroAuto)
+                }
+                android.view.MotionEvent.ACTION_MOVE -> {
+                    val dx = ev.rawX - downX; val dy = ev.rawY - downY
+                    if (!dragging && heroSlides.size > 1 && Math.abs(dx) > slop && Math.abs(dx) > Math.abs(dy)) {
+                        dragging = true
+                        v.parent?.requestDisallowInterceptTouchEvent(true)
+                        v.isPressed = false; v.cancelLongPress()
+                    }
+                    if (dragging) {
+                        v.translationX = dx * 0.85f
+                        v.alpha = 1f - Math.min(0.45f, Math.abs(dx) / Math.max(1, v.width).toFloat())
+                        return@setOnTouchListener true
+                    }
+                }
+                android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> {
+                    handler.removeCallbacks(heroAuto); handler.postDelayed(heroAuto, 9000)
+                    if (dragging) {
+                        dragging = false
+                        val dx = ev.rawX - downX
+                        val go = ev.actionMasked == android.view.MotionEvent.ACTION_UP && Math.abs(dx) > Math.max(u(60), v.width / 8)
+                        if (go) {
+                            val dir = if (dx < 0) 1 else -1
+                            val off = v.width * 0.35f
+                            v.animate().translationX(-dir * off).alpha(0f).setDuration(110).withEndAction {
+                                showHeroSlide((heroIdx + dir + heroSlides.size) % heroSlides.size, true)
+                                v.translationX = dir * off
+                                v.animate().translationX(0f).alpha(1f).setDuration(200).start()
+                            }.start()
+                        } else v.animate().translationX(0f).alpha(1f).setDuration(180).start()
+                        return@setOnTouchListener true
+                    }
                 }
             }
             false
         }
+        // toque nas pontas (slides do lado) também troca
+        hcPeek.setOnClickListener { if (heroSlides.size > 1) showHeroSlide((heroIdx + 1) % heroSlides.size, true) }
+        hcPeekL.setOnClickListener { if (heroSlides.size > 1) showHeroSlide((heroIdx - 1 + heroSlides.size) % heroSlides.size, true) }
         // borda branca quando o seletor está no card
         val ring = GradientDrawable().apply { cornerRadius = u(22).toFloat(); setStroke(Math.max(3, u(4)), Color.WHITE) }
         hcCard.setOnFocusChangeListener { _, f ->
@@ -2730,20 +2764,26 @@ class MainActivity : Activity() {
         val title = known?.title?.takeIf { it.isNotBlank() } ?: title0
         val w = Settings.watchList(60).firstOrNull { it.id == id }
         val resumeAt = if (Settings.resume) Settings.getResume(id) else 0
-        val panelBg = Color.rgb(44, 47, 64)
 
         val dim = FrameLayout(this).apply {
-            setBackgroundColor(Color.argb(150, 0, 0, 0))
+            background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+                intArrayOf(Color.argb(60, 0, 0, 0), Color.argb(150, 0, 0, 0)))
             isClickable = true
             setOnClickListener { closeOptions() }
         }
         val box = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(panelBg)
             isClickable = true
-            setPadding(u(if (portrait) 36 else 60), u(40), u(if (portrait) 36 else 60), u(40))
+            setPadding(u(if (portrait) 36 else 150), u(40), u(if (portrait) 36 else 60), u(40))
         }
-        val scroll = ScrollView(this).apply { isFillViewport = true; addView(box) }
+        // sem fundo cinza chapado: escurece aos poucos a partir da esquerda (estilo Globoplay)
+        val scroll = ScrollView(this).apply {
+            isFillViewport = true; addView(box)
+            background = if (portrait) GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP,
+                    intArrayOf(Color.argb(250, 8, 11, 18), Color.argb(235, 8, 11, 18), Color.argb(200, 8, 11, 18)))
+                else GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+                    intArrayOf(Color.argb(0, 8, 11, 18), Color.argb(215, 8, 11, 18), Color.argb(245, 8, 11, 18), Color.argb(250, 8, 11, 18)))
+        }
 
         // botão fechar (redondo)
         val close = TextView(this).apply {
@@ -2868,7 +2908,7 @@ class MainActivity : Activity() {
             }
         }.start()
 
-        val width = if (portrait) MATCH else Math.min(u(640), (resources.displayMetrics.widthPixels * 0.42f).toInt())
+        val width = if (portrait) MATCH else Math.min(u(760), (resources.displayMetrics.widthPixels * 0.5f).toInt())
         dim.addView(scroll, FrameLayout.LayoutParams(width, MATCH, Gravity.END))
         host.addView(dim, FrameLayout.LayoutParams(MATCH, MATCH))
         optPanel = dim; optBox = box; optFirst = opts[0]
