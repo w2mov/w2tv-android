@@ -1226,6 +1226,8 @@ class MainActivity : Activity() {
         val to = if (open) SIDE_MAX() else SIDE_MIN()
         for (l in sideLabels) { l.animate().cancel(); if (open) { l.visibility = View.VISIBLE; l.alpha = 0f; l.animate().alpha(1f).setStartDelay(90).setDuration(160).start() } else { l.alpha = 0f; l.visibility = View.GONE } }
         sideCurrent?.background = if (open) sideGrad else sideSolid
+        // bolinha do "Ao Vivo" só com o menu aberto (fechado, ela aparecia cortada ao lado do ícone)
+        sideLiveDot?.visibility = if (open && curLiveOn) View.VISIBLE else View.GONE
         sideLogo?.layoutParams = (sideLogo?.layoutParams as LinearLayout.LayoutParams).also { it.width = if (open) u(140) else u(64) }
         sideScrim?.let { s ->
             s.animate().cancel()
@@ -1715,7 +1717,7 @@ class MainActivity : Activity() {
     /** Monta os slides do destaque: programação ao vivo (live ou W2TV 24h), live agendada e última live publicada. */
     private fun fillHeroTv(now: Tv24.Now?, nowProg: Int, latest: Video?, soon: Video?, heroProg: Int) {
         if (!::hcCard.isInitialized) return
-        sideLiveDot?.visibility = if (curLiveOn) View.VISIBLE else View.GONE
+        sideLiveDot?.visibility = if (curLiveOn && sideOpen) View.VISIBLE else View.GONE
         val fmt = java.text.SimpleDateFormat("HH:mm", java.util.Locale("pt", "BR"))
         val list = ArrayList<HeroSlide>()
         val lv = if (curLiveOn) liveVideo else null
