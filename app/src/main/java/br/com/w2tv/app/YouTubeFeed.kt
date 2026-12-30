@@ -113,6 +113,9 @@ object YouTubeFeed {
      * Tenta como computador (com aceite de cookies) e depois como celular, e aceita
      * os vários jeitos que o YouTube marca uma live na página.
      */
+    /** Título da live achado na última leitura da página /live. */
+    @Volatile var lastLiveTitle: String = ""
+
     fun scrapeLive(): Pair<Boolean, String?> {
         var lastErr: Exception? = null
         for (ua in listOf(UA_DESKTOP, UA)) {
@@ -130,13 +133,30 @@ object YouTubeFeed {
                 // que aparecesse no HTML — às vezes uma recomendação de outro canal (ex.: ESPN).
                 // Os dados do player ("videoDetails") dizem qual vídeo a página /live está mostrando,
                 // de que canal ele é e se está ao vivo. Só vale se for do próprio canal e ao vivo.
-                val det = Regex("\"videoDetails\":\\{\"videoId\":\"([A-Za-z0-9_-]{11})\"(.{0,6000}?)\"channelId\":\"(UC[A-Za-z0-9_-]{22})\"")
-                    .find(html) ?: continue
-                val vid = det.groupValues[1]
-                if (det.groupValues[3] != Config.CHANNEL_ID) continue
-                val live = det.groupValues[2].contains("\"isLive\":true") || html.contains("\"isLiveNow\":true")
-                if (!live) continue
-                return Pair(true, vid)
+                // Leitura direta (sem expressão regular, que travava em páginas grandes no aparelho)
+                val key = "\"videoDetails\":{\"videoId\":\""
+                var at = html.indexOf(key)
+                var found: String? = null
+                while (at >= 0 && found == null) {
+                    val s = at + key.length
+                    val vid = if (s + 11 <= html.length) html.substring(s, s + 11) else ""
+                    val win = html.substring(s, minOf(html.length, s + 4000))
+                    val ours = win.contains("\"channelId\":\"" + Config.CHANNEL_ID + "\"")
+                    val live = win.contains("\"isLive\":true") || win.contains("\"isLiveContent\":true") && html.contains("\"isLiveNow\":true")
+                    android.util.Log.w("W2TV-Live", "videoDetails id=$vid nosso=$ours aoVivo=$live")
+                    if (vid.matches(Regex("[A-Za-z0-9_-]{11}")) && ours && live) {
+                        found = vid
+                        val tk = "\"title\":\""
+                        val ti = win.indexOf(tk)
+                        if (ti >= 0) {
+                            val te = win.indexOf("\",\"", ti + tk.length)
+                            if (te > ti) lastLiveTitle = win.substring(ti + tk.length, te).replace("\\u0026", "&").replace("\\\"", "\"")
+                        }
+                    }
+                    at = html.indexOf(key, at + 1)
+                }
+                if (found == null) continue
+                return Pair(true, found)
             } catch (e: Exception) {
                 lastErr = e
             }
@@ -162,7 +182,7 @@ object YouTubeFeed {
         val id = (Regex("watch\\?v(?:=|\\\\u003d)([A-Za-z0-9_-]{11})").find(html)
             ?: Regex("\"video_id\":\"([A-Za-z0-9_-]{11})\"").find(html))?.groupValues?.get(1)
         android.util.Log.w("W2TV-Live", "embed len=${html.length} id=$id")
-        if (id == null) return null
+        if (id == null || id == "live_stream") return null
         val known = try { DataFeed.find(id) } catch (e: Exception) { null }
         if (known != null && known.status != "live") return null // vídeo antigo ou live agendada
         val oc = open("https://www.youtube.com/oembed?format=json&url=https://www.youtube.com/watch?v=$id", UA_DESKTOP)
@@ -444,7 +464,7 @@ object YouTubeFeed {
             val dl = if (scraped) null else try { DataFeed.liveNow() } catch (e: Exception) { null }
             val live = scraped || dl != null
             val id = sid ?: dl?.id
-            val v = id?.let { DataFeed.find(it)?.copy(status = "live") ?: Video(it, "", "", status = "live") }
+            val v = id?.let { DataFeed.find(it)?.copy(status = "live") ?: Video(it, if (sid == it) lastLiveTitle else "", "", status = "live") }
             return LiveInfo(live, v, upcoming)
         }
         if (Config.YT_API_KEY.isNotBlank()) {
