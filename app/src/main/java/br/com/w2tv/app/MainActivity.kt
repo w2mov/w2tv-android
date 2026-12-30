@@ -2774,24 +2774,17 @@ class MainActivity : Activity() {
         val resumeAt = if (Settings.resume) Settings.getResume(id) else 0
 
         val dim = FrameLayout(this).apply {
-            background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
-                intArrayOf(Color.argb(60, 0, 0, 0), Color.argb(150, 0, 0, 0)))
+            setBackgroundColor(Color.argb(150, 0, 0, 0))
             isClickable = true
             setOnClickListener { closeOptions() }
         }
         val box = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
+            setBackgroundColor(Color.rgb(44, 47, 64))
             isClickable = true
-            setPadding(u(if (portrait) 36 else 150), u(40), u(if (portrait) 36 else 60), u(40))
+            setPadding(u(if (portrait) 36 else 60), u(40), u(if (portrait) 36 else 60), u(40))
         }
-        // sem fundo cinza chapado: escurece aos poucos a partir da esquerda (estilo Globoplay)
-        val scroll = ScrollView(this).apply {
-            isFillViewport = true; addView(box)
-            background = if (portrait) GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP,
-                    intArrayOf(Color.argb(250, 8, 11, 18), Color.argb(235, 8, 11, 18), Color.argb(200, 8, 11, 18)))
-                else GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
-                    intArrayOf(Color.argb(0, 8, 11, 18), Color.argb(215, 8, 11, 18), Color.argb(245, 8, 11, 18), Color.argb(250, 8, 11, 18)))
-        }
+        val scroll = ScrollView(this).apply { isFillViewport = true; addView(box) }
 
         // botão fechar (redondo)
         val close = TextView(this).apply {
@@ -2849,8 +2842,8 @@ class MainActivity : Activity() {
         }, lp(MATCH, WRAP).also { it.topMargin = u(22) })
 
         fun option(label: String, icon: Int?, glyph: String?, primary: Boolean, action: () -> Unit): View {
-            val normalBg = if (primary) Color.rgb(226, 229, 236) else Color.TRANSPARENT
-            val normalFg = if (primary) Color.rgb(40, 43, 58) else Color.WHITE
+            val normalBg = Color.TRANSPARENT
+            val normalFg = Color.WHITE
             val ic: View = if (icon != null) ImageView(this).apply { setImageResource(icon); setColorFilter(normalFg) }
                 else TextView(this).apply { text = glyph ?: ""; px(24); typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER; setTextColor(normalFg) }
             val tv = TextView(this).apply { text = label; px(23); typeface = Typeface.DEFAULT_BOLD; setTextColor(normalFg) }
@@ -2916,7 +2909,7 @@ class MainActivity : Activity() {
             }
         }.start()
 
-        val width = if (portrait) MATCH else Math.min(u(760), (resources.displayMetrics.widthPixels * 0.5f).toInt())
+        val width = if (portrait) MATCH else Math.min(u(640), (resources.displayMetrics.widthPixels * 0.42f).toInt())
         dim.addView(scroll, FrameLayout.LayoutParams(width, MATCH, Gravity.END))
         host.addView(dim, FrameLayout.LayoutParams(MATCH, MATCH))
         optPanel = dim; optBox = box; optFirst = opts[0]
