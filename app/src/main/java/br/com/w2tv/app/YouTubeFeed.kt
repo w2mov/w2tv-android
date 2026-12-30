@@ -169,6 +169,26 @@ object YouTubeFeed {
                         li = html.indexOf("\"isLive\":true", li + 1)
                     }
                 }
+                // formato da página sem os dados do player (o que o aparelho recebe):
+                // vídeo atual + dono do vídeo + contador "assistindo agora"
+                if (found == null) {
+                    fun win(k: String, n: Int): String { val i = html.indexOf(k); return if (i < 0) "" else html.substring(i, minOf(html.length, i + n)) }
+                    val cw = win("\"currentVideoEndpoint\"", 1500)
+                    val vk = cw.indexOf("\"videoId\":\"")
+                    val vid = if (vk >= 0 && vk + 22 <= cw.length) cw.substring(vk + 11, vk + 22) else ""
+                    val ours = win("\"videoOwnerRenderer\":{", 3000).contains(Config.CHANNEL_ID)
+                    val live = win("\"videoViewCountRenderer\":{", 800).contains("\"isLive\":true")
+                    android.util.Log.w("W2TV-Live", "pagina id=$vid nosso=$ours aoVivo=$live")
+                    if (ours && live && vid.matches(Regex("[A-Za-z0-9_-]{11}"))) {
+                        found = vid
+                        val ov = win("\"playerOverlayVideoDetailsRenderer\":{\"title\":{\"simpleText\":\"", 400)
+                        if (ov.isNotEmpty()) {
+                            val s = ov.indexOf("simpleText\":\"") + 13
+                            val e = ov.indexOf("\"}", s)
+                            if (e > s) lastLiveTitle = ov.substring(s, e).replace("\\u0026", "&").replace("\\\"", "\"")
+                        }
+                    }
+                }
                 if (found == null) {
                     val vi = html.indexOf("\"videoDetails\"")
                     if (vi >= 0) android.util.Log.w("W2TV-Live", "trecho: " + html.substring(vi, minOf(html.length, vi + 300)))
