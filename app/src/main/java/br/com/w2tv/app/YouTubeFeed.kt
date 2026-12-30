@@ -120,6 +120,11 @@ object YouTubeFeed {
                 val conn = open("https://www.youtube.com/channel/${Config.CHANNEL_ID}/live", ua)
                 conn.setRequestProperty("Cookie", "CONSENT=YES+1; SOCS=CAI")
                 val html = try { conn.inputStream.bufferedReader().use { it.readText() } } finally { conn.disconnect() }
+                android.util.Log.w("W2TV-Live", "ua=${if (ua == UA) "tv" else "pc"} code=${conn.responseCode} len=${html.length} canon=" +
+                    (Regex("rel=\"canonical\" href=\"([^\"]{0,80})").find(html)?.groupValues?.get(1)) +
+                    " vd=" + html.contains("\"videoDetails\"") + " isLive=" + html.contains("\"isLive\":true") +
+                    " liveNow=" + html.contains("\"isLiveNow\":true") + " consent=" + html.contains("consent.youtube.com") +
+                    " title=" + Regex("<title>([^<]{0,80})").find(html)?.groupValues?.get(1))
                 // Só vale se a página /live virou a página do vídeo (endereço canônico /watch?v=...)
                 // E se esse vídeo é do próprio canal e está ao vivo. Antes, pegava o primeiro vídeo
                 // que aparecesse no HTML — às vezes uma recomendação de outro canal (ex.: ESPN).
@@ -138,8 +143,36 @@ object YouTubeFeed {
                 lastErr = e
             }
         }
+        // plano B: o player incorporado "ao vivo do canal" aponta para o vídeo da live (página bem menor)
+        try {
+            val id = scrapeEmbedLive()
+            if (id != null) return Pair(true, id)
+        } catch (e: Exception) { lastErr = e }
         if (lastErr != null) ErrorLog.log("Live", "Não leu a página da live: " + (lastErr.message ?: lastErr.javaClass.simpleName))
         return Pair(false, null)
+    }
+
+    /**
+     * Lê https://www.youtube.com/embed/live_stream?channel=... e pega o vídeo para onde ele aponta.
+     * Só aceita se o vídeo for do canal (confere pelo oEmbed) e não for um vídeo antigo ou agendado
+     * que já está no data.json.
+     */
+    private fun scrapeEmbedLive(): String? {
+        val conn = open("https://www.youtube.com/embed/live_stream?channel=${Config.CHANNEL_ID}", UA_DESKTOP)
+        conn.setRequestProperty("Cookie", "CONSENT=YES+1; SOCS=CAI")
+        val html = try { conn.inputStream.bufferedReader().use { it.readText() } } finally { conn.disconnect() }
+        val id = Regex("\"loaderUrl\":\"https://www\\.youtube\\.com/watch\\?v(?:=|\\\\u003d)([A-Za-z0-9_-]{11})")
+            .find(html)?.groupValues?.get(1) 
+        android.util.Log.w("W2TV-Live", "embed len=${html.length} id=$id")
+        if (id == null) return null
+        val known = try { DataFeed.find(id) } catch (e: Exception) { null }
+        if (known != null && known.status != "live") return null // vídeo antigo ou live agendada
+        val oc = open("https://www.youtube.com/oembed?format=json&url=https://www.youtube.com/watch?v=$id", UA_DESKTOP)
+        val oj = try { oc.inputStream.bufferedReader().use { it.readText() } } finally { oc.disconnect() }
+        val author = Regex("\"author_url\":\"([^\"]+)\"").find(oj)?.groupValues?.get(1) ?: ""
+        android.util.Log.w("W2TV-Live", "oembed author=$author")
+        val ours = author.contains(Config.CHANNEL_ID) || (Config.CHANNEL_HANDLE.isNotBlank() && author.contains(Config.CHANNEL_HANDLE, ignoreCase = true))
+        return if (ours) id else null
     }
 
     /**

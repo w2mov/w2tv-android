@@ -2,6 +2,7 @@ package br.com.w2tv.app
 
 object Config {
     const val CHANNEL_ID = "UCInt-DBgnmwsgPp3A5VtGWA"
+    const val CHANNEL_HANDLE = "@W2cast"
     // Se estiver ao vivo quando o app abrir, já entra direto na transmissão.
     const val AUTO_OPEN_LIVE = true
     // Animação de abertura (logo + bolinhas + onda amarela). Qualquer tecla pula.
