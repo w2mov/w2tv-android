@@ -128,17 +128,15 @@ object YouTubeFeed {
                 // Só vale se a página /live virou a página do vídeo (endereço canônico /watch?v=...)
                 // E se esse vídeo é do próprio canal e está ao vivo. Antes, pegava o primeiro vídeo
                 // que aparecesse no HTML — às vezes uma recomendação de outro canal (ex.: ESPN).
-                val canon = Regex("rel=\"canonical\" href=\"https://(?:www|m)\\.youtube\\.com/watch\\?v=([A-Za-z0-9_-]{11})")
-                    .find(html)?.groupValues?.get(1) ?: continue
-                val det = Regex("\"videoDetails\":\\{\"videoId\":\"" + canon + "\"(.{0,6000}?)\"channelId\":\"(UC[A-Za-z0-9_-]{22})\"")
-                    .find(html)
-                val owner = det?.groupValues?.get(2)
-                    ?: Regex("\"externalChannelId\":\"(UC[A-Za-z0-9_-]{22})\"").find(html)?.groupValues?.get(1)
-                if (owner != Config.CHANNEL_ID) continue
-                val live = html.contains("\"isLiveNow\":true") ||
-                    (det != null && det.groupValues[1].contains("\"isLive\":true"))
+                // Os dados do player ("videoDetails") dizem qual vídeo a página /live está mostrando,
+                // de que canal ele é e se está ao vivo. Só vale se for do próprio canal e ao vivo.
+                val det = Regex("\"videoDetails\":\\{\"videoId\":\"([A-Za-z0-9_-]{11})\"(.{0,6000}?)\"channelId\":\"(UC[A-Za-z0-9_-]{22})\"")
+                    .find(html) ?: continue
+                val vid = det.groupValues[1]
+                if (det.groupValues[3] != Config.CHANNEL_ID) continue
+                val live = det.groupValues[2].contains("\"isLive\":true") || html.contains("\"isLiveNow\":true")
                 if (!live) continue
-                return Pair(true, canon)
+                return Pair(true, vid)
             } catch (e: Exception) {
                 lastErr = e
             }
@@ -161,8 +159,8 @@ object YouTubeFeed {
         val conn = open("https://www.youtube.com/embed/live_stream?channel=${Config.CHANNEL_ID}", UA_DESKTOP)
         conn.setRequestProperty("Cookie", "CONSENT=YES+1; SOCS=CAI")
         val html = try { conn.inputStream.bufferedReader().use { it.readText() } } finally { conn.disconnect() }
-        val id = Regex("\"loaderUrl\":\"https://www\\.youtube\\.com/watch\\?v(?:=|\\\\u003d)([A-Za-z0-9_-]{11})")
-            .find(html)?.groupValues?.get(1) 
+        val id = (Regex("watch\\?v(?:=|\\\\u003d)([A-Za-z0-9_-]{11})").find(html)
+            ?: Regex("\"video_id\":\"([A-Za-z0-9_-]{11})\"").find(html))?.groupValues?.get(1)
         android.util.Log.w("W2TV-Live", "embed len=${html.length} id=$id")
         if (id == null) return null
         val known = try { DataFeed.find(id) } catch (e: Exception) { null }
