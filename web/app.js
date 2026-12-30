@@ -276,6 +276,7 @@ function videoCard(v, queue, extra = "") {
     <div class="play"></div>
     <div class="ttl">${esc(v.title)}</div>
     ${pct ? `<div class="prog" style="width:${pct}%"></div>` : ""}
+    ${queue === "cont" || queue === "mine" ? '<button class="optb" data-opt tabindex="-1" aria-label="Opções" title="Opções"><i></i><i></i><i></i></button>' : ""}
   </div>`;
 }
 function topCard(v, i) {
@@ -487,9 +488,114 @@ document.addEventListener("click", (e) => {
   if (u) toast("Essa live ainda vai começar. Volte no horário marcado!");
 });
 
+
+/* ---------- painel de opções (segurar Enter/OK, botão ⋯, clique direito ou toque longo) ---------- */
+let OPTS = null;
+const HOLD = { t: null, done: false };
+document.addEventListener("keyup", (e) => {
+  if (e.key !== "Enter") return;
+  if (HOLD.t) { clearTimeout(HOLD.t); HOLD.t = null; const el = document.activeElement; if (el && el.matches("[data-vid]")) el.click(); }
+  HOLD.done = false;
+});
+function progOfVideo(id) {
+  return PROGRAMS.findIndex((p) => p.list && ((DATA.lists[p.list] || []).includes(id) || (DATA.programs[p.list] || []).some((v) => v.id === id)));
+}
+function closeOpts(back = true) {
+  if (!OPTS) return;
+  const { el, ret } = OPTS; OPTS = null;
+  el.classList.remove("on"); setTimeout(() => (el.hidden = true), 200);
+  if (back && ret && document.body.contains(ret)) focusEl(ret, !document.body.dataset.kbd);
+}
+function openOpts(card) {
+  const id = card.dataset.vid, q = card.dataset.q;
+  const fromCont = q === "cont";
+  const v = DATA.byId[id] || (QUEUES[q] || []).find((x) => x.id === id) || { id, title: "" };
+  const w = watch()[id];
+  const resume = w && w.t > 5;
+  const pi = progOfVideo(id);
+  const prog = pi >= 0 ? PROGRAMS[pi] : null;
+  let box = $("#opts");
+  if (!box) { box = document.createElement("div"); box.id = "opts"; box.hidden = true; document.body.appendChild(box); }
+  const left = w && w.dur ? Math.max(1, Math.ceil((w.dur - w.t) / 60)) : 0;
+  const leftTxt = left >= 60 ? `Restam ${Math.floor(left / 60)}h${String(left % 60).padStart(2, "0")}` : `Restam ${left}min`;
+  const info = [];
+  if (v.pub) info.push(`${v.live === "was" || v.wasLive ? "Transmitido ao vivo" : "Publicado"} em ${fmtDate(v.pub)}.`);
+  if (v.dur) info.push(`Duração: ${fmtDur(v.dur)}.`);
+  const inList = myList().some((x) => x.id === id);
+  const btn = (act, ico, label, primary) => `<button class="obtn${primary ? " pri" : ""}" data-nav data-oact="${act}"><span class="oi">${ico}</span>${label}</button>`;
+  const IC = {
+    play: '<svg viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z" fill="currentColor"/></svg>',
+    back: '<svg viewBox="0 0 24 24"><path d="M11 6v12L2.5 12zM21 6v12l-8.5-6z" fill="currentColor"/></svg>',
+    info: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.2" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M12 10.5v6.5M12 7v.5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>',
+    plus: '<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>',
+    trash: '<svg viewBox="0 0 24 24"><path d="M4 7h16M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13M10 11v6M14 11v6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  };
+  box.innerHTML = `<div class="oback" data-oclose></div><aside class="opanel" role="dialog" aria-label="Opções do vídeo">
+    <button class="oclose" data-nav data-oclose aria-label="Fechar">✕</button>
+    <h3>${esc(v.title || (w && w.title) || "")}</h3>
+    ${prog ? `<div class="osub">${esc(prog.name)}</div>` : ""}
+    ${w && w.dur ? `<div class="oprog"><i><b style="width:${Math.max(2, Math.min(100, (w.t / w.dur) * 100))}%"></b></i><span>${leftTxt}</span></div>` : ""}
+    ${info.length ? `<p class="oinfo">${info.join(" ")}</p>` : ""}
+    <div class="obtns">
+      ${btn("play", IC.play, resume ? "Continuar assistindo" : "Assistir", true)}
+      ${resume ? btn("restart", IC.back, "Voltar ao início do vídeo") : ""}
+      ${prog ? btn("prog", IC.info, "Episódios e informações") : ""}
+      ${fromCont ? btn("list", inList ? IC.trash : IC.plus, inList ? "Remover da Minha Lista" : "Adicionar à Minha Lista") : ""}
+      ${fromCont ? btn("unwatch", IC.trash, "Remover da fila") : btn("unlist", IC.trash, "Remover da Minha Lista")}
+    </div></aside>`;
+  OPTS = { el: box, ret: card };
+  box.hidden = false; requestAnimationFrame(() => box.classList.add("on"));
+  const rerender = () => { const y = scrollY; route(); setTimeout(() => scrollTo(0, y), 50); };
+  box.onclick = (e) => {
+    if (e.target.closest("[data-oclose]")) return closeOpts();
+    const b = e.target.closest("[data-oact]"); if (!b) return;
+    const a = b.dataset.oact;
+    if (a === "play") { closeOpts(false); rememberFocus(card); play(id, QUEUES[q]); }
+    else if (a === "restart") { const ww = watch(); if (ww[id]) { ww[id].t = 0; store.set("watch", ww); } closeOpts(false); rememberFocus(card); play(id, QUEUES[q]); }
+    else if (a === "prog") { closeOpts(false); location.hash = "#/programa/" + PROGRAMS.indexOf(prog); }
+    else if (a === "list") { toggleList(v); closeOpts(false); rerender(); }
+    else if (a === "unwatch") { const ww = watch(); delete ww[id]; store.set("watch", ww); toast("Removido de Continuar assistindo"); closeOpts(false); rerender(); }
+    else if (a === "unlist") { toggleList(v); closeOpts(false); rerender(); }
+  };
+  focusEl($(".obtn", box), !document.body.dataset.kbd);
+}
+// botão ⋯ do card e clique direito
+document.addEventListener("click", (e) => {
+  const o = e.target.closest("[data-opt]");
+  if (!o) return;
+  e.preventDefault(); e.stopImmediatePropagation();
+  openOpts(o.closest("[data-vid]"));
+}, true);
+document.addEventListener("contextmenu", (e) => {
+  const c = e.target.closest('[data-q="cont"],[data-q="mine"]');
+  if (!c || c.closest("#player")) return;
+  e.preventDefault(); openOpts(c);
+});
+// toque longo no celular
+(() => {
+  let t = null, sx = 0, sy = 0, fired = 0;
+  document.addEventListener("touchstart", (e) => {
+    const c = e.target.closest('[data-q="cont"],[data-q="mine"]');
+    if (!c || e.target.closest("[data-opt]")) return;
+    sx = e.touches[0].clientX; sy = e.touches[0].clientY;
+    t = setTimeout(() => { t = null; fired = Date.now(); if (navigator.vibrate) navigator.vibrate(15); openOpts(c); }, 550);
+  }, { passive: true });
+  document.addEventListener("touchmove", (e) => { if (t && Math.hypot(e.touches[0].clientX - sx, e.touches[0].clientY - sy) > 10) { clearTimeout(t); t = null; } }, { passive: true });
+  document.addEventListener("touchend", () => { if (t) { clearTimeout(t); t = null; } }, { passive: true });
+  document.addEventListener("click", (e) => { if (fired && Date.now() - fired < 700) { e.preventDefault(); e.stopImmediatePropagation(); fired = 0; } }, true);
+})();
+// Esc / voltar fecha o painel
+document.addEventListener("keydown", (e) => {
+  if (!OPTS) return;
+  if (e.key === "Escape" || e.key === "Backspace" || e.key === "BrowserBack") {
+    e.preventDefault(); e.stopImmediatePropagation(); closeOpts();
+  }
+}, true);
+window.addEventListener("hashchange", () => closeOpts(false));
+
 /* ---------- navegação pelas setas (estilo TV) ---------- */
 function focusables() {
-  const root = !$("#drawer").hidden ? $("#drawer") : $("#player").hidden ? document : $("#player");
+  const root = OPTS ? $("#opts") : !$("#drawer").hidden ? $("#drawer") : $("#player").hidden ? document : $("#player");
   return $$("[data-nav]", root).filter((el) => !el.hidden && el.offsetParent !== null);
 }
 function focusEl(el, quiet) {
@@ -542,6 +648,12 @@ document.addEventListener("keydown", (e) => {
     moveFocus(k);
   } else if (k === "Enter" && !typing) {
     const el = document.activeElement;
+    // segurar Enter/OK num vídeo de "Continuar assistindo" ou "Minha Lista" abre as opções
+    if (el && !OPTS && el.matches('[data-q="cont"],[data-q="mine"]')) {
+      e.preventDefault();
+      if (!e.repeat && !HOLD.t) HOLD.t = setTimeout(() => { HOLD.t = null; HOLD.done = true; openOpts(el); }, 600);
+      return;
+    }
     if (el && el.matches("[data-nav]")) { e.preventDefault(); el.click(); }
   } else if ((k === "Escape" || k === "Backspace" || k === "BrowserBack") && !typing) {
     e.preventDefault();

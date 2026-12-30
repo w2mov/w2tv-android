@@ -133,6 +133,20 @@ class MainActivity : Activity() {
     /** Atalhos do controle da TV: CH ∧/∨ pulam de fileira, ≡ abre o menu ☰, busca abre Buscar. */
     override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
         val first = event.action == android.view.KeyEvent.ACTION_DOWN && event.repeatCount == 0
+        // painel de opções aberto: as setas ficam dentro dele
+        optBox?.let { box ->
+            val k = event.keyCode
+            if (k == android.view.KeyEvent.KEYCODE_DPAD_UP || k == android.view.KeyEvent.KEYCODE_DPAD_DOWN ||
+                k == android.view.KeyEvent.KEYCODE_DPAD_LEFT || k == android.view.KeyEvent.KEYCODE_DPAD_RIGHT) {
+                if (event.action == android.view.KeyEvent.ACTION_DOWN && (k == android.view.KeyEvent.KEYCODE_DPAD_UP || k == android.view.KeyEvent.KEYCODE_DPAD_DOWN)) {
+                    val cur = currentFocus
+                    val dir = if (k == android.view.KeyEvent.KEYCODE_DPAD_DOWN) View.FOCUS_DOWN else View.FOCUS_UP
+                    val next = if (cur != null && isInside(cur, box)) android.view.FocusFinder.getInstance().findNextFocus(box, cur, dir) else null
+                    (next ?: if (cur == null || !isInside(cur, box)) optFirst else null)?.requestFocus()
+                }
+                return true
+            }
+        }
         // TV: ↑/↓ no conteúdo não entram no menu lateral (para ir ao menu, use ←)
         if (!portrait && event.action == android.view.KeyEvent.ACTION_DOWN &&
             (event.keyCode == android.view.KeyEvent.KEYCODE_DPAD_DOWN || event.keyCode == android.view.KeyEvent.KEYCODE_DPAD_UP)) {
@@ -482,7 +496,8 @@ class MainActivity : Activity() {
     // Voltar fecha o aviso, se estiver aberto.
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
-        if (drawerOpen()) openDrawer(false)
+        if (optPanel != null) closeOptions()
+        else if (drawerOpen()) openDrawer(false)
         else if (alertBanner.visibility == View.VISIBLE) hideLiveAlert() else super.onBackPressed()
     }
 
@@ -2312,14 +2327,8 @@ class MainActivity : Activity() {
         val vids = saved.map { Video(it.id, it.title, "") }
         fillPaged(myListRow, vids, 0, false) { v ->
             val card = buildVideoCard(v, vids)
-            // segurar o OK tira o vídeo da lista
-            card.setOnLongClickListener {
-                MyList.toggle(v.id, v.title)
-                Toast.makeText(this, "Removido da Minha Lista", Toast.LENGTH_SHORT).show()
-                refreshMyList()
-                myListRow.getChildAt(0)?.requestFocus()
-                true
-            }
+            // segurar o OK abre as opções do vídeo
+            card.setOnLongClickListener { showOptions(v.id, v.title, false, card); true }
             card
         }
     }
@@ -2356,6 +2365,8 @@ class MainActivity : Activity() {
                 continueClicked = true
                 openPlayer(w.id, null)
             }
+            // segurar o OK abre as opções (continuar, voltar ao início, episódios, remover)
+            card.setOnLongClickListener { showOptions(w.id, w.title, true, card); true }
             if (w.dur > 0) {
                 val frac = (w.t.toFloat() / w.dur.toFloat()).coerceIn(0.02f, 1f)
                 val bar = View(this).apply { setBackgroundColor(yellow) }
@@ -2695,6 +2706,175 @@ class MainActivity : Activity() {
             // deixa o catálogo completo (canal + playlists) pronto para a busca
             Catalog.load()
         }.start()
+    }
+
+    // ---------- painel de opções (segurar OK em "Continuar assistindo" e "Minha Lista")
+    private var optPanel: View? = null
+    private var optBox: ViewGroup? = null
+    private var optFirst: View? = null
+    private var optReturn: View? = null
+
+    private fun closeOptions() {
+        val p = optPanel ?: return
+        optPanel = null; optBox = null; optFirst = null
+        (p.parent as? ViewGroup)?.removeView(p)
+        val r = optReturn; optReturn = null
+        if (r != null && r.isAttachedToWindow) r.requestFocus()
+    }
+
+    private fun showOptions(id: String, title0: String, fromContinue: Boolean, anchor: View) {
+        closeOptions()
+        optReturn = anchor
+        val host = findViewById<FrameLayout>(android.R.id.content) ?: return
+        val known = DataFeed.find(id)
+        val title = known?.title?.takeIf { it.isNotBlank() } ?: title0
+        val w = Settings.watchList(60).firstOrNull { it.id == id }
+        val resumeAt = if (Settings.resume) Settings.getResume(id) else 0
+        val panelBg = Color.rgb(44, 47, 64)
+
+        val dim = FrameLayout(this).apply {
+            setBackgroundColor(Color.argb(150, 0, 0, 0))
+            isClickable = true
+            setOnClickListener { closeOptions() }
+        }
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(panelBg)
+            isClickable = true
+            setPadding(u(if (portrait) 36 else 60), u(40), u(if (portrait) 36 else 60), u(40))
+        }
+        val scroll = ScrollView(this).apply { isFillViewport = true; addView(box) }
+
+        // botão fechar (redondo)
+        val close = TextView(this).apply {
+            text = "✕"; gravity = Gravity.CENTER; px(26); setTextColor(Color.rgb(207, 213, 226))
+            isFocusable = true; isClickable = true
+            background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.argb(40, 255, 255, 255)) }
+            setOnClickListener { closeOptions() }
+            setOnFocusChangeListener { _, f ->
+                (background as GradientDrawable).setColor(if (f) yellow else Color.argb(40, 255, 255, 255))
+                setTextColor(if (f) Color.BLACK else Color.rgb(207, 213, 226))
+            }
+        }
+        box.addView(close, lp(u(64), u(64)).also { it.bottomMargin = u(34) })
+
+        box.addView(TextView(this).apply {
+            text = title; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD; px(36)
+            maxLines = 3; ellipsize = TextUtils.TruncateAt.END
+        })
+        val sub = TextView(this).apply { setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD; px(22); visibility = View.GONE }
+        box.addView(sub, lp(WRAP, WRAP).also { it.topMargin = u(4) })
+
+        // barra do quanto já viu + "Restam X min"
+        if (w != null && w.dur > 0) {
+            val frac = (w.t.toFloat() / w.dur).coerceIn(0.02f, 1f)
+            val track = FrameLayout(this).apply {
+                background = GradientDrawable().apply { setColor(Color.argb(70, 255, 255, 255)); cornerRadius = u(4).toFloat() }
+            }
+            val fill = View(this).apply { background = GradientDrawable().apply { setColor(yellow); cornerRadius = u(4).toFloat() } }
+            track.addView(fill, FrameLayout.LayoutParams(1, MATCH))
+            track.post { fill.layoutParams = FrameLayout.LayoutParams(Math.max(u(8), (track.width * frac).toInt()), MATCH) }
+            val left = Math.max(1, (w.dur - w.t + 59) / 60)
+            val rowP = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+                addView(track, LinearLayout.LayoutParams(0, u(8), 1f))
+                addView(TextView(this@MainActivity).apply {
+                    text = if (left >= 60) "Restam ${left / 60}h${String.format("%02d", left % 60)}" else "Restam ${left}min"
+                    setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD; px(19)
+                }, lp(WRAP, WRAP).also { it.leftMargin = u(16) })
+            }
+            box.addView(rowP, lp(MATCH, WRAP).also { it.topMargin = u(24) })
+        }
+
+        // informação: data e visualizações
+        val info = ArrayList<String>()
+        if (known != null) {
+            val t = YouTubeFeed.parseIso(known.published)
+            if (t > 0) info.add((if (known.wasLive) "Transmitido ao vivo em " else "Publicado em ") +
+                java.text.SimpleDateFormat("dd/MM/yyyy", java.util.Locale("pt", "BR")).format(java.util.Date(t)) + ".")
+            if (known.durationSec > 0) info.add("Duração: " + (if (known.durationSec >= 3600) "${known.durationSec / 3600}h${String.format("%02d", (known.durationSec % 3600) / 60)}" else "${Math.max(1, known.durationSec / 60)} min") + ".")
+            if (known.views > 0) info.add(formatViews(known.views) + ".")
+        }
+        if (info.isNotEmpty()) box.addView(TextView(this).apply {
+            text = info.joinToString(" "); setTextColor(Color.rgb(214, 219, 230)); px(20)
+            setLineSpacing(0f, 1.15f)
+        }, lp(MATCH, WRAP).also { it.topMargin = u(22) })
+
+        fun option(label: String, icon: Int?, glyph: String?, primary: Boolean, action: () -> Unit): View {
+            val normalBg = if (primary) Color.rgb(226, 229, 236) else Color.TRANSPARENT
+            val normalFg = if (primary) Color.rgb(40, 43, 58) else Color.WHITE
+            val ic: View = if (icon != null) ImageView(this).apply { setImageResource(icon); setColorFilter(normalFg) }
+                else TextView(this).apply { text = glyph ?: ""; px(24); typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER; setTextColor(normalFg) }
+            val tv = TextView(this).apply { text = label; px(23); typeface = Typeface.DEFAULT_BOLD; setTextColor(normalFg) }
+            val bgD = GradientDrawable().apply { setColor(normalBg); cornerRadius = u(14).toFloat() }
+            return LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+                isFocusable = true; isClickable = true; background = bgD
+                setPadding(u(26), u(if (primary) 22 else 18), u(26), u(if (primary) 22 else 18))
+                addView(ic, lp(u(30), u(30)))
+                addView(tv, lp(WRAP, WRAP).also { it.leftMargin = u(22) })
+                setOnClickListener { action() }
+                setOnFocusChangeListener { _, f ->
+                    bgD.setColor(if (f) yellow else normalBg)
+                    val fg = if (f) Color.BLACK else normalFg
+                    tv.setTextColor(fg)
+                    if (ic is ImageView) ic.setColorFilter(fg) else (ic as TextView).setTextColor(fg)
+                }
+            }
+        }
+        val opts = ArrayList<View>()
+        opts.add(option(if (resumeAt > 5) "Continuar assistindo" else "Assistir", R.drawable.ic_m_playfill, null, true) {
+            closeOptions(); if (fromContinue) continueClicked = true; openPlayer(id, null)
+        })
+        if (resumeAt > 5) opts.add(option("Voltar ao início do vídeo", null, "«", false) {
+            Settings.saveResume(id, 0); closeOptions(); if (fromContinue) continueClicked = true; openPlayer(id, null)
+        })
+        val epi = option("Episódios e informações", R.drawable.ic_m_info, null, false) { }
+        epi.visibility = View.GONE
+        opts.add(epi)
+        if (fromContinue) {
+            val inList = MyList.has(id)
+            opts.add(option(if (inList) "Remover da Minha Lista" else "Adicionar à Minha Lista",
+                if (inList) R.drawable.ic_m_close else R.drawable.ic_m_plus, null, false) {
+                val on = MyList.toggle(id, title)
+                Toast.makeText(this, if (on) "Adicionado à Minha Lista" else "Removido da Minha Lista", Toast.LENGTH_SHORT).show()
+                closeOptions(); refreshMyList()
+            })
+            opts.add(option("Remover da fila", R.drawable.ic_m_close, null, false) {
+                Settings.clearResume(id)
+                optReturn = null; closeOptions(); refreshContinue()
+                Toast.makeText(this, "Removido de Continuar assistindo", Toast.LENGTH_SHORT).show()
+                (if (continueRow.childCount > 0) continueRow.getChildAt(0) else myListRow.getChildAt(0) ?: videosRow.getChildAt(0))?.requestFocus()
+            })
+        } else {
+            opts.add(option("Remover da Minha Lista", R.drawable.ic_m_close, null, false) {
+                MyList.toggle(id, title)
+                optReturn = null; closeOptions(); refreshMyList()
+                Toast.makeText(this, "Removido da Minha Lista", Toast.LENGTH_SHORT).show()
+                (if (myListRow.childCount > 0) myListRow.getChildAt(0) else videosRow.getChildAt(0))?.requestFocus()
+            })
+        }
+        opts.forEachIndexed { i, o -> box.addView(o, lp(MATCH, WRAP).also { it.topMargin = u(if (i == 0) 34 else 10) }) }
+
+        // programa do vídeo (leva para os episódios)
+        Thread {
+            val pi = try { progIndexOf(id) } catch (e: Exception) { -1 }
+            if (pi >= 0) runOnUiThread {
+                if (optBox !== box) return@runOnUiThread
+                val (n, pl) = Config.PLAYLISTS[pi]
+                sub.text = n; sub.visibility = View.VISIBLE
+                epi.setOnClickListener { optReturn = null; closeOptions(); openProgram(n, pl) }
+                epi.visibility = View.VISIBLE
+            }
+        }.start()
+
+        val width = if (portrait) MATCH else Math.min(u(640), (resources.displayMetrics.widthPixels * 0.42f).toInt())
+        dim.addView(scroll, FrameLayout.LayoutParams(width, MATCH, Gravity.END))
+        host.addView(dim, FrameLayout.LayoutParams(MATCH, MATCH))
+        optPanel = dim; optBox = box; optFirst = opts[0]
+        scroll.translationX = u(80).toFloat(); scroll.alpha = 0f
+        scroll.animate().translationX(0f).alpha(1f).setDuration(180).start()
+        opts[0].requestFocus()
     }
 
     // ---------- navegação

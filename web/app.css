@@ -755,3 +755,29 @@ img{display:block}
 
 /* destaque só com as etiquetas e o nome (estilo Globoplay) */
 #hchint{display:none!important}
+
+/* painel de opções do vídeo (Continuar assistindo / Minha Lista) */
+.optb{position:absolute;top:8px;right:8px;z-index:3;width:38px;height:38px;border-radius:50%;background:rgba(10,12,20,.72);display:flex;align-items:center;justify-content:center;gap:3px;opacity:0;transition:opacity .15s,background .15s}
+.optb i{width:5px;height:5px;border-radius:50%;background:#fff}
+.card:hover .optb,.card.focus .optb,.card:focus-visible .optb{opacity:1}
+.optb:hover{background:var(--y)}.optb:hover i{background:#000}
+@media (hover:none){.optb{opacity:1}}
+#opts{position:fixed;inset:0;z-index:80}
+#opts .oback{position:absolute;inset:0;background:rgba(0,0,0,.55);opacity:0;transition:opacity .2s}
+#opts .opanel{position:absolute;top:0;right:0;bottom:0;width:min(520px,100%);background:#2c2f40;padding:36px 44px;overflow-y:auto;transform:translateX(60px);opacity:0;transition:transform .2s,opacity .2s;box-shadow:-20px 0 60px rgba(0,0,0,.45)}
+#opts.on .oback{opacity:1}#opts.on .opanel{transform:none;opacity:1}
+#opts .oclose{width:52px;height:52px;border-radius:50%;background:rgba(255,255,255,.14);color:#cfd5e2;font-size:20px;margin-bottom:28px}
+#opts .oclose:hover,#opts .oclose.focus,#opts .oclose:focus-visible{background:var(--y);color:#000}
+#opts h3{margin:0;font-size:30px;line-height:1.15;font-weight:800}
+#opts .osub{margin-top:4px;font-weight:700;font-size:17px}
+#opts .oprog{display:flex;align-items:center;gap:14px;margin-top:20px}
+#opts .oprog i{flex:1;height:6px;border-radius:3px;background:rgba(255,255,255,.25);overflow:hidden}
+#opts .oprog b{display:block;height:100%;background:var(--y);border-radius:3px}
+#opts .oprog span{font-weight:700;font-size:15px;white-space:nowrap}
+#opts .oinfo{margin:18px 0 0;color:#d6dbe6;font-size:16px;line-height:1.45}
+#opts .obtns{display:flex;flex-direction:column;gap:8px;margin-top:28px}
+#opts .obtn{display:flex;align-items:center;gap:18px;padding:15px 22px;border-radius:12px;font-weight:700;font-size:18px;text-align:left;color:#fff}
+#opts .obtn.pri{background:#e2e5ec;color:#282b3a;padding:18px 22px}
+#opts .obtn:hover,#opts .obtn.focus,#opts .obtn:focus-visible{background:var(--y);color:#000}
+#opts .oi{width:26px;height:26px;flex:0 0 26px;display:flex}#opts .oi svg{width:100%;height:100%}
+@media (max-width:800px){#opts .opanel{top:auto;width:100%;max-height:88vh;border-radius:20px 20px 0 0;padding:26px 24px 30px;transform:translateY(40px)}#opts h3{font-size:24px}}
