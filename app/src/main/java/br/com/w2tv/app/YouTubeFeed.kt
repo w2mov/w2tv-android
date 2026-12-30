@@ -155,7 +155,25 @@ object YouTubeFeed {
                     }
                     at = html.indexOf(key, at + 1)
                 }
-                if (found == null) continue
+                // outro formato: procura cada "isLive":true e olha ao redor (vídeo e canal)
+                if (found == null) {
+                    var li = html.indexOf("\"isLive\":true")
+                    while (li >= 0 && found == null) {
+                        val from = maxOf(0, li - 3000)
+                        val win = html.substring(from, minOf(html.length, li + 3000))
+                        val vk = win.lastIndexOf("\"videoId\":\"", li - from)
+                        val vid = if (vk >= 0 && vk + 23 <= win.length) win.substring(vk + 11, vk + 22) else ""
+                        val ours = win.contains(Config.CHANNEL_ID)
+                        android.util.Log.w("W2TV-Live", "isLive em $li id=$vid nosso=$ours")
+                        if (ours && vid.matches(Regex("[A-Za-z0-9_-]{11}"))) found = vid
+                        li = html.indexOf("\"isLive\":true", li + 1)
+                    }
+                }
+                if (found == null) {
+                    val vi = html.indexOf("\"videoDetails\"")
+                    if (vi >= 0) android.util.Log.w("W2TV-Live", "trecho: " + html.substring(vi, minOf(html.length, vi + 300)))
+                    continue
+                }
                 return Pair(true, found)
             } catch (e: Exception) {
                 lastErr = e
