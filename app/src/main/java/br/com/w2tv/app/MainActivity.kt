@@ -344,7 +344,12 @@ class MainActivity : Activity() {
                 setBackgroundColor(bg)
                 addView(area, FrameLayout.LayoutParams(MATCH, MATCH).also { it.leftMargin = SIDE_MIN() })
                 // véu escuro por cima do conteúdo quando o menu abre
-                sideScrim = View(this@MainActivity).apply { setBackgroundColor(Color.argb(170, 0, 0, 0)); alpha = 0f; visibility = View.GONE }
+                sideScrim = View(this@MainActivity).apply {
+                    setBackgroundColor(Color.argb(170, 0, 0, 0)); alpha = 0f; visibility = View.GONE
+                    // tablet: tocar fora fecha o menu
+                    isClickable = true; isFocusable = false
+                    setOnClickListener { setSideOpen(false) }
+                }
                 addView(sideScrim, FrameLayout.LayoutParams(MATCH, MATCH))
                 buildTopRight() // não vai para a tela: a lupa e o relógio em cima do destaque saíram (a busca fica no menu)
                 addView(buildSidebar(), FrameLayout.LayoutParams(SIDE_MIN(), MATCH, Gravity.START))
@@ -1329,7 +1334,7 @@ class MainActivity : Activity() {
                 setOnFocusChangeListener { _, f ->
                     if (!current) { val c = if (f) Color.WHITE else idle; tv.setTextColor(c); iv.setColorFilter(c) }
                 }
-                setOnClickListener { onClick() }
+                setOnClickListener { if (isInTouchMode && sideOpen) setSideOpen(false); onClick() }
             }
         }
         // Buscar fica em cima do Início (mas ao entrar no menu o seletor cai no Início)
@@ -1359,6 +1364,9 @@ class MainActivity : Activity() {
         minha.nextFocusDownId = config.id; config.nextFocusUpId = minha.id
         busca.nextFocusUpId = busca.id
         config.nextFocusDownId = config.id
+        // tablet (toque): tocar na barra abre/fecha o menu com os nomes
+        col.isClickable = true
+        col.setOnClickListener { if (col.isInTouchMode) setSideOpen(!sideOpen) }
         sideCol = col
         return col
     }

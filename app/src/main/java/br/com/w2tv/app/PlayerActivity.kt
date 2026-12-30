@@ -390,6 +390,7 @@ class PlayerActivity : Activity() {
     private var curT = 0.0
     private var curDur = 0.0
     private var curLive = false
+    private var liveBase = Double.NaN
     private var curId = ""
     private var curTitle = ""
     private var lastSave = 0L
@@ -1470,7 +1471,7 @@ class PlayerActivity : Activity() {
         val t = (if (scrubT >= 0) scrubT else curT + pendingSeek).coerceIn(0.0, maxT)
         if (curLive) {
             seekBar.frac = if (curDur > 0) (t / curDur).toFloat() else 1f
-            curTimeTv.text = ""
+            curTimeTv.text = if (t > 0) fmt(t) else ""
             totalTimeTv.text = if (behindLive()) "-" + fmt(curDur - t) else ""
             liveBtn.visibility = View.VISIBLE
             liveBtn.text = if (behindLive()) "● VOLTAR AO VIVO" else "● AO VIVO"
@@ -1495,8 +1496,18 @@ class PlayerActivity : Activity() {
         }
         if (state == 0) endCover.visibility = View.VISIBLE else if (state == 1) endCover.visibility = View.GONE
         curState = state
+        if (id.isNotEmpty() && id != curId) liveBase = Double.NaN
         curT = t
-        curDur = dur
+        // live: o getDuration() do YouTube não é o ponto "ao vivo" (vinha errado, ex.: -56:24 com a barra no começo).
+        // Calculamos o ponto ao vivo: o maior "tempo do vídeo − relógio" visto enquanto toca.
+        if (live) {
+            val nowS = android.os.SystemClock.elapsedRealtime() / 1000.0
+            if ((state == 1 || state == 3) && scrubT < 0 && pendingSeek == 0) {
+                val b = t - nowS
+                if (liveBase.isNaN() || b > liveBase) liveBase = b
+            }
+            curDur = if (liveBase.isNaN()) t else Math.max(t, liveBase + nowS)
+        } else curDur = dur
         curLive = live
         plIndex = plIdx
         plLen = plCount
